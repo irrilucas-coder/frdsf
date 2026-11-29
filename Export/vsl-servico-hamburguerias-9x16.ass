@@ -1,0 +1,78 @@
+[Script Info]
+ScriptType: v4.00+
+PlayResX: 1080
+PlayResY: 1920
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Pop,Nunito Sans ExtraBold,105,&H00FFFFFF,&H00FFFFFF,&H00000000,&H64000000,-1,0,0,0,100,100,0,0,1,8,2,2,60,60,422,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:17.77,0:00:18.25,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}ISSO{\r} AQUI NÃO
+Dialogue: 0,0:00:18.25,0:00:18.45,Pop,,0,0,0,,ISSO {\c&H0000D4FF&\fscx110\fscy110}AQUI{\r} NÃO
+Dialogue: 0,0:00:18.45,0:00:18.59,Pop,,0,0,0,,ISSO AQUI {\c&H0000D4FF&\fscx110\fscy110}NÃO{\r}
+Dialogue: 0,0:00:18.59,0:00:18.79,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}FOI{\r} GRAVADO EM
+Dialogue: 0,0:00:18.79,0:00:19.25,Pop,,0,0,0,,FOI {\c&H0000D4FF&\fscx110\fscy110}GRAVADO{\r} EM
+Dialogue: 0,0:00:19.25,0:00:19.37,Pop,,0,0,0,,FOI GRAVADO {\c&H0000D4FF&\fscx110\fscy110}EM{\r}
+Dialogue: 0,0:00:19.37,0:00:19.91,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}ESTÚDIO{\r}
+Dialogue: 0,0:00:20.75,0:00:20.93,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}NÃO{\r} TEVE FOTÓGRAFO
+Dialogue: 0,0:00:20.93,0:00:21.19,Pop,,0,0,0,,NÃO {\c&H0000D4FF&\fscx110\fscy110}TEVE{\r} FOTÓGRAFO
+Dialogue: 0,0:00:21.19,0:00:22.07,Pop,,0,0,0,,NÃO TEVE {\c&H0000D4FF&\fscx110\fscy110}FOTÓGRAFO{\r}
+Dialogue: 0,0:00:22.07,0:00:22.23,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}NEM{\r} EQUIPE
+Dialogue: 0,0:00:22.23,0:00:22.81,Pop,,0,0,0,,NEM {\c&H0000D4FF&\fscx110\fscy110}EQUIPE{\r}
+Dialogue: 0,0:00:23.31,0:00:23.51,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}FOI{\r} FEITO COM
+Dialogue: 0,0:00:23.51,0:00:23.81,Pop,,0,0,0,,FOI {\c&H0000D4FF&\fscx110\fscy110}FEITO{\r} COM
+Dialogue: 0,0:00:23.81,0:00:24.03,Pop,,0,0,0,,FOI FEITO {\c&H0000D4FF&\fscx110\fscy110}COM{\r}
+Dialogue: 0,0:00:24.03,0:00:24.67,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}INTELIGÊNCIA{\r} ARTIFICIAL
+Dialogue: 0,0:00:24.67,0:00:25.37,Pop,,0,0,0,,INTELIGÊNCIA {\c&H0000D4FF&\fscx110\fscy110}ARTIFICIAL{\r}
+Dialogue: 0,0:00:25.91,0:00:26.31,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}DONO{\r} DE HAMBURGUERIA
+Dialogue: 0,0:00:26.31,0:00:26.43,Pop,,0,0,0,,DONO {\c&H0000D4FF&\fscx110\fscy110}DE{\r} HAMBURGUERIA
+Dialogue: 0,0:00:26.43,0:00:27.15,Pop,,0,0,0,,DONO DE {\c&H0000D4FF&\fscx110\fscy110}HAMBURGUERIA{\r}
+Dialogue: 0,0:00:27.65,0:00:28.27,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}IMAGINA{\r} O SEU
+Dialogue: 0,0:00:28.27,0:00:28.45,Pop,,0,0,0,,IMAGINA {\c&H0000D4FF&\fscx110\fscy110}O{\r} SEU
+Dialogue: 0,0:00:28.45,0:00:28.53,Pop,,0,0,0,,IMAGINA O {\c&H0000D4FF&\fscx110\fscy110}SEU{\r}
+Dialogue: 0,0:00:28.53,0:00:28.97,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}LANCHE{\r} NUM COMERCIAL
+Dialogue: 0,0:00:28.97,0:00:29.11,Pop,,0,0,0,,LANCHE {\c&H0000D4FF&\fscx110\fscy110}NUM{\r} COMERCIAL
+Dialogue: 0,0:00:29.11,0:00:29.65,Pop,,0,0,0,,LANCHE NUM {\c&H0000D4FF&\fscx110\fscy110}COMERCIAL{\r}
+Dialogue: 0,0:00:29.65,0:00:30.65,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}DESSES{\r} NÍVEL REDE
+Dialogue: 0,0:00:30.65,0:00:31.09,Pop,,0,0,0,,DESSES {\c&H0000D4FF&\fscx110\fscy110}NÍVEL{\r} REDE
+Dialogue: 0,0:00:31.09,0:00:31.47,Pop,,0,0,0,,DESSES NÍVEL {\c&H0000D4FF&\fscx110\fscy110}REDE{\r}
+Dialogue: 0,0:00:31.47,0:00:32.31,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}GRANDE{\r} POSTADO AINDA
+Dialogue: 0,0:00:32.31,0:00:32.93,Pop,,0,0,0,,GRANDE {\c&H0000D4FF&\fscx110\fscy110}POSTADO{\r} AINDA
+Dialogue: 0,0:00:32.93,0:00:33.23,Pop,,0,0,0,,GRANDE POSTADO {\c&H0000D4FF&\fscx110\fscy110}AINDA{\r}
+Dialogue: 0,0:00:33.23,0:00:33.71,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}ESSA{\r} SEMANA
+Dialogue: 0,0:00:33.71,0:00:34.49,Pop,,0,0,0,,ESSA {\c&H0000D4FF&\fscx110\fscy110}SEMANA{\r}
+Dialogue: 0,0:00:35.13,0:00:35.33,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}VOCÊ{\r} MANDA A
+Dialogue: 0,0:00:35.33,0:00:35.65,Pop,,0,0,0,,VOCÊ {\c&H0000D4FF&\fscx110\fscy110}MANDA{\r} A
+Dialogue: 0,0:00:35.65,0:00:35.75,Pop,,0,0,0,,VOCÊ MANDA {\c&H0000D4FF&\fscx110\fscy110}A{\r}
+Dialogue: 0,0:00:35.75,0:00:36.05,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}FOTO{\r} DO SEU
+Dialogue: 0,0:00:36.05,0:00:36.31,Pop,,0,0,0,,FOTO {\c&H0000D4FF&\fscx110\fscy110}DO{\r} SEU
+Dialogue: 0,0:00:36.31,0:00:36.61,Pop,,0,0,0,,FOTO DO {\c&H0000D4FF&\fscx110\fscy110}SEU{\r}
+Dialogue: 0,0:00:36.61,0:00:37.79,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}PRODUTO{\r} A GENTE
+Dialogue: 0,0:00:37.79,0:00:37.85,Pop,,0,0,0,,PRODUTO {\c&H0000D4FF&\fscx110\fscy110}A{\r} GENTE
+Dialogue: 0,0:00:37.85,0:00:38.03,Pop,,0,0,0,,PRODUTO A {\c&H0000D4FF&\fscx110\fscy110}GENTE{\r}
+Dialogue: 0,0:00:38.03,0:00:38.35,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}CRIA{\r} O VÍDEO
+Dialogue: 0,0:00:38.35,0:00:38.49,Pop,,0,0,0,,CRIA {\c&H0000D4FF&\fscx110\fscy110}O{\r} VÍDEO
+Dialogue: 0,0:00:38.49,0:00:38.73,Pop,,0,0,0,,CRIA O {\c&H0000D4FF&\fscx110\fscy110}VÍDEO{\r}
+Dialogue: 0,0:00:38.73,0:00:39.19,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}PRONTO{\r} PARA ANUNCIAR
+Dialogue: 0,0:00:39.19,0:00:39.47,Pop,,0,0,0,,PRONTO {\c&H0000D4FF&\fscx110\fscy110}PARA{\r} ANUNCIAR
+Dialogue: 0,0:00:39.47,0:00:40.11,Pop,,0,0,0,,PRONTO PARA {\c&H0000D4FF&\fscx110\fscy110}ANUNCIAR{\r}
+Dialogue: 0,0:00:40.63,0:00:40.89,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}SEM{\r} GRAVAR SEM
+Dialogue: 0,0:00:40.89,0:00:42.03,Pop,,0,0,0,,SEM {\c&H0000D4FF&\fscx110\fscy110}GRAVAR{\r} SEM
+Dialogue: 0,0:00:42.03,0:00:42.15,Pop,,0,0,0,,SEM GRAVAR {\c&H0000D4FF&\fscx110\fscy110}SEM{\r}
+Dialogue: 0,0:00:42.15,0:00:42.87,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}ESTÚDIO{\r}
+Dialogue: 0,0:00:42.87,0:00:43.91,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}CHAMA{\r} NO WHATSAPP
+Dialogue: 0,0:00:43.91,0:00:44.05,Pop,,0,0,0,,CHAMA {\c&H0000D4FF&\fscx110\fscy110}NO{\r} WHATSAPP
+Dialogue: 0,0:00:44.05,0:00:44.49,Pop,,0,0,0,,CHAMA NO {\c&H0000D4FF&\fscx110\fscy110}WHATSAPP{\r}
+Dialogue: 0,0:00:44.49,0:00:45.31,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}E{\r} PEDE UM
+Dialogue: 0,0:00:45.31,0:00:45.81,Pop,,0,0,0,,E {\c&H0000D4FF&\fscx110\fscy110}PEDE{\r} UM
+Dialogue: 0,0:00:45.81,0:00:46.17,Pop,,0,0,0,,E PEDE {\c&H0000D4FF&\fscx110\fscy110}UM{\r}
+Dialogue: 0,0:00:46.17,0:00:46.67,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}TESTE{\r} COM O
+Dialogue: 0,0:00:46.67,0:00:47.19,Pop,,0,0,0,,TESTE {\c&H0000D4FF&\fscx110\fscy110}COM{\r} O
+Dialogue: 0,0:00:47.19,0:00:47.41,Pop,,0,0,0,,TESTE COM {\c&H0000D4FF&\fscx110\fscy110}O{\r}
+Dialogue: 0,0:00:47.41,0:00:47.43,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}SEU{\r} LANCHE
+Dialogue: 0,0:00:47.43,0:00:47.97,Pop,,0,0,0,,SEU {\c&H0000D4FF&\fscx110\fscy110}LANCHE{\r}
+Dialogue: 0,0:00:48.79,0:00:49.73,Pop,,0,0,0,,{\c&H0000D4FF&\fscx110\fscy110}CLICA{\r} AQUI EMBAIXO
+Dialogue: 0,0:00:49.73,0:00:49.93,Pop,,0,0,0,,CLICA {\c&H0000D4FF&\fscx110\fscy110}AQUI{\r} EMBAIXO
+Dialogue: 0,0:00:49.93,0:00:50.33,Pop,,0,0,0,,CLICA AQUI {\c&H0000D4FF&\fscx110\fscy110}EMBAIXO{\r}

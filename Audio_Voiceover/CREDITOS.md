@@ -1,0 +1,5 @@
+# Créditos de áudio (todos CC0, uso livre sem atribuição)
+- beat-98bpm-cc0.mp3 — "Upbeat Hip Hop Loop 98 BPM", CrashBulb (Freesound 790660)
+- sizzle-cc0.mp3 — "Meat Slap & Sizzle" (Freesound 581640)
+- whoosh-cc0.mp3 — "Deep Whoosh #1" (Freesound 351256)
+- impact-cc0.mp3 — "Impact" (Freesound 172779)

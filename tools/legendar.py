@@ -3,6 +3,7 @@
 
 Uso:
   python3 tools/legendar.py ENTRADA.mp4 SAIDA.mp4 [--modelo small] [--palavras 3] [--cor FFD400] [--idioma pt]
+        [--audio SO_A_VOZ.mp4 --inicio 17.7] [--corrigir hamburgueira=hamburgueria]
 
 Gera também SAIDA.ass (legenda editável) ao lado do vídeo.
 Estilo: caixa alta, fonte grossa, contorno preto, palavra falada destacada em amarelo, terço inferior.
@@ -70,14 +71,22 @@ def gerar_ass(palavras, w, h, por_bloco, cor):
         "", "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
     ]
-    for i in range(0, len(palavras), por_bloco):
-        bloco = palavras[i:i + por_bloco]
+    # blocos de até `por_bloco` palavras, quebrando sempre no fim de frase
+    blocos, atual = [], []
+    for p in palavras:
+        atual.append(p)
+        if len(atual) == por_bloco or p[2].endswith((".", "!", "?")):
+            blocos.append(atual)
+            atual = []
+    if atual:
+        blocos.append(atual)
+    for bloco in blocos:
         for j, (ini, fim, _) in enumerate(bloco):
             # cada palavra ganha seu próprio evento com ela destacada
             fim_evt = bloco[j + 1][0] if j + 1 < len(bloco) else fim
             partes = []
             for k, (_, _, t) in enumerate(bloco):
-                t = t.upper()
+                t = t.upper().rstrip(".,")
                 if k == j:
                     partes.append(r"{\c" + destaque + r"&\fscx110\fscy110}" + t + r"{\r}")
                 else:
@@ -94,9 +103,19 @@ def main():
     ap.add_argument("--palavras", type=int, default=3)
     ap.add_argument("--cor", default="FFD400", help="cor de destaque em hex RRGGBB")
     ap.add_argument("--idioma", default="pt")
+    ap.add_argument("--audio", help="transcrever deste arquivo (ex.: só a voz, sem música) em vez do vídeo")
+    ap.add_argument("--inicio", type=float, default=0.0, help="segundos a somar nos tempos (onde a fala começa no vídeo)")
+    ap.add_argument("--corrigir", action="append", default=[], metavar="ERRADO=CERTO",
+                    help="troca palavras transcritas erradas (pode repetir)")
     a = ap.parse_args()
 
-    palavras = transcrever(a.entrada, a.modelo, a.idioma)
+    palavras = transcrever(a.audio or a.entrada, a.modelo, a.idioma)
+    trocas = dict(c.split("=", 1) for c in a.corrigir)
+    palavras = [
+        (ini + a.inicio, fim + a.inicio, trocas.get(t.strip(".,!?").lower(), None) and
+         t.lower().replace(t.strip(".,!?").lower(), trocas[t.strip(".,!?").lower()]) or t)
+        for ini, fim, t in palavras
+    ]
     if not palavras:
         sys.exit("Nenhuma fala encontrada no vídeo.")
     w, h = dimensoes(a.entrada)

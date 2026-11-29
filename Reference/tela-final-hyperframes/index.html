@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Nunito Sans XB"; src: url("NunitoSans-ExtraBold.ttf"); }
+      :root { --ground: #0d0d0d; --ink: #ffffff; --accent: #ffd400; --green: #25d366; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--ground); }
+      #root { width: 100%; height: 100%; position: relative; font-family: "Nunito Sans XB", sans-serif; }
+      .glow { position: absolute; left: 50%; top: 42%; width: 1100px; height: 1100px; margin: -550px 0 0 -550px;
+        background: radial-gradient(circle, rgba(255,140,0,0.35) 0%, rgba(255,140,0,0) 65%); }
+      .linha { position: absolute; left: 0; width: 100%; text-align: center; color: var(--ink); text-transform: uppercase; }
+      #l1 { top: 560px; font-size: 82px; line-height: 1.05; }
+      #l2 { top: 790px; font-size: 118px; line-height: 1.0; color: var(--accent); }
+      #l3 { top: 1060px; font-size: 64px; }
+      #btn { position: absolute; left: 140px; width: 800px; top: 1300px; height: 150px; border-radius: 75px; background: var(--green);
+        color: #fff; font-size: 64px; display: flex; align-items: center; justify-content: center; text-transform: uppercase; }
+      #seta { position: absolute; left: 0; width: 100%; top: 1500px; text-align: center; font-size: 110px; color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="3.5" data-width="1080" data-height="1920">
+      <div class="glow clip" id="glow" data-start="0" data-duration="3.5" data-track-index="0"></div>
+      <div class="linha clip" id="l1" data-start="0" data-duration="3.5" data-track-index="1">Quer um comercial<br>assim pro seu</div>
+      <div class="linha clip" id="l2" data-start="0" data-duration="3.5" data-track-index="2">negócio?</div>
+      <div class="linha clip" id="l3" data-start="0" data-duration="3.5" data-track-index="3">Peça seu vídeo de teste</div>
+      <div class="clip" id="btn" data-start="0" data-duration="3.5" data-track-index="4">Chama no WhatsApp</div>
+      <div class="clip" id="seta" data-start="0" data-duration="3.5" data-track-index="5">▼</div>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      tl.fromTo("#glow", { opacity: 0, scale: 0.6 }, { opacity: 1, scale: 1, duration: 0.8, ease: "power2.out" }, 0);
+      tl.fromTo("#l1", { opacity: 0, y: 60 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 0.05);
+      tl.fromTo("#l2", { opacity: 0, scale: 1.6 }, { opacity: 1, scale: 1, duration: 0.35, ease: "back.out(2.2)" }, 0.3);
+      tl.fromTo("#l3", { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.3, ease: "power3.out" }, 0.65);
+      tl.fromTo("#btn", { opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1, duration: 0.4, ease: "back.out(2)" }, 0.9);
+      tl.to("#btn", { scale: 1.06, duration: 0.3, yoyo: true, repeat: 3, ease: "sine.inOut" }, 1.4);
+      tl.fromTo("#seta", { opacity: 0, y: -30 }, { opacity: 1, y: 0, duration: 0.3 }, 1.2);
+      tl.to("#seta", { y: 30, duration: 0.35, yoyo: true, repeat: 5, ease: "sine.inOut" }, 1.5);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
