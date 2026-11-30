@@ -134,7 +134,8 @@ class Empresa:
     def universe(self, bot):
         """Moedas em que o bot foi aprovado na entrevista e que o radar ainda aprova."""
         ok = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"])
-        return [s for s in bot["coins"] if s in ok]
+        moedas = (bot.get("coins_estudo") or []) if bot.get("training") else bot["coins"]
+        return [s for s in moedas if s in ok]
 
     # ------------------------------------------------------------ entrevistas
     def refresh_radar(self):
@@ -188,7 +189,7 @@ class Empresa:
         top = b["floor"] == config.TOP
         if top and b["auth"] != "ok":
             return "auth"
-        if b["training"]:
+        if b["training"] and not (config.ESTAGIO and b.get("coins_estudo")):
             return "treino"
         if b["floor"] >= config.TESTNET_FLOOR:
             if b["day"]["done"]:
@@ -201,7 +202,8 @@ class Empresa:
                 return "empresa"
         if now() < b["rest_until"]:
             return "descanso"
-        if b["trades_today"] >= config.MAX_TRADES_DAY:
+        limite = config.MAX_TRADES_DAY if b["floor"] >= config.TESTNET_FLOOR else config.MAX_TRADES_DAY_DEMO
+        if b["trades_today"] >= limite:
             return "cota"
         if not any(self.clima_ok(b, x) for x in self.universe(b)):
             return "clima"
@@ -253,6 +255,7 @@ class Empresa:
                 continue
             dna, moedas, rel = treino.sessao(b, universo, self.hist, self.spreads())
             b["dna"] = dna
+            b["coins_estudo"] = moedas  # moedas do estágio prático enquanto ainda estuda
             b["sessoes"] = b.get("sessoes", 0) + 1
             b["curva"] = (b.get("curva", []) + [rel["nota"]])[-40:]
             b["estudo"] = rel
@@ -349,10 +352,10 @@ class Empresa:
         b["pos"] = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado,
                     "tp": px * (1 + v * d["alvo"] / 100), "sl": px * (1 - v * d["stop"] / 100),
                     "be": px * (1 + v * d["be"] / 100) if d.get("be") else None, "be_ok": False,
-                    "ts": now(), "checked": now() * 1000, "mode": self.mode(b["floor"]), "tf": d["tf"]}
+                    "ts": now(), "checked": now() * 1000, "mode": "estagio" if b["training"] else self.mode(b["floor"]), "tf": d["tf"]}
         b["state"] = "operando"
         b["trades_today"] += 1
-        verbo = "comprou" if lado == "long" else "vendeu (short)"
+        verbo = ("comprou" if lado == "long" else "vendeu (short)") + (" no estágio" if b["training"] else "")
         self.log(f"{b['name']} {verbo} {s[:-4]} a {fmt(px)} (${amount:.2f}) · alvo {fmt(b['pos']['tp'])} · stop {fmt(b['pos']['sl'])}", "")
 
     def manage(self, b):
@@ -406,13 +409,27 @@ class Empresa:
         b["state"] = "analisando"
         lado = p.get("lado", "long")
         net = resultado(lado, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
-        velas = config.REST_CANDLES if net > 0 else config.REST_CANDLES_LOSS
+        if p["mode"] in ("demo", "estagio"):
+            velas = config.REST_CANDLES_DEMO if net > 0 else config.REST_CANDLES_LOSS_DEMO
+        else:
+            velas = config.REST_CANDLES if net > 0 else config.REST_CANDLES_LOSS
         b["rest_until"] = now() + velas * TF_SEC[p["tf"]]
         c = self.s["c"]
-        b["total"] += 1; b["floor_trades"] += 1
-        b["pnl"] += net; b["peak"] = max(b["peak"], b["pnl"]); b["max_dd"] = max(b["max_dd"], b["peak"] - b["pnl"])
         rec = {"s": p["s"], "entry": p["entry"], "exit": px, "pnl": net, "amount": p["amount"], "mode": p["mode"], "lado": lado,
                "why": why, "ts": now(), "dur": now() - p["ts"]}
+        if p["mode"] == "estagio":
+            # operação de estágio: fica no currículo do bot, separada do resultado oficial
+            b.setdefault("estagio", []).append(rec); b["estagio"] = b["estagio"][-60:]
+            c["estagio"] = c.get("estagio", 0.0) + net; c["estagio_ops"] = c.get("estagio_ops", 0) + 1
+            c["estagio_wins"] = c.get("estagio_wins", 0) + (net > 0)
+            with open(os.path.join(self.data_dir, "operacoes.jsonl"), "a") as f:
+                f.write(json.dumps({"bot": b["name"], "floor": b["floor"], **rec}) + "\n")
+            self.s.setdefault("trades", []).append({"bot": b["name"], "id": b["id"], "dept": b["dept"], **rec})
+            self.s["trades"] = self.s["trades"][-300:]
+            self.log(f"{b['name']} (estágio) fechou {p['s'][:-4]} por {why}: {money(net)}", "promo" if net > 0 else "fire")
+            return
+        b["total"] += 1; b["floor_trades"] += 1
+        b["pnl"] += net; b["peak"] = max(b["peak"], b["pnl"]); b["max_dd"] = max(b["max_dd"], b["peak"] - b["pnl"])
         b["hist"].append(rec); b["hist"] = b["hist"][-60:]
         c["ops"] += 1; c["wins"] += net > 0
         if p["mode"] == "real":
@@ -602,6 +619,8 @@ class Empresa:
                        "now": agora, "upnl": resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)}
             bots.append({k: b[k] for k in ("id", "name", "dept", "dna", "parent", "floor", "floor_trades", "total",
                                            "pnl", "max_dd", "auth", "limits", "day", "entrevista", "coins", "lado")}
+                        | {"estagio": b.get("estagio", [])[-8:], "estagio_pnl": round(sum(t["pnl"] for t in b.get("estagio", [])), 4),
+                           "estagio_n": len(b.get("estagio", []))}
                         | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
                            "rest_until": b["rest_until"], "trades_today": b["trades_today"], "learned": b.get("learned", [])[-3:],
                            "formado": b.get("formado", False), "sessoes": b.get("sessoes", 0), "curva": b.get("curva", []),

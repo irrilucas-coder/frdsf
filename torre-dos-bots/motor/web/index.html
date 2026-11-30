@@ -526,6 +526,8 @@ function renderCard(){
       <p style="font-family:var(--f-mono);font-size:12.5px">Treino: ${es.treino.n} op. · acerto ${pctTxt(es.treino.wr)} · PF ${es.treino.pf.toFixed(2)} · ${money(es.treino.pnl)}<br>Prova final: ${es.prova.n} op. · acerto ${pctTxt(es.prova.wr)} · PF ${es.prova.pf.toFixed(2)} · ${money(es.prova.pnl)}</p>
       <p><b>Especialidade:</b> ${esc(es.moedas.join(', ')||'ainda procurando')}</p>
       <small>Análise por moeda: ${pm}</small><br><small>Por clima: ${pc||'sem operações no histórico'}</small>
+      ${b.estagio_n?`<p style="margin-top:8px"><b>Estágio prático (ao vivo, demo):</b> ${b.estagio_n} op. · <span class="${b.estagio_pnl>=0?'up':'down'}">${money(b.estagio_pnl)}</span></p>`+
+        b.estagio.slice().reverse().map(t=>`<small>${hhmm(t.ts)} · ${t.lado==='short'?'▼':'▲'} ${base(t.s)} · ${esc(t.why)} · <span class="${t.pnl>0?'up':'down'}">${money(t.pnl)}</span></small>`).join('<br>'):''}
       ${(es.amostra||[]).length?`<p style="margin-top:8px"><b>Operações da prova final</b> <small>(simuladas no gráfico real do passado, com taxas)</small></p>`+
         es.amostra.slice().reverse().map(a=>`<small>${new Date(a.t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})} ${new Date(a.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${esc(a.s)} · ${esc(a.motivo)} · <span class="${a.pnl>0?'up':'down'}">${money(a.pnl)}</span></small>`).join('<br>'):''}
       ${(b.learned||[]).length?`<p style="margin-top:8px"><b>O que ele mudou ao estudar</b></p>`+b.learned.slice().reverse().map(l=>`<small>${hhmm(l.ts)} · ${esc(Object.entries(l.mudou).slice(0,4).map(([k,[a,c]])=>`${DNA_LBL[k]||k}: ${a} → ${c}`).join(' · '))}</small>`).join('<br>'):''}
@@ -620,7 +622,8 @@ function equitySvg(pts){
     <small style="color:var(--muted)">Evolução do resultado somado da empresa, operação a operação (demo, US$)</small>`;
 }
 function renderPerf(){
-  const tr=(S.trades||[]).filter(t=>t.mode!=='real'), wins=tr.filter(t=>t.pnl>0);
+  const tr=(S.trades||[]).filter(t=>t.mode==='demo'||t.mode==='testnet'), wins=tr.filter(t=>t.pnl>0);
+  const c=S.c, en=c.estagio_ops||0, ep=c.estagio||0, ew=c.estagio_wins||0;
   const sw=wins.reduce((a,t)=>a+t.pnl,0), sl=-tr.filter(t=>t.pnl<=0).reduce((a,t)=>a+t.pnl,0);
   const hoje=new Date(); hoje.setHours(0,0,0,0); const th=tr.filter(t=>t.ts*1000>=hoje.getTime()), ph=th.reduce((a,t)=>a+t.pnl,0);
   const ops=S.bots.filter(b=>b.total>0).sort((a,b)=>b.pnl-a.pnl), best=ops[0], worst=ops[ops.length-1];
@@ -632,15 +635,20 @@ function renderPerf(){
       <div><span>Profit factor</span><b>${tr.length?(sl>0?(sw/sl).toFixed(2):'∞'):'–'}</b></div>
       <div><span>Melhor bot</span><b style="font-size:13px">${best?`${esc(best.name)} <span class="${best.pnl>=0?'up':'down'}">${money(best.pnl)}</span>`:'–'}</b></div>
       <div><span>Pior bot</span><b style="font-size:13px">${worst&&worst!==best?`${esc(worst.name)} <span class="${worst.pnl>=0?'up':'down'}">${money(worst.pnl)}</span>`:'–'}</b></div>
+    </div>
+    <div class="stats" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div><span>Estágio (em formação)</span><b class="${ep>=0?'up':'down'}">${money(ep)}</b></div>
+      <div><span>Operações de estágio</span><b>${en}</b></div>
+      <div><span>Acerto no estágio</span><b>${en?pctTxt(ew/en):'–'}</b></div>
     </div>${equitySvg(S.equity)}
-    <p class="note" style="margin:10px 0 0">${formados} bot(s) formado(s) operando em demo, ${S.bots.filter(b=>b.training).length} ainda estudando. Cada operação usa o preço real da Binance no momento e desconta as taxas; nenhum dinheiro é usado.</p>`;
+    <p class="note" style="margin:10px 0 0">${formados} bot(s) formado(s) operando em demo e ${S.bots.filter(b=>b.training).length} em formação fazendo estágio prático. O estágio fica separado do resultado oficial e não conta para promoção. Cada operação usa o preço real da Binance no momento e desconta as taxas; nenhum dinheiro é usado.</p>`;
 }
 function renderOpen(){
   const ab=S.bots.filter(b=>b.pos);
   if(!ab.length){ $('openBox').innerHTML='<p class="note" style="margin:0">Nenhuma operação aberta agora. Os bots formados só entram quando aparece o sinal da estratégia deles no clima certo.</p>'; return; }
   $('openBox').innerHTML=`<table><thead><tr><th>Bot</th><th>Moeda</th><th class="r">Entrada</th><th class="r">Agora</th><th class="r">Alvo / stop</th><th class="r">Parcial</th></tr></thead><tbody>`+
     ab.map(b=>{ const p=b.pos; return `<tr data-id="${b.id}"><td class="n"><span class="dot" style="background:${DEPTS[b.dept].color}"></span>${esc(b.name)}</td>
-      <td class="b">${p.lado==='short'?'▼ venda':'▲ compra'} ${base(p.s)}<br><small style="color:var(--muted)">desde ${hhmm(p.ts)} · $${p.amount.toFixed(2)}</small></td>
+      <td class="b">${p.lado==='short'?'▼ venda':'▲ compra'} ${base(p.s)}<br><small style="color:var(--muted)">desde ${hhmm(p.ts)} · $${p.amount.toFixed(2)}${p.mode==='estagio'?' · estágio':''}</small></td>
       <td class="r">${fmtP(p.entry)}</td><td class="r">${fmtP(p.now)}</td><td class="r">${fmtP(p.tp)}<br>${fmtP(p.sl)}</td>
       <td class="r ${p.upnl>=0?'up':'down'}">${money(p.upnl)}<br><small>${(p.upnl/p.amount*100).toFixed(2)}%</small></td></tr>`; }).join('')+'</tbody></table>';
   $('openBox').querySelectorAll('tr[data-id]').forEach(tr=>tr.addEventListener('click',()=>{ selectBot(+tr.dataset.id); }));
@@ -649,7 +657,7 @@ function renderClosed(){
   const tr=(S.trades||[]).slice().reverse().slice(0,40);
   if(!tr.length){ $('closedBox').innerHTML='<p class="note" style="margin:0">Ainda não há operações fechadas.</p>'; return; }
   $('closedBox').innerHTML=`<table><thead><tr><th>Hora</th><th>Bot</th><th>Moeda</th><th class="r">Entrada → saída</th><th>Motivo</th><th class="r">Resultado</th></tr></thead><tbody>`+
-    tr.map(t=>`<tr data-id="${t.id}"><td>${hhmm(t.ts)}</td><td class="n">${esc(t.bot)}</td><td class="b">${t.lado==='short'?'▼':'▲'} ${base(t.s)}</td>
+    tr.map(t=>`<tr data-id="${t.id}"><td>${hhmm(t.ts)}</td><td class="n">${esc(t.bot)}${t.mode==='estagio'?'<br><small style="color:#8fb6ff;font-weight:500">estágio</small>':''}</td><td class="b">${t.lado==='short'?'▼':'▲'} ${base(t.s)}</td>
       <td class="r">${fmtP(t.entry)} → ${fmtP(t.exit)}<br><small style="color:var(--muted)">${Math.round((t.dur||0)/60)} min</small></td><td class="b">${esc(t.why)}</td>
       <td class="r ${t.pnl>0?'up':'down'}">${money(t.pnl)}</td></tr>`).join('')+'</tbody></table>';
   $('closedBox').querySelectorAll('tr[data-id]').forEach(r=>r.addEventListener('click',()=>{ selectBot(+r.dataset.id); }));
