@@ -146,9 +146,9 @@ REST_CANDLES_DEMO = 0           # sem descanso em demo
 REST_CANDLES_LOSS_DEMO = 0
 
 # ---------------- Carteira demo (funciona como uma conta real, mas com dinheiro de mentira)
-DEMO_SALDO = 40.0               # saldo inicial da carteira demo em US$ (cerca de R$ 200)
+DEMO_SALDO = 200.0              # saldo inicial da carteira demo em US$ (treino com mais operações ao mesmo tempo)
 DEMO_RISCO_PCT = 0.5            # cada entrada arrisca no máximo 0,5% do saldo se bater o stop
-DEMO_MAX_ENTRADA_PCT = 25.0     # nenhuma entrada usa mais que 25% do saldo
+DEMO_MAX_ENTRADA_PCT = 5.0      # nenhuma entrada usa mais que 5% do saldo (cerca de US$ 10): cabem ~20 operações juntas
 
 # ---------------- Operações no formato de Futuros (long e short, para todos os bots)
 FEE_FUT = 0.0005                # taxa de Futuros por lado (0,05%), usada em todas as operações

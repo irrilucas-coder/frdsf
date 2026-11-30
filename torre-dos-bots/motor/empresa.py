@@ -216,6 +216,10 @@ class Empresa:
     def carteira(self):
         """Carteira demo da empresa: saldo, valor em operações abertas e saldo livre."""
         cart = self.s.setdefault("carteira", {"inicial": config.DEMO_SALDO, "saldo": config.DEMO_SALDO})
+        if cart["inicial"] != config.DEMO_SALDO:  # saldo demo mudou na configuração: ajusta mantendo o resultado já feito
+            delta = config.DEMO_SALDO - cart["inicial"]
+            cart["inicial"] = config.DEMO_SALDO
+            cart["saldo"] = round(cart["saldo"] + delta, 6)
         uso = sum(b["pos"]["amount"] for b in self.bots() if b["pos"] and b["pos"]["mode"] in ("demo", "testnet"))
         return {"inicial": cart["inicial"], "saldo": cart["saldo"], "em_uso": round(uso, 2),
                 "livre": round(cart["saldo"] - uso, 2)}
