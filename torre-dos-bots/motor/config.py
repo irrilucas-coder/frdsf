@@ -177,9 +177,9 @@ LEITURA_RAPIDA_NOTA = 30       # nota mínima da leitura (de 0 a 100) a favor da
 # ---------------- Moeda única: todos os bots operam e estudam só esta moeda (None = cada um escolhe as suas)
 MOEDA_UNICA = "BTCUSDT"
 
-# ---------------- Futuros com alavancagem na demo: cada entrada usa US$ 2 de margem com 15x (= US$ 30 de posição)
-DEMO_MARGEM = 2.0
-DEMO_ALAVANCAGEM = 15
+# ---------------- Futuros com alavancagem na demo: cada entrada usa US$ 5 de margem com 20x (= US$ 100 de posição)
+DEMO_MARGEM = 5.0
+DEMO_ALAVANCAGEM = 20
 
 # ---------------- Só fecha no lucro (demo e estágio): encerra assim que o lucro líquido chega ao mínimo
 SO_LUCRO = True
