@@ -14,6 +14,44 @@ nesta fase** e não há chave de API nenhuma no código.
 
 Só precisa de **Python 3.9 ou mais novo**. Não usa nenhuma biblioteca extra.
 
+## Rodar numa VPS (recomendado para ficar 24 horas)
+
+1. **Contrate uma VPS** com Ubuntu 22.04 ou 24.04. O mais barato basta: 1 vCPU e 1 GB de RAM
+   (cerca de US$4 a US$6 por mês). **Escolha uma região fora dos Estados Unidos**, de preferência
+   **São Paulo**: a Binance bloqueia servidores americanos (erro 451). Opções com São Paulo: Vultr,
+   DigitalOcean, AWS Lightsail e Oracle Cloud (esta tem um plano gratuito).
+2. **Entre na VPS** pelo terminal (no celular, o app Termux ou JuiceSSH serve):
+   ```sh
+   ssh root@IP_DA_VPS
+   ```
+3. **Baixe o projeto** (o Git pede seu usuário do GitHub e, como senha, um token de acesso:
+   GitHub → Settings → Developer settings → Personal access tokens):
+   ```sh
+   apt-get update -y && apt-get install -y git
+   git clone -b ccr-e70cb5de-kkl6dv https://github.com/irrilucas-coder/frdsf.git /opt/walkerjhol
+   ```
+4. **Instale e ligue o motor** (ele passa a iniciar sozinho sempre que a VPS ligar):
+   ```sh
+   bash /opt/walkerjhol/torre-dos-bots/motor/instalar_vps.sh
+   ```
+5. **Acompanhe:** `journalctl -u walkerjhol -f` mostra o que os bots estão fazendo.
+
+Para atualizar depois: `cd /opt/walkerjhol && git pull && systemctl restart walkerjhol`.
+
+### Ver o painel da VPS
+
+Por segurança, o painel da VPS fica fechado para a internet (só responde dentro da própria VPS).
+Para abrir o prédio, use um destes caminhos:
+
+- **Túnel SSH (computador):** `ssh -L 8080:127.0.0.1:8080 root@IP_DA_VPS` e abra
+  `http://localhost:8080` no navegador enquanto o SSH estiver aberto.
+- **Tailscale (celular e computador, o mais prático):** instale o Tailscale na VPS
+  (`curl -fsSL https://tailscale.com/install.sh | sh && tailscale up`) e no seu celular, com a mesma conta.
+  Depois, na VPS, troque `--host 127.0.0.1` por `--host 0.0.0.0` em
+  `/etc/systemd/system/walkerjhol.service`, rode `systemctl daemon-reload && systemctl restart walkerjhol`
+  e abra `http://NOME_DA_VPS_NO_TAILSCALE:8080`. Libere a porta 8080 só para a rede do Tailscale
+  (`ufw allow in on tailscale0 to any port 8080` e `ufw enable`), nunca para a internet inteira.
+
 ## Rodar no celular Android (Termux)
 
 1. Instale o **F-Droid** (f-droid.org) e, por ele, o **Termux**. A versão do Termux na Play Store está

@@ -22,11 +22,12 @@ from empresa import Empresa  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--porta", type=int, default=config.PORT)
+    ap.add_argument("--host", default=config.HOST, help="127.0.0.1 = só a própria máquina (recomendado na VPS)")
     args = ap.parse_args()
 
     emp = Empresa()
     estado = servidor.Estado()
-    servidor.iniciar(estado, config.HOST, args.porta)
+    servidor.iniciar(estado, args.host, args.porta)
     emp.publish = lambda: setattr(estado, "json", json.dumps(emp.snapshot()).encode())
     print(f"Painel em http://localhost:{args.porta}  (Ctrl+C para parar)", flush=True)
 
