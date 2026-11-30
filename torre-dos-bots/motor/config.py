@@ -57,13 +57,13 @@ PANIC_SECONDS = 10 * 60
 TZ_OFFSET_HOURS = -3     # horário de Brasília, para virar o dia
 
 # ---------------------------------------------------------------- Radar de moedas
-MIN_QUOTE_VOLUME = 10_000_000   # volume mínimo em 24h (US$)
+MIN_QUOTE_VOLUME = 5_000_000    # volume mínimo em 24h (US$)
 MAX_SPREAD_PCT = 0.15
 MIN_AGE_HOURS = 24
 NEW_COIN_DAYS = 365             # listada há menos que isso conta como "moeda nova"
 MAX_ABS_CHANGE_24H = 40.0       # movimento extremo: bloqueia
-N_MAJORS = 14
-N_NOVAS = 8
+N_MAJORS = 40
+N_NOVAS = 20
 EXCLUDE_BASES = {
     "USDC", "FDUSD", "TUSD", "DAI", "USDP", "BUSD", "EUR", "EURI", "AEUR", "USDE", "XUSD",
     "BFUSD", "USD1", "PAXG", "WBTC", "WBETH", "BNSOL", "TRY", "BRL", "RLUSD", "U", "XAUT",
@@ -107,12 +107,15 @@ REVIEW_MAX_FAILS = 3            # reprovou 3 vezes seguidas: é desligado e a va
 
 # ---------------------------------------------------------------- Meme coins
 MEME_BASES = {
+    "1000PEPE", "1000SHIB", "1000BONK", "1000FLOKI", "1000SATS", "1000CAT", "1000RATS", "1000CHEEMS", "1MBABYDOGE",
+    "FARTCOIN", "PNUT", "MOODENG", "GOAT", "POPCAT", "BRETT", "SPX", "MEW", "NEIRO", "DOGS", "TRUMP", "MELANIA",
+    "PENGU", "AI16Z", "CHILLGUY", "HIPPO", "VINE", "MOG", "BABYDOGE", "PUMP", "WIF", "BOME", "MEME", "TURBO",
     "DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "BOME", "NEIRO", "TURBO", "PEOPLE", "MEME", "PNUT",
     "DOGS", "1000SATS", "1MBABYDOGE", "ACT", "PENGU", "TRUMP", "MUBARAK", "TST", "BROCCOLI714",
     "1000CHEEMS", "BANANAS31", "MOODENG", "GOAT", "POPCAT", "BRETT", "SPX", "FARTCOIN", "MEW",
 }
-N_MEMES = 6
-MEME_MIN_VOLUME = 1_500_000     # memes: volume mínimo menor (entradas de $6-10 executam fácil)
+N_MEMES = 25
+MEME_MIN_VOLUME = 1_000_000     # memes: volume mínimo menor
 MEME_MAX_SPREAD = 0.30          # spread máximo aceito para memes (%)
 MEME_MIN_AGE_DAYS = 7           # meme recém-listada é perigosa demais: espera 7 dias
 
@@ -146,3 +149,7 @@ REST_CANDLES_LOSS_DEMO = 0
 DEMO_SALDO = 40.0               # saldo inicial da carteira demo em US$ (cerca de R$ 200)
 DEMO_RISCO_PCT = 0.5            # cada entrada arrisca no máximo 0,5% do saldo se bater o stop
 DEMO_MAX_ENTRADA_PCT = 25.0     # nenhuma entrada usa mais que 25% do saldo
+
+# ---------------- Operações no formato de Futuros (long e short, para todos os bots)
+FEE_FUT = 0.0005                # taxa de Futuros por lado (0,05%), usada em todas as operações
+NOTICIAS_A_CADA = 5 * 60        # notícias do mercado na TV a cada 5 minutos

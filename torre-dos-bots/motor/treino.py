@@ -35,7 +35,19 @@ def clima_por_candle(c, serie):
 
 
 def analise_completa(dept, dna, universo, hist, spreads, lado):
-    """Resultado da estratégia em cada moeda: {moeda: (operações do treino, operações da prova)}."""
+    """Resultado da estratégia em cada moeda: {moeda: (operações do treino, operações da prova)}.
+    Com lado "ambos", junta as operações de long e de short."""
+    if lado == "ambos":
+        pm = {}
+        for ld in ("long", "short"):
+            for s, (a, b) in _analise(dept, dna, universo, hist, spreads, ld).items():
+                x = pm.setdefault(s, ([], []))
+                x[0].extend(a); x[1].extend(b)
+        return pm
+    return _analise(dept, dna, universo, hist, spreads, lado)
+
+
+def _analise(dept, dna, universo, hist, spreads, lado):
     btc = climas(hist, "BTCUSDT")
     por_moeda = {}
     for s in universo:
@@ -49,6 +61,7 @@ def analise_completa(dept, dna, universo, hist, spreads, lado):
         tr, pv = [], []
         for t in simular(dept, dna, c, permitido=perm, spread=(spreads or {}).get(s, 0.0), lado=lado):
             t["clima"] = cl[t["i"]]
+            t["lado"] = lado
             (tr if t["i"] < corte else pv).append(t)
         por_moeda[s] = (tr, pv)
     return por_moeda
@@ -108,8 +121,8 @@ def sessao(bot, universo, hist, spreads=None):
         "moedas": [s[:-4] for s in moedas],
         "por_moeda": {s[:-4]: round(sum(t["pnl"] for t in a + b), 3) for s, (a, b) in pm.items()},
         "mudou": {k: (dna.get(k), d[k]) for k in d if d[k] != dna.get(k)},
-        "amostra": [{"s": s[:-4], "t": t["t"], "pnl": round(t["pnl"], 3), "motivo": t["motivo"], "clima": t["clima"]}
-                    for s in moedas for t in pm[s][1]][-12:],
+        "amostra": sorted([{"s": s[:-4], "t": t["t"], "pnl": round(t["pnl"], 3), "motivo": t["motivo"], "clima": t["clima"],
+                            "lado": t.get("lado")} for s in moedas for t in pm[s][1]], key=lambda a: a["t"])[-12:],
         "formado": aprovado(tr, pv),
     }
     return d, moedas, rel

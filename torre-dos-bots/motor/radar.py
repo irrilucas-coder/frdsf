@@ -34,11 +34,16 @@ def atualizar(ages):
             continue  # parece stablecoin: não tem volatilidade para operar
         bid, ask = book.get(s, (0, 0))
         spread = (ask - bid) / ask * 100 if ask else 99
+        nome = base
+        for pre in ("1000000", "1000", "1M"):
+            if nome.startswith(pre) and len(nome) > len(pre) + 1:
+                nome = nome[len(pre):]
+                break
         rows.append({"s": s, "base": base, "p": last, "chg": (last / op - 1) * 100 if op else 0,
-                     "vol": qv, "spr": spread, "meme": base in config.MEME_BASES})
+                     "vol": qv, "spr": spread, "meme": base in config.MEME_BASES or nome in config.MEME_BASES})
 
     rows.sort(key=lambda r: -r["vol"])
-    top = rows[:70] + [r for r in rows[70:] if r["meme"] and r["vol"] >= config.MEME_MIN_VOLUME / 3]
+    top = rows[:160] + [r for r in rows[160:] if (r["meme"] and r["vol"] >= config.MEME_MIN_VOLUME / 3)]
     for r in top:
         if r["s"] not in ages:
             try:

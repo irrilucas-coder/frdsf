@@ -17,16 +17,30 @@ class BinanceError(Exception):
 
 
 _last_good = 0  # índice da base que funcionou por último
+FUT_BASES = ["https://fapi.binance.com"]
+MERCADO = "spot"  # vira "futuros" se os dados de Futuros estiverem liberados na região do servidor
+
+
+def usar_futuros():
+    """Tenta os dados de Futuros (perpétuos USDⓈ-M). Se a região bloquear, fica no Spot."""
+    global MERCADO
+    try:
+        get("/fapi/v1/ping", timeout=10)
+        MERCADO = "futuros"
+    except BinanceError:
+        MERCADO = "spot"
+    return MERCADO
 
 
 def get(path, params=None, timeout=15):
-    """GET em /api/v3/...; tenta cada base de config.BASES até uma responder."""
+    """GET na API pública; /fapi/... vai para Futuros, o resto para o Spot."""
     global _last_good
     qs = ("?" + urllib.parse.urlencode(params)) if params else ""
-    order = list(range(_last_good, len(config.BASES))) + list(range(0, _last_good))
+    bases = FUT_BASES if path.startswith("/fapi") else config.BASES
+    order = [0] if path.startswith("/fapi") else list(range(_last_good, len(bases))) + list(range(0, _last_good))
     last_err = None
     for i in order:
-        url = config.BASES[i] + path + qs
+        url = bases[i] + path + qs
         try:
             # pede a resposta comprimida: gasta bem menos internet (importante no 4G)
             req = urllib.request.Request(url, headers={"User-Agent": "walker-jhol/1.0", "Accept-Encoding": "gzip"})
@@ -35,7 +49,8 @@ def get(path, params=None, timeout=15):
                 if r.headers.get("Content-Encoding") == "gzip":
                     raw = gzip.decompress(raw)
                 data = json.loads(raw.decode())
-            _last_good = i
+            if not path.startswith("/fapi"):
+                _last_good = i
             return data
         except urllib.error.HTTPError as e:
             last_err = f"{url} -> HTTP {e.code}"
@@ -50,7 +65,7 @@ def klines(symbol, interval, limit=100, start=None):
     p = {"symbol": symbol, "interval": interval, "limit": limit}
     if start is not None:
         p["startTime"] = int(start)
-    rows = get("/api/v3/klines", p)
+    rows = get("/fapi/v1/klines" if MERCADO == "futuros" else "/api/v3/klines", p)
     return [
         {"t": r[0], "o": float(r[1]), "h": float(r[2]), "l": float(r[3]),
          "c": float(r[4]), "v": float(r[5]), "qv": float(r[7]), "T": r[6]}
@@ -60,11 +75,16 @@ def klines(symbol, interval, limit=100, start=None):
 
 def tickers_24h():
     """Resumo de 24h de todos os pares (versão MINI, mais leve)."""
+    if MERCADO == "futuros":
+        return [d for d in get("/fapi/v1/ticker/24hr", timeout=30) if "_" not in d["symbol"]]
     return get("/api/v3/ticker/24hr", {"type": "MINI"}, timeout=30)
 
 
 def book_tickers(symbols=None):
     """Melhor compra/venda. Sem `symbols`, de todos os pares; com a lista, só desses (bem mais leve)."""
+    if MERCADO == "futuros":
+        todos = {d["symbol"]: (float(d["bidPrice"]), float(d["askPrice"])) for d in get("/fapi/v1/ticker/bookTicker", timeout=30)}
+        return {s: todos[s] for s in symbols if s in todos} if symbols else todos
     params = {"symbols": json.dumps(sorted(symbols), separators=(",", ":"))} if symbols else None
     return {d["symbol"]: (float(d["bidPrice"]), float(d["askPrice"]))
             for d in get("/api/v3/ticker/bookTicker", params, timeout=30)}
@@ -72,5 +92,6 @@ def book_tickers(symbols=None):
 
 def first_candle_time(symbol):
     """Horário (ms) do primeiro candle diário, usado como data de listagem."""
-    rows = get("/api/v3/klines", {"symbol": symbol, "interval": "1d", "limit": 1, "startTime": 0})
+    rows = get("/fapi/v1/klines" if MERCADO == "futuros" else "/api/v3/klines",
+               {"symbol": symbol, "interval": "1d", "limit": 1, "startTime": 0})
     return rows[0][0] if rows else None

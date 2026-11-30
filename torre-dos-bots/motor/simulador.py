@@ -20,18 +20,16 @@ AQUECIMENTO = 210  # candles ignorados no começo, até as médias ficarem pront
 
 def preco_breakeven(entrada, lado="long"):
     if lado == "short":
-        return entrada * (1 - 2 * config.SHORT_FEE - 0.0005)
-    return entrada * (1 + 2 * config.FEE + 0.0005)
+        return entrada * (1 - 2 * config.FEE_FUT - 0.0005)
+    return entrada * (1 + 2 * config.FEE_FUT + 0.0005)
 
 
 def resultado(lado, entrada, saida, valor, horas=0.0):
-    """Resultado líquido em US$ de uma operação, com taxas (e funding na venda)."""
-    if lado == "short":
-        bruto = valor * (entrada - saida) / entrada
-        taxas = valor * config.SHORT_FEE + valor * saida / entrada * config.SHORT_FEE
-        return bruto - taxas - valor * config.FUNDING_8H * (horas / 8)
-    qtd = valor / entrada
-    return qtd * saida * (1 - config.FEE) - valor * (1 + config.FEE)
+    """Resultado líquido em US$ de uma operação de Futuros (long ou short), com taxas e funding."""
+    v = 1 if lado == "long" else -1
+    bruto = valor * (saida - entrada) / entrada * v
+    taxas = valor * config.FEE_FUT + valor * saida / entrada * config.FEE_FUT
+    return bruto - taxas - valor * config.FUNDING_8H * (horas / 8)
 
 
 def simular(dept, dna, c, valor=8.0, permitido=None, spread=0.0, lado="long"):

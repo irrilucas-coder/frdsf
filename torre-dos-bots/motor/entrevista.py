@@ -67,7 +67,22 @@ def climas(hist, sym):
     return e[2]
 
 
+def lados(lado):
+    return ["long", "short"] if lado == "ambos" else [lado]
+
+
 def avaliar(dept, dna, universo, hist, spreads=None, lado="long"):
+    if lado == "ambos":
+        tr, pv = [], []
+        for ld in lados(lado):
+            a, b = _avaliar_trades(dept, dna, universo, hist, spreads, ld)
+            tr += a; pv += b
+        return _resumo(tr), _resumo(pv)
+    a, b = _avaliar_trades(dept, dna, universo, hist, spreads, lado)
+    return _resumo(a), _resumo(b)
+
+
+def _avaliar_trades(dept, dna, universo, hist, spreads, lado):
     treino, prova = [], []
     btc = climas(hist, "BTCUSDT")
     for s in universo:
@@ -79,7 +94,7 @@ def avaliar(dept, dna, universo, hist, spreads=None, lado="long"):
         spr = (spreads or {}).get(s, 0.0)
         for t in simular(dept, dna, c, permitido=perm, spread=spr, lado=lado):
             (treino if t["i"] < corte else prova).append(t)
-    return _resumo(treino), _resumo(prova)
+    return treino, prova
 
 
 def entrevistar(dept, universo, hist, parent=None, n=None, spreads=None, lado="long"):

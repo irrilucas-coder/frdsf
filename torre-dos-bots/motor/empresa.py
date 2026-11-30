@@ -43,6 +43,8 @@ class Empresa:
                 s = json.load(f)
             if s.get("versao") == VERSAO:
                 self.s = s
+                for b in self.s["bots"]:
+                    b["lado"] = "ambos"  # todos operam long e short
                 self.log("Motor reiniciado: estado anterior carregado", "hire")
             else:
                 os.replace(self.path, self.path + ".antigo")
@@ -128,6 +130,22 @@ class Empresa:
                 lista.append(s)
         return lista[:10]
 
+    def universo_treino(self, b):
+        """Moedas da sessão de estudo: as da especialidade atual + outras sorteadas do departamento."""
+        if b["dept"] == "meme":
+            pool = list(self.s["memes"])
+        elif b["dept"] == "hunt":
+            pool = list(self.s["novas"]) or list(self.s["majors"])
+        else:
+            pool = list(self.s["majors"])
+        if len(pool) < 2:
+            return []
+        atuais = [s for s in ((b.get("estudo") or {}).get("moedas") or []) if s + "USDT" in pool]
+        base = [s + "USDT" for s in atuais][:config.MAX_ESPEC]
+        resto = [s for s in pool if s not in base]
+        random.shuffle(resto)
+        return base + resto[:max(0, config.TRAIN_COINS - len(base))]
+
     def spreads(self):
         return {r["s"]: r["spr"] for r in self.s["radar"]}
 
@@ -139,6 +157,11 @@ class Empresa:
 
     # ------------------------------------------------------------ entrevistas
     def refresh_radar(self):
+        if not getattr(self, "mercado_ok", False):
+            m = binance.usar_futuros()
+            self.mercado_ok = True
+            self.log("Dados de mercado: Futuros da Binance (perpétuos)" if m == "futuros" else
+                     "Futuros bloqueado nesta região: usando os preços do Spot e simulando as operações como Futuros", "hire")
         majors, novas, memes, tabela = radar.atualizar(self.s["ages"])
         if majors:
             antes = set(self.s["novas"])
@@ -146,6 +169,11 @@ class Empresa:
             for n in set(novas) - antes:
                 if antes:
                     self.news(f"Radar aprova {n[:-4]} para os Caçadores de moedas novas")
+            for r in tabela:
+                if r.get("age_h") is not None and r["age_h"] < 72 and r["s"] not in self.s.setdefault("listagens", []):
+                    self.s["listagens"].append(r["s"])
+                    self.news(f"Nova listagem na Binance: {r['base']} (há {int(r['age_h'])} horas)")
+                    self.log(f"Radar encontrou listagem nova: {r['base']} ({'aprovada' if r['ok'] else 'ainda bloqueada: ' + r['why']})", "hire")
         self.radar_at = now()
 
     def check_panic(self):
@@ -166,9 +194,19 @@ class Empresa:
             return
         btc = next((r for r in self.s["radar"] if r["s"] == "BTCUSDT"), None)
         mov = max(rows, key=lambda r: abs(r["chg"]))
+        memes = [r for r in rows if r.get("meme")]
+        novas = sorted((r for r in self.s["radar"] if r.get("age_h") is not None and r["age_h"] < 24 * 30), key=lambda r: r["age_h"])
+        sobe = max(rows, key=lambda r: r["chg"]); cai = min(rows, key=lambda r: r["chg"])
         opts = [f"{mov['base']} {'sobe' if mov['chg'] >= 0 else 'cai'} {abs(mov['chg']):.1f}% em 24h".replace(".", ",")]
         if btc:
             opts.append(f"BTC a ${btc['p']:,.0f} ({btc['chg']:+.1f}% em 24h)".replace(",", "X").replace(".", ",").replace("X", "."))
+        opts.append(f"Maior alta do radar: {sobe['base']} {sobe['chg']:+.1f}% · maior queda: {cai['base']} {cai['chg']:+.1f}%".replace(".", ","))
+        if memes:
+            mm = max(memes, key=lambda r: abs(r["chg"]))
+            opts.append(f"Meme coins: {mm['base']} {'dispara' if mm['chg'] >= 0 else 'despenca'} {abs(mm['chg']):.1f}% em 24h".replace(".", ","))
+        if novas:
+            n = novas[0]
+            opts.append(f"Listagem recente na Binance: {n['base']} (há {int(n['age_h'] // 24)} dias), volume de US$ {n['vol']/1e6:.0f} milhões".replace(".", ","))
         pos = sum(1 for r in rows if r["chg"] > 0)
         opts.append(f"Mercado {'otimista' if pos > len(rows) / 2 else 'cauteloso'}: {pos} de {len(rows)} moedas do radar no positivo")
         self.news(random.choice(opts))
@@ -188,8 +226,14 @@ class Empresa:
     def global_clima(self):
         return self.s["climas"].get("BTCUSDT", ["lateral", {}])[0]
 
+    def lados(self, b):
+        return ["long", "short"] if b.get("lado") == "ambos" else [b["lado"]]
+
+    def lado_ok(self, b, sym, lado):
+        return regime.pode(b["dept"], lado, self.s["climas"].get(sym, ["lateral", {}])[0], self.global_clima())
+
     def clima_ok(self, b, sym):
-        return regime.pode(b["dept"], b["lado"], self.s["climas"].get(sym, ["lateral", {}])[0], self.global_clima())
+        return any(self.lado_ok(b, sym, ld) for ld in self.lados(b))
 
     def block_reason(self, b):
         """Por que o bot não pode abrir operação agora (None = pode)."""
@@ -258,7 +302,7 @@ class Empresa:
             if quando <= now():
                 devidos.append((quando, b))
         for _, b in sorted(devidos, key=lambda x: x[0])[: config.TRAIN_PER_CYCLE]:
-            universo = self.interview_universe(b["dept"])
+            universo = self.universo_treino(b)
             if not universo:
                 b["next_study"] = now() + config.TRAIN_EVERY
                 continue
@@ -339,10 +383,13 @@ class Empresa:
             if len(c) < 220:
                 continue
             olhadas.append(s[:-4])
-            if sinais(b["dept"], c, b["dna"], b["lado"])[-1]:
-                self.registra_analise(b, tf, olhadas, s[:-4])
-                self.enter(b, s)
-                return
+            for ld in self.lados(b):
+                if not b["training"] and not self.lado_ok(b, s, ld):
+                    continue
+                if sinais(b["dept"], c, b["dna"], ld)[-1]:
+                    self.registra_analise(b, tf, olhadas, s[:-4] + (" long" if ld == "long" else " short"))
+                    self.enter(b, s, ld)
+                    return
         self.registra_analise(b, tf, olhadas, None)
 
     def registra_analise(self, b, tf, moedas, sinal):
@@ -351,11 +398,16 @@ class Empresa:
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
 
-    def enter(self, b, s):
+    def enter(self, b, s, lado=None):
         bid, ask = self.book.get(s, (0, 0))
         if not ask or not bid:
-            return
-        lado = b["lado"]
+            try:
+                bid, ask = binance.book_tickers({s}).get(s, (0, 0))
+            except binance.BinanceError:
+                return
+            if not ask:
+                return
+        lado = lado or (b["lado"] if b["lado"] != "ambos" else "long")
         v = 1 if lado == "long" else -1
         px = ask if lado == "long" else bid  # compra pelo preço de venda; venda pelo preço de compra
         real = b["floor"] == config.TOP
@@ -383,7 +435,7 @@ class Empresa:
                     "ts": now(), "checked": now() * 1000, "mode": "estagio" if b["training"] else self.mode(b["floor"]), "tf": d["tf"]}
         b["state"] = "operando"
         b["trades_today"] += 1
-        verbo = ("comprou" if lado == "long" else "vendeu (short)") + (" no estágio" if b["training"] else "")
+        verbo = ("abriu LONG em" if lado == "long" else "abriu SHORT em") + (" (estágio)" if b["training"] else "")
         self.log(f"{b['name']} {verbo} {s[:-4]} a {fmt(px)} (${amount:.2f}) · alvo {fmt(b['pos']['tp'])} · stop {fmt(b['pos']['sl'])}", "")
 
     def manage(self, b):
@@ -475,7 +527,7 @@ class Empresa:
         if p["mode"] != "real":
             self.s.setdefault("equity", []).append([round(now()), round(c["pnl"], 4)])
             self.s["equity"] = self.s["equity"][-600:]
-        verbo = "vendeu" if lado == "long" else "recomprou (fechou a venda de)"
+        verbo = "fechou o LONG em" if lado == "long" else "fechou o SHORT em"
         self.log(f"{b['name']} {verbo} {p['s'][:-4]} por {why}: {money(net)}", "promo" if net > 0 else "fire")
         if b["floor"] >= config.TESTNET_FLOOR:
             self.risk(b, net, p["mode"] == "real")
@@ -602,7 +654,7 @@ class Empresa:
             self.check_panic()
         except binance.BinanceError as e:
             self.err(e); return
-        if now() - self.news_at > 600:
+        if now() - self.news_at > config.NOTICIAS_A_CADA:
             self.market_news()
         if now() - getattr(self, "clima_at", 0) > 600:
             self.update_climas()
@@ -670,6 +722,7 @@ class Empresa:
                 "memes": self.s["memes"],
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
                 "errors": self.errors[-3:],
+                "mercado": binance.MERCADO,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
                 "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],
                 "vagas": [{"dept": v["dept"], "lado": v.get("lado", "long"), "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],
@@ -700,9 +753,9 @@ def nome_bot(i):
     """Nome do bot pelo número de contratação: Diana, Jano, Apolo… (depois da lista, Diana II, Jano II…)."""
     n, volta = NOMES[(i - 1) % len(NOMES)], (i - 1) // len(NOMES)
     return n + ("" if volta == 0 else " " + "I" * (volta + 1))
-VAGAS_INICIAIS = ([("trend", "long")] * 3 + [("rev", "long")] * 3 + [("brk", "long")] * 2 + [("hunt", "long")] * 2
-                  + [("meme", "long")] * 2 + [("trend", "short")] * 3 + [("rev", "short")] * 2
-                  + [("brk", "short")] * 2 + [("meme", "short")] * 1)
+# todos operam long e short (formato de Futuros)
+VAGAS_INICIAIS = ([("trend", "ambos")] * 4 + [("rev", "ambos")] * 4 + [("brk", "ambos")] * 4
+                  + [("hunt", "ambos")] * 3 + [("meme", "ambos")] * 5)
 
 GENE_NOME = {"alvo": "stop de lucro", "stop": "stop loss", "be": "breakeven", "hold": "saída por tempo",
              "ema_t": "média de tendência", "emaR": "EMA rápida", "emaL": "EMA lenta", "rsi": "RSI",

@@ -351,7 +351,7 @@ function confete(o){
 function frase(o){
   const b=o.d, p=b.pos;
   if(o.state==='chat') return o.chatCom?`Trocando ideia com ${o.chatCom}`:'Pausa rápida no bebedouro';
-  if(p){ const pc=p.upnl/p.amount*100; return `${p.lado==='short'?'Vendido':'Comprado'} em ${H.base(p.s)} ${pc>=0?'+':''}${pc.toFixed(2)}%`; }
+  if(p){ const pc=p.upnl/p.amount*100; return `${p.lado==='short'?'SHORT':'LONG'} em ${H.base(p.s)} ${pc>=0?'+':''}${pc.toFixed(2)}%`; }
   if(b.training){ const m=(b.estudo&&b.estudo.moedas||[]).slice(0,2).join(', '); return `Estudando ${m||'os gráficos antigos'}… sessão ${b.sessoes||0}`; }
   if(b.block==='clima') return 'Esperando o clima certo';
   if(b.block==='saldo') return 'Sem saldo livre, aguardando';
@@ -558,7 +558,7 @@ function step(o,dt){
   o.sayIn=(o.sayIn==null?rnd(3,15):o.sayIn)-dt;
   if(o.sayIn<=0){ o.sayIn=rnd(10,26); if(!o.say) o.say={text:frase(o),t:4.5}; }
   r.eyeMat.color.set(o.d.pos?'#ffcc4d':o.mood==='win'?'#3ddc97':o.mood==='loss'?'#ff6b7a':o.d.training?'#8fb6ff':'#7ff3ff');
-  r.tipMat.color.set((o.d.lado||'long')==='short'?'#ff6b7a':'#3ddc97');
+  r.tipMat.color.set(o.d.pos?(o.d.pos.lado==='short'?'#ff6b7a':'#3ddc97'):'#ffcc4d');
   r.ring.visible=o.id===selId;
 }
 const br=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2).replace('.',',');
