@@ -39,7 +39,15 @@ header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-be
 .seg button+button{border-left:1px solid var(--line)}
 .seg button[aria-pressed="true"]{background:var(--neon);color:#1a1405}
 .btn{border:1px solid var(--line);border-radius:8px}
-.btn.stop{background:var(--alert);border-color:var(--alert);color:#fff}
+.guard{font:600 12.5px var(--f-body);padding:8px 12px;border-radius:8px;border:1px solid rgba(61,220,151,.5);color:var(--up);background:rgba(61,220,151,.08)}
+.guard.warn{border-color:rgba(255,184,107,.6);color:#ffb86b;background:rgba(255,184,107,.1)}
+.prot{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.prot li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.prot li:last-child{border-bottom:0}
+.prot b{font-size:13px}
+.prot p{grid-column:1;margin:0;font-size:12px;color:var(--muted)}
+.prot span{grid-column:2;grid-row:1 / span 2;align-self:center;font:600 11.5px var(--f-mono);padding:3px 8px;border-radius:999px;white-space:nowrap;color:var(--up);background:rgba(61,220,151,.1)}
+.prot span.warn{color:#ffb86b;background:rgba(255,184,107,.12)}
 .btn.gold{background:var(--neon);border-color:var(--neon);color:#1a1405}
 .btn:hover,.seg button:hover{filter:brightness(1.12)}
 button:focus-visible,input:focus-visible{outline:2px solid var(--neon);outline-offset:2px}
@@ -136,9 +144,10 @@ th.r,td.r{text-align:right}
         <button id="sp1" data-sp="1" aria-pressed="false">1x</button>
         <button id="sp5" data-sp="5" aria-pressed="true">5x</button>
         <button id="sp20" data-sp="20" aria-pressed="false">20x</button>
+        <button id="sp60" data-sp="60" aria-pressed="false">60x</button>
       </div>
       <button class="btn" id="pause">Pausar</button>
-      <button class="btn stop" id="panic">Parar operações reais</button>
+      <span class="guard" id="guard" role="status">Proteção automática ativa</span>
     </div>
   </header>
 
@@ -210,6 +219,12 @@ th.r,td.r{text-align:right}
       <section class="card">
         <h2>Acontecendo agora</h2>
         <ul class="feed" id="feed"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Proteção automática</h2>
+        <ul class="prot" id="prot"></ul>
+        <p class="note" style="margin-top:10px">Essas travas valem para a Gerência (Testnet) e a Diretoria (dinheiro real). Nos andares de demo, os bots continuam operando o dia todo para aprender.</p>
       </section>
 
       <section class="card">
@@ -327,8 +342,34 @@ function tickToken(t,dt){
   t.ct+=dt; if(t.ct>=CANDLE_S){ t.ct=0; t.candles.push(c); if(t.candles.length>48) t.candles.shift(); t.cur={o:t.p,h:t.p,l:t.p,c:t.p}; }
 }
 for(const t of TOKENS){ t.cur={o:t.p,h:t.p,l:t.p,c:t.p}; for(let i=0;i<48*CANDLE_S*4;i++) tickToken(t,.25); t.p0=t.p*(1+gauss()*t.v*6); }
-let mAcc=0;
-function stepMarket(sdt){ mAcc+=sdt; while(mAcc>=.25){ mAcc-=.25; for(const t of TOKENS) tickToken(t,.25); } }
+// ---- Guardião de risco ----
+const guard={panicUntil:0, shock:0, companyStop:false};
+const DAY=86400, COMPANY_LOSS=3, PANIC_DROP=-1.2;
+let dayIdx=0;
+const inPanic=()=>simTime<guard.panicUntil;
+function checkPanic(){
+  const t=TK.BTC, ref=t.candles[t.candles.length-6]; if(!ref) return;
+  const drop=(t.p/ref.o-1)*100;
+  if(drop<PANIC_DROP){
+    if(!inPanic()){
+      log(`Mercado em pânico: BTC caiu ${Math.abs(drop).toFixed(1).replace('.',',')}% em minutos. Novas entradas pausadas automaticamente`,'auth');
+      addNews(`BTC despenca ${Math.abs(drop).toFixed(1).replace('.',',')}%: Bots & Cia pausa novas entradas`);
+    }
+    guard.panicUntil=simTime+300;
+  }
+}
+let mAcc=0, wasPanic=false;
+function stepMarket(sdt){
+  mAcc+=sdt;
+  while(mAcc>=.25){ mAcc-=.25;
+    if(guard.shock<=0&&Math.random()<.25/1800) guard.shock=24; // queda brusca simulada, ~1 a cada 30 min
+    for(const t of TOKENS){ if(guard.shock>0) t.p*=1-(t.s==='BTC'?0.0009:0.0012*Math.random()); tickToken(t,.25); }
+    if(guard.shock>0) guard.shock--;
+    checkPanic();
+  }
+  if(wasPanic&&!inPanic()) log('Mercado se acalmou: entradas liberadas de novo','hire');
+  wasPanic=inPanic();
+}
 
 // ================= Notícias (TV) =================
 const news=[
@@ -353,8 +394,8 @@ function marketNews(){
 // ================= DNA =================
 function makeDNA(dept){
   const d={tf:pick(['5m','15m'])};
-  if(dept==='hunt'){ d.alvo=+rnd(1.0,2.4).toFixed(2); d.stop=+rnd(0.6,1.3).toFixed(2); d.volx=+rnd(2,4).toFixed(1); d.idade=rndi(24,72); }
-  else { d.alvo=+rnd(0.5,1.5).toFixed(2); d.stop=+rnd(0.3,0.9).toFixed(2); }
+  if(dept==='hunt'){ d.alvo=+rnd(0.8,1.8).toFixed(2); d.stop=+rnd(0.5,1.1).toFixed(2); d.volx=+rnd(2,4).toFixed(1); d.idade=rndi(24,72); }
+  else { d.alvo=+rnd(0.45,1.2).toFixed(2); d.stop=+rnd(0.3,0.8).toFixed(2); }
   if(dept==='trend'){d.emaR=rndi(7,12); d.emaL=rndi(21,55);}
   else if(dept==='rev'){d.rsi=rndi(9,21); d.compra=rndi(22,35); d.venda=rndi(65,78);}
   else if(dept==='brk'){d.canal=rndi(20,50); d.vol=+rnd(1.5,3).toFixed(1);}
@@ -367,13 +408,13 @@ function mutateDNA(p){
   if(Math.random()<.1) d.tf=d.tf==='5m'?'15m':'5m';
   return d;
 }
-const DNA_LBL={tf:'Tempo gráfico',alvo:'Alvo de lucro (%)',stop:'Stop de perda (%)',emaR:'EMA rápida',emaL:'EMA lenta',
+const DNA_LBL={tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
   rsi:'RSI (período)',compra:'Compra com RSI abaixo de',venda:'Vende com RSI acima de',canal:'Canal de rompimento (candles)',
   vol:'Volume mínimo (× média)',volx:'Volume mínimo (× média)',idade:'Idade mínima da moeda (h)'};
 
 // ================= Estado =================
 let nextId=1, simTime=0, speed=5, paused=false;
-const company={ops:0,wins:0,pnl:0,real:0,promo:0,fire:0};
+const company={ops:0,wins:0,pnl:0,real:0,realDay:0,promo:0,fire:0};
 const bots=[];
 let selected=null;
 
@@ -388,7 +429,7 @@ function makeBot(parent){
     state:'walk', moving:false, alpha:parent?0:1, seat:-1,
     hist:[], floorTrades:0, total:0, pnl:0, peak:0, maxDD:0,
     trade:null, cooldown:rnd(1,10), bubble:null, mood:'idle', moodT:0, phase:Math.random()*10,
-    auth:null, limits:{amt:6,loss:3}, realPnl:0,
+    auth:null, limits:{amt:6,goal:1,loss:0.5}, day:{pnl:0,done:null}, streak:0, pauseUntil:0,
   };
   nextId++; return b;
 }
@@ -426,8 +467,17 @@ function chooseToken(b){
   if(r<.6) return b.fav; if(r<.85) return pick(MAJORS); return pick(NOVAS);
 }
 function modeOf(f){ return FLOORS[f].mode; }
+function blockReason(b){
+  if(b.floor===TOP&&b.auth!=='ok') return 'auth';
+  if(b.floor<TESTNET_F) return null;
+  if(b.day.done) return b.day.done;
+  if(simTime<b.pauseUntil) return 'pausa';
+  if(inPanic()) return 'panico';
+  if(b.floor===TOP&&guard.companyStop) return 'empresa';
+  return null;
+}
 function openTrade(b){
-  if(b.floor===TOP&&b.auth!=='ok'){ b.cooldown=rnd(4,8); return; }
+  if(blockReason(b)){ b.cooldown=rnd(4,8); return; }
   const s=chooseToken(b), real=b.floor===TOP;
   b.trade={token:s, entry:TK[s].p, amount:real?b.limits.amt:+rnd(6,10).toFixed(2), left:rnd(8,24), real, mode:modeOf(b.floor)};
   b.seat=freeSeat(b);
@@ -445,14 +495,28 @@ function closeTrade(b){
   b.hist.push({token:t.token,entry:t.entry,exit,pnl:net,amount:t.amount,mode:t.mode});
   if(b.hist.length>60) b.hist.shift();
   company.ops++; if(net>0) company.wins++;
-  if(t.real){ company.real+=net; b.realPnl+=net; } else company.pnl+=net;
+  if(t.real){ company.real+=net; company.realDay+=net; } else company.pnl+=net;
   b.bubble={text:money(net),color:net>0?'#3ddc97':'#ff6b7a',t:0};
   b.mood=net>0?'win':'loss'; b.moodT=2.5;
   b.state='walk'; b.cooldown=rnd(3,12); b.tx=randX();
-  if(t.real&&b.auth==='ok'&&b.realPnl<=-b.limits.loss){
-    b.auth='pending';
-    log(`${b.name} atingiu a perda máxima do dia ($${b.limits.loss.toFixed(2)}) e foi suspenso`,'auth');
-    addNews(`${b.name} é suspenso após atingir o limite de perda diário`);
+  if(b.floor>=TESTNET_F){
+    b.day.pnl+=net; b.streak=net>0?0:b.streak+1;
+    if(b.day.pnl>=b.limits.goal){
+      b.day.done='meta'; b.bubble={text:'META BATIDA!',color:'#3ddc97',t:0};
+      log(`${b.name} bateu a meta do dia (${money(b.day.pnl)}) e encerrou o expediente`,'promo');
+      if(t.real) addNews(`${b.name} bate a meta do dia e guarda o lucro`);
+    } else if(b.day.pnl<=-b.limits.loss){
+      b.day.done='limite';
+      log(`${b.name} chegou à perda máxima do dia (${money(b.day.pnl)}) e parou até amanhã`,'auth');
+    } else if(b.streak>=3){
+      b.pauseUntil=simTime+1800; b.streak=0;
+      log(`${b.name} teve 3 perdas seguidas e fez uma pausa automática de 30 min`,'demo');
+    }
+    if(t.real&&!guard.companyStop&&company.realDay<=-COMPANY_LOSS){
+      guard.companyStop=true;
+      log(`Perda real da empresa no dia chegou a ${money(company.realDay)}. Diretoria parada até amanhã`,'auth');
+      addNews('Bots & Cia atinge o limite de perda do dia e para a Diretoria até amanhã');
+    }
   }
   evaluate(b);
 }
@@ -475,7 +539,8 @@ function moveFloor(b,to,up){
 }
 function arrive(b){
   b.floor=b.liftTo; b.floorTrades=0; b.state='walk'; b.tx=randX(); b.wait=0; b.cooldown=rnd(2,6);
-  if(b.floor===TOP){ b.auth='pending'; b.realPnl=0;
+  b.day={pnl:0,done:null}; b.streak=0;
+  if(b.floor===TOP){ b.auth='pending';
     log(`${b.name} chegou à Diretoria e aguarda sua autorização para operar com dinheiro real`,'auth');
     addNews(`${b.name} chega à Diretoria e aguarda autorização do dono`); }
 }
@@ -489,13 +554,6 @@ function hire(){
   const pool=bots.filter(x=>!x.gone&&x.state!=='leaving').sort((a,c)=>score(c)-score(a)).slice(0,3);
   const parent=pick(pool), nb=makeBot(parent); bots.push(nb);
   log(`${nb.name} foi contratado no térreo (filho de ${parent.name})`,'hire');
-}
-function stopReal(){
-  let n=0;
-  for(const b of bots){ if(b.auth==='ok'){ n++; if(b.trade&&b.trade.real){ b.trade.left=0; closeTrade(b); } b.auth='pending'; } }
-  log(n?`Botão de emergência: ${n} bot(s) parados, operações reais encerradas`:'Botão de emergência: nenhum bot estava operando com dinheiro real','auth');
-  if(n) addNews('Dono aciona o botão de emergência e suspende as operações reais');
-  authKey='';
 }
 
 // ================= Movimento =================
@@ -817,7 +875,10 @@ function draw(t){
     ctx.font=`600 9px ${PX}`; ctx.textAlign='center';
     let tag=null, tagC='#b9bfdc', bg=null;
     if(b.state==='trade'){ tag=b.trade.real?`${b.trade.token} · REAL`:b.trade.token; tagC=b.trade.real?'#ffcc4d':TK[b.trade.token].c; bg='#0b0e1f'; }
-    else if(b.floor===TOP&&b.auth==='pending'&&b.state==='walk'){ tag='AGUARDANDO'; tagC='#ffcc4d'; bg='#2a210c'; }
+    else if(b.state==='walk'&&b.floor>=TESTNET_F&&blockReason(b)){
+      const r=blockReason(b);
+      tag={auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO HOJE'}[r];
+      tagC=r==='auth'?'#ffcc4d':r==='meta'?'#3ddc97':'#ffb86b'; bg=r==='auth'?'#2a210c':'#0b0e1f'; }
     if(tag){ const tw=ctx.measureText(tag).width+8; ctx.fillStyle=bg; ctx.fillRect(b.x-tw/2,y0-13,tw,11); ctx.fillStyle=tagC; ctx.fillText(tag,b.x,y0-4.5); }
     else { ctx.fillStyle='rgba(185,191,220,.75)'; ctx.fillText(String(b.id).padStart(2,'0'),b.x,y0-3); }
     if(b===selected){ ctx.fillStyle='#ffcc4d'; const ay=y0-(tag?17:13);
@@ -843,31 +904,42 @@ function portrait(b){ const dpr=Math.min(window.devicePixelRatio||1,2), pc=$('po
   p.setTransform(dpr,0,0,dpr,0,0); p.clearRect(0,0,44,52); drawSprite(p,b,7,6,3,false); }
 
 let authKey='';
+const BLOCK_TXT={meta:'Meta batida: expediente encerrado até amanhã',limite:'Perda máxima do dia atingida: parado até amanhã',
+  pausa:'Pausa automática depois de 3 perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda da empresa atingido: parado até amanhã'};
+function dayLine(b){
+  const r=blockReason(b);
+  return `Hoje: <b class="${b.day.pnl>=0?'up':'down'}">${money(b.day.pnl)}</b> · meta ${money(b.limits.goal)} · limite −$${b.limits.loss.toFixed(2)}<br><small>${r&&r!=='auth'?BLOCK_TXT[r]:'Operando normalmente'}</small>`;
+}
 function renderAuth(b){
   const box=$('authBox'), key=b?`${b.id}|${b.floor}|${b.auth}`:'';
-  if(key===authKey){ const r=$('authReal'); if(r){ r.textContent=money(b.realPnl); r.className=b.realPnl>=0?'up':'down'; } return; }
+  if(key===authKey){ const r=$('authDay'); if(r) r.innerHTML=dayLine(b); return; }
   authKey=key; box.innerHTML='';
-  if(!b||b.floor!==TOP||!b.auth) return;
+  if(!b||b.floor<TESTNET_F) return;
   const d=document.createElement('div'); d.className='auth';
+  if(b.floor===TESTNET_F){
+    d.innerHTML=`<p><b>Gerência (Testnet).</b> Aqui o bot já treina com as travas do dinheiro real: stop loss e stop de lucro em cada operação, meta e perda máxima por dia.</p><p id="authDay">${dayLine(b)}</p>`;
+    box.append(d); return;
+  }
   if(b.auth==='pending'){
     d.innerHTML=`<p><b>${b.name} chegou à Diretoria.</b> Ele só opera com dinheiro real depois da sua autorização.</p>
       <div class="fields">
         <label for="authAmt">Valor por entrada (US$)<input id="authAmt" type="number" min="6" max="10" step="0.5" value="${b.limits.amt}"></label>
-        <label for="authLoss">Perda máxima por dia (US$)<input id="authLoss" type="number" min="1" max="20" step="0.5" value="${b.limits.loss}"></label>
+        <label for="authGoal">Meta de lucro do dia (US$)<input id="authGoal" type="number" min="0.2" max="5" step="0.1" value="${b.limits.goal}"></label>
+        <label for="authLoss">Perda máxima do dia (US$)<input id="authLoss" type="number" min="0.2" max="3" step="0.1" value="${b.limits.loss}"></label>
       </div>
       <button class="btn gold" id="authGo">Autorizar operação real</button>
-      <small>Neste protótipo, a operação real também é simulada. Nada é enviado à Binance.</small>`;
+      <small>Bateu a meta, ele para e guarda o lucro. Chegou à perda máxima, para até o dia seguinte. Neste protótipo, a operação real também é simulada.</small>`;
     box.append(d);
     $('authGo').addEventListener('click',()=>{
-      const amt=clamp(parseFloat($('authAmt').value)||6,6,10), loss=clamp(parseFloat($('authLoss').value)||3,1,20);
-      b.limits={amt,loss}; b.auth='ok'; b.realPnl=0; b.cooldown=Math.min(b.cooldown,2);
-      log(`Você autorizou ${b.name}: entradas de $${amt.toFixed(2)}, perda máxima de $${loss.toFixed(2)} por dia`,'auth');
+      const amt=clamp(parseFloat($('authAmt').value)||6,6,10), goal=clamp(parseFloat($('authGoal').value)||1,0.2,5), loss=clamp(parseFloat($('authLoss').value)||0.5,0.2,3);
+      b.limits={amt,goal,loss}; b.auth='ok'; b.day={pnl:0,done:null}; b.cooldown=Math.min(b.cooldown,2);
+      log(`Você autorizou ${b.name}: entradas de $${amt.toFixed(2)}, meta de $${goal.toFixed(2)} e perda máxima de $${loss.toFixed(2)} por dia`,'auth');
       addNews(`${b.name} recebe autorização e começa a operar com dinheiro real`);
       renderAuth(b);
     });
   } else {
-    d.innerHTML=`<p><b>Autorizado a operar com dinheiro real.</b> Entradas de $${b.limits.amt.toFixed(2)}, perda máxima de $${b.limits.loss.toFixed(2)} por dia.</p>
-      <p>Resultado real hoje: <b id="authReal">${money(b.realPnl)}</b></p>
+    d.innerHTML=`<p><b>Autorizado a operar com dinheiro real.</b> Entradas de $${b.limits.amt.toFixed(2)}.</p>
+      <p id="authDay">${dayLine(b)}</p>
       <button class="btn" id="authStop">Suspender este bot</button>`;
     box.append(d);
     $('authStop').addEventListener('click',()=>{
@@ -890,7 +962,8 @@ function renderCard(){
   $('bPnl').textContent=money(b.pnl); $('bPnl').className=b.pnl>=0?'up':'down';
   $('bDd').textContent='$'+b.maxDD.toFixed(2);
   $('bNow').textContent=b.state==='leaving'?'Saindo':b.state==='trade'?`Operando ${b.trade.token}`:b.state==='toDesk'?'Indo para a mesa':
-    (b.state==='lift'||b.state==='toLift')?'No elevador':(b.floor===TOP&&b.auth==='pending')?'Aguardando você':'Analisando';
+    (b.state==='lift'||b.state==='toLift')?'No elevador':
+    ({auth:'Aguardando você',meta:'Meta batida',limite:'Parado hoje',pausa:'Em pausa',panico:'Esperando mercado',empresa:'Parado hoje'}[blockReason(b)]||'Analisando');
   renderAuth(b);
   const req=$('bReq'); req.innerHTML='';
   if(b.floor<TOP){
@@ -933,6 +1006,26 @@ function renderRadar(){
     body.append(tr);
   }
 }
+function renderGuard(){
+  const g=$('guard'), warn=inPanic()||guard.companyStop;
+  g.textContent=inPanic()?'Mercado em pânico: entradas pausadas':guard.companyStop?'Limite da empresa atingido: Diretoria parada hoje':'Proteção automática ativa';
+  g.className='guard'+(warn?' warn':'');
+  const gb=bots.filter(b=>!b.gone&&b.floor>=TESTNET_F);
+  const n=r=>gb.filter(b=>blockReason(b)===r).length;
+  const items=[
+    ['Stop loss e stop de lucro em toda operação','Cada entrada já sai com os dois registrados na Binance. Se o celular ou a internet cair, a posição continua protegida.','Ativo',false],
+    ['Meta de lucro do dia','Bateu a meta, o bot encerra o expediente e guarda o lucro.',`${n('meta')} com meta batida`,false],
+    ['Perda máxima do dia por bot','Chegou ao limite, o bot para até o dia seguinte.',`${n('limite')} parado(s)`,n('limite')>0],
+    ['3 perdas seguidas','O bot faz uma pausa automática de 30 minutos.',`${n('pausa')} em pausa`,n('pausa')>0],
+    ['Mercado em pânico',`Se o BTC cair mais de 1,2% em poucos minutos, ninguém abre operação nova até o mercado acalmar.`,inPanic()?'Entradas pausadas':'Normal',inPanic()],
+    ['Limite de perda da empresa',`Se a perda real somada passar de $${COMPANY_LOSS.toFixed(2)} no dia, a Diretoria para até amanhã.`,`Hoje ${money(company.realDay)}`,guard.companyStop],
+    ['Moedas instáveis ou novas demais','O radar bloqueia moedas sem volume, com spread alto ou listadas há menos de 24 horas.',`${TOKENS.filter(t=>!t.ok).length} bloqueada(s)`,false],
+  ];
+  const ul=$('prot'); ul.innerHTML='';
+  for(const [t,d,s,w] of items){ const li=document.createElement('li');
+    const b=document.createElement('b'); b.textContent=t; const p=document.createElement('p'); p.textContent=d;
+    const sp=document.createElement('span'); sp.textContent=s; if(w) sp.className='warn'; li.append(b,sp,p); ul.append(li); }
+}
 function renderRules(){
   const body=$('rulesBody'); body.innerHTML='';
   for(let f=TOP;f>=0;f--){ const fl=FLOORS[f], q=REQ[f-1], tr=document.createElement('tr');
@@ -965,11 +1058,15 @@ document.querySelectorAll('.seg button').forEach(btn=>btn.addEventListener('clic
   speed=+btn.dataset.sp; document.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',String(x===btn)));
 }));
 $('pause').addEventListener('click',()=>{ paused=!paused; $('pause').textContent=paused?'Continuar':'Pausar'; });
-$('panic').addEventListener('click',()=>{ stopReal(); renderCard(); });
 
 // ================= Loop =================
 function simStep(dt,sdt){
   simTime+=sdt; stepMarket(sdt);
+  const di=Math.floor((simTime+9*3600)/DAY);
+  if(di!==dayIdx){ dayIdx=di;
+    for(const b of bots){ b.day={pnl:0,done:null}; b.streak=0; }
+    company.realDay=0; guard.companyStop=false;
+    log('Novo dia: metas e limites diários zerados','hire'); addNews('Começa um novo dia de pregão na Bots & Cia'); }
   marketNewsAcc+=sdt; if(marketNewsAcc>30){ marketNewsAcc=0; marketNews(); }
   for(const b of bots) if(!b.gone) stepBot(b,dt,sdt);
   for(let i=bots.length-1;i>=0;i--) if(bots[i].gone){ const g=bots[i]; bots.splice(i,1); if(selected===g) selected=null; hire(); }
@@ -983,7 +1080,7 @@ function frame(now){
   newsT+=dt; if(newsT>7){ newsT=0; newsIdx=(newsIdx+1)%news.length; }
   panelT+=dt; if(panelT>12){ panelT=0; panelRot++; }
   draw(now/1000);
-  uiAcc+=dt; if(uiAcc>0.4){ uiAcc=0; renderTop(); renderCard(); renderRank(); renderRadar(); }
+  uiAcc+=dt; if(uiAcc>0.4){ uiAcc=0; renderTop(); renderCard(); renderRank(); renderRadar(); renderGuard(); }
   requestAnimationFrame(frame);
 }
 renderTop(); renderCard(); renderRank(); renderRadar();
