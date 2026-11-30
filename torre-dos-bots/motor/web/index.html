@@ -208,7 +208,7 @@ th.r,td.r{text-align:right}
   </section>
 
   <section class="card agora">
-    <h2>Bots agora <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· verde = lucro, vermelho = perda · ▲▼ = 1 operação aberta · "3 op." = soma das 3 operações abertas do bot (cada uma fecha sozinha ao chegar em +US$ 0,02)</small> <small id="agoraResumo" style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)"></small></h2>
+    <h2>Bots agora <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· verde = lucro, vermelho = perda · ▲▼ = 1 operação aberta · "3 op." = soma das 3 operações abertas do bot (cada uma fecha sozinha ao chegar em +US$ 0,50)</small> <small id="agoraResumo" style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)"></small></h2>
     <div class="agora-grid" id="agoraGrid"></div>
   </section>
 
@@ -691,7 +691,7 @@ function renderPerf(){
       <div><span>Operações de estágio</span><b>${en}</b></div>
       <div><span>Acerto no estágio</span><b>${en?pctTxt(ew/en):'–'}</b></div>
     </div>${equitySvg(S.equity)}
-    <p class="note" style="margin:10px 0 0">${formados} bot(s) formado(s) operando em demo e ${S.bots.filter(b=>b.training).length} em formação fazendo estágio prático. O estágio fica separado do resultado oficial e não conta para promoção. Cada operação usa o preço real da Binance no momento e desconta as taxas; nenhum dinheiro é usado.</p>`;
+    <p class="note" style="margin:10px 0 0">${formados} bot(s) formado(s) operando em demo e ${S.bots.filter(b=>b.training).length} em formação fazendo estágio prático. Todos usam o mesmo saldo demo de US$ 200 (o estágio mexe no saldo, mas não conta para promoção). Cada operação usa o preço real da Binance no momento e desconta as taxas; nenhum dinheiro é usado.</p>`;
 }
 function statusBot(b){
   const agora=S.ts, a=b.analise, p=b.pos;
