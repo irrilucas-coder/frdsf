@@ -11,6 +11,7 @@ WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 class Estado:
     def __init__(self):
         self.json = b"{}"
+        self.vivo = b"{}"  # saldo e preços ao vivo (leve, atualizado a cada segundo)
         self.acoes = queue.Queue()
 
 
@@ -34,6 +35,8 @@ def make_handler(estado):
             path = self.path.split("?")[0]
             if path == "/api/estado":
                 return self.send(200, estado.json)
+            if path == "/api/vivo":
+                return self.send(200, estado.vivo)
             if path == "/":
                 path = "/index.html"
             # arquivos estáticos da pasta web (página 3D, modo clássico, three.js)

@@ -9,6 +9,7 @@ import json
 import os
 import queue
 import sys
+import threading
 import time
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -33,6 +34,17 @@ def main():
             dados = emp.snapshot()
         estado.json = json.dumps(dados).encode()
     emp.publish = publica
+
+    def ao_vivo_loop():
+        # saldo e preços ao vivo a cada segundo, sem esperar o ciclo do motor (só lê o estado)
+        while True:
+            t = time.time()
+            try:
+                estado.vivo = json.dumps(emp.ao_vivo()).encode()
+            except Exception:
+                pass
+            time.sleep(max(0.2, 1 - (time.time() - t)))
+    threading.Thread(target=ao_vivo_loop, daemon=True, name="ao-vivo").start()
     try:
         emp.publish()  # mostra o painel na hora, com o estado salvo, enquanto o primeiro ciclo lê o mercado
     except Exception as e:

@@ -114,6 +114,12 @@ def tickers_24h():
     return get("/api/v3/ticker/24hr", {"type": "MINI"}, timeout=30)
 
 
+def book_ticker(symbol):
+    """Melhor compra/venda de UMA moeda (bem leve, dá para pedir a cada segundo)."""
+    d = get("/fapi/v1/ticker/bookTicker" if MERCADO == "futuros" else "/api/v3/ticker/bookTicker", {"symbol": symbol}, timeout=5)
+    return float(d["bidPrice"]), float(d["askPrice"])
+
+
 def book_tickers(symbols=None):
     """Melhor compra/venda. Sem `symbols`, de todos os pares; com a lista, só desses (bem mais leve)."""
     if MERCADO == "futuros":

@@ -726,11 +726,25 @@ function renderMestre(){
     ${lic?`<ul class="feed" style="max-height:200px">${lic}</ul>`:'<p class="note" style="margin:0">Nenhuma lição dada ainda: ninguém cometeu um erro que precise de correção.</p>'}
     ${(m.noticias||[]).length?`<p style="margin:10px 0 4px"><b>Notícias que o Mestre está repassando</b></p><ul class="feed" style="max-height:170px">${m.noticias.map(n=>`<li><time>${hhmm(n.ts)}</time><span>${esc(n.titulo)} <small style="color:var(--muted)">· ${esc(n.fonte)}</small></span></li>`).join('')}</ul>`:''}`;
 }
+let VIVO=null;
 function renderSaldo(){
   const k=S.carteira; if(!k) return;
-  const el=$('kSaldo'); el.textContent='$'+k.saldo.toFixed(2); el.className=k.saldo>=k.inicial?'up':'down';
-  $('kSaldoBrl').textContent=k.usdtbrl?` ≈ R$ ${(k.saldo*k.usdtbrl).toFixed(2).replace('.',',')} · livre $${k.livre.toFixed(2)}`:` · livre $${k.livre.toFixed(2)}`;
+  const v=VIVO&&VIVO.ts>S.ts-10?VIVO:null, val=v?v.vivo:k.saldo, up=v?v.upnl:0, brl=(v&&v.usdtbrl)||k.usdtbrl;
+  const el=$('kSaldo'); el.textContent='$'+val.toFixed(v?3:2); el.className=val>=k.inicial?'up':'down';
+  $('kSaldoBrl').innerHTML=(brl?` ≈ R$ ${(val*brl).toFixed(2).replace('.',',')}`:'')+
+    (v?` · <span class="${up>=0?'up':'down'}">${up>=0?'+':'−'}$${Math.abs(up).toFixed(2)} em aberto</span> · ao vivo`:` · livre $${k.livre.toFixed(2)}`);
 }
+// a cada segundo: saldo com o resultado das operações abertas e preço atual de cada operação
+async function pollVivo(){
+  try{ const r=await fetch('/api/vivo',{cache:'no-store'}); const v=await r.json();
+    if(v&&v.ts){ VIVO=v;
+      if(S){ for(const b of S.bots){ const u=v.ops[String(b.id)]; if(!u) continue;
+          (b.ops||[]).forEach((p,i)=>{ if(u[i]!=null){ p.upnl=u[i]; p.now=v.px[p.s]||p.now; } });
+          if(b.pos&&b.ops&&b.ops.length) b.pos.upnl=b.ops.reduce((a,p)=>a+p.upnl,0); }
+        renderSaldo(); renderOpen(); if(typeof renderAgora==='function') renderAgora(); } } }catch(e){}
+  setTimeout(pollVivo,1000);
+}
+pollVivo();
 function renderOpen(){
   const ab=S.bots.flatMap(b=>(b.ops&&b.ops.length?b.ops:(b.pos?[b.pos]:[])).map(p=>({...b,pos:p})));
   if(!ab.length){ $('openBox').innerHTML='<p class="note" style="margin:0">Nenhuma operação aberta agora. Os bots formados só entram quando aparece o sinal da estratégia deles no clima certo.</p>'; return; }

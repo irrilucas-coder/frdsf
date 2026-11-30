@@ -4,6 +4,7 @@ import os
 import random
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
 import binance
@@ -897,6 +898,35 @@ class Empresa:
         # 3) tarefa demorada: sessões de estudo no centro de treinamento
 
         self.save()
+
+    def ao_vivo(self):
+        """Atualiza o preço das moedas com operação aberta e devolve o saldo ao vivo (com o resultado parcial)."""
+        syms = list({p["s"] for p in self.todas_posicoes()})[:6]
+
+        def pega(s):
+            try:
+                self.book[s] = binance.book_ticker(s)
+            except binance.BinanceError:
+                pass
+        if len(syms) == 1:
+            pega(syms[0])
+        elif syms:  # várias moedas: pede todas ao mesmo tempo
+            with ThreadPoolExecutor(len(syms)) as ex:
+                list(ex.map(pega, syms))
+        upnl, px, ops = 0.0, {}, {}
+        for b in self.bots():
+            for p in self.posicoes(b):
+                lado = p.get("lado", "long")
+                bid, ask = self.book.get(p["s"], (0, 0))
+                agora = (bid if lado == "long" else ask) or p["entry"]
+                px[p["s"]] = agora
+                u = resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)
+                ops.setdefault(str(b["id"]), []).append(round(u, 5))
+                if p["mode"] in ("demo", "testnet"):
+                    upnl += u
+        cart = self.carteira()
+        return {"ts": now(), "saldo": round(cart["saldo"], 4), "upnl": round(upnl, 4), "vivo": round(cart["saldo"] + upnl, 4),
+                "inicial": cart["inicial"], "px": px, "ops": ops, "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]}
 
     # ------------------------------------------------------------ snapshot para o painel
     def snapshot(self):
