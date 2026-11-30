@@ -212,6 +212,7 @@ th.r,td.r{text-align:right}
         <span><i style="background:#f06292"></i>Bollinger + RSI</span>
         <span><i style="background:#ffd54f"></i>MACD</span>
         <span><i style="background:#9fa8ff"></i>Estocástico</span>
+        <span><i style="background:#ff6e6e"></i>Leitura de mercado</span>
         <span style="color:#3ddc97">antena verde: long aberto</span>
         <span style="color:#ff6b7a">antena vermelha: short aberto</span>
         <span style="color:#ffcc4d">antena amarela: analisando</span>
@@ -368,6 +369,7 @@ const DEPTS={
   bbrsi:{name:'Bollinger + RSI',color:'#f06292', dark:'#a8335f'},
   macd: {name:'MACD',color:'#ffd54f', dark:'#b8952a'},
   stoch:{name:'Estocástico',color:'#9fa8ff', dark:'#5a63c4'},
+  leitura:{name:'Leitura de mercado',color:'#ff6e6e', dark:'#b83a3a'},
 };
 const BLOCK_TXT={saldo:'Sem saldo livre na carteira demo: espera alguma operação fechar',clima:'Esperando o clima certo: o mercado agora não é o da especialidade dele',treino:'No centro de treinamento: estudando o histórico dos gráficos',
   descanso:'Descansando depois da última operação',cota:'Já fez as entradas permitidas hoje',fila:'Na fila: o limite de operações abertas ao mesmo tempo foi atingido',
@@ -375,15 +377,15 @@ const BLOCK_TXT={saldo:'Sem saldo livre na carteira demo: espera alguma operaç�
   pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda do capital atingido'};
 const CLIMA_TXT={alta:'Alta',queda:'Queda',lateral:'Lateral',agitado:'Agitado'};
 const CLIMA_COL={alta:'#3ddc97',queda:'#ff6b7a',lateral:'#8fb6ff',agitado:'#ffb86b'};
-const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta'],meme:['alta','lateral'],super:['alta','lateral'],bbrsi:['alta','lateral'],macd:['alta','lateral'],stoch:['alta','lateral']};
-const PERMITIDO_VENDA={trend:['queda'],rev:['queda','lateral'],brk:['queda','lateral'],hunt:[],meme:['queda'],super:['queda','lateral'],bbrsi:['queda','lateral'],macd:['queda','lateral'],stoch:['queda','lateral']};
+const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta'],meme:['alta','lateral'],super:['alta','lateral'],bbrsi:['alta','lateral'],macd:['alta','lateral'],stoch:['alta','lateral'],leitura:['alta','lateral','queda']};
+const PERMITIDO_VENDA={trend:['queda'],rev:['queda','lateral'],brk:['queda','lateral'],hunt:[],meme:['queda'],super:['queda','lateral'],bbrsi:['queda','lateral'],macd:['queda','lateral'],stoch:['queda','lateral'],leitura:['queda','lateral','alta']};
 const BTC_BLOQUEIA={long:['queda','agitado'],short:['alta','agitado']};
 const LADO_TXT={long:'Compra',short:'Venda'};
 const pode=(dp,lado,cm,cb)=>(lado==='long'?PERMITIDO:PERMITIDO_VENDA)[dp].includes(cm)&&!BTC_BLOQUEIA[lado].includes(cb);
 const STUDY=new Set(['clima','treino','cota']);
 const BLOCK_TAG={saldo:'SEM SALDO',clima:'ESPERANDO',treino:'TREINANDO',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
-const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes',super:'Supertrend',bbrsi:'Bollinger',macd:'MACD',stoch:'Estocástico'};
-const DNA_LBL={st_per:'Supertrend: período do ATR',st_mult:'Supertrend: multiplicador',bb_per:'Bollinger: período',bb_dev:'Bollinger: desvios',rsi_buy:'RSI máximo para entrar',rapida:'MACD rápida',lenta:'MACD lenta',sinal:'MACD sinal',st_len:'Estocástico: período',nivel:'Estocástico: nível de virada',rsi_min:'RSI rápido mínimo para entrar',hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
+const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes',super:'Supertrend',bbrsi:'Bollinger',macd:'MACD',stoch:'Estocástico',leitura:'Leitura'};
+const DNA_LBL={janela:'Leitura: candles analisados',limiar:'Leitura: nota mínima para entrar',st_per:'Supertrend: período do ATR',st_mult:'Supertrend: multiplicador',bb_per:'Bollinger: período',bb_dev:'Bollinger: desvios',rsi_buy:'RSI máximo para entrar',rapida:'MACD rápida',lenta:'MACD lenta',sinal:'MACD sinal',st_len:'Estocástico: período',nivel:'Estocástico: nível de virada',rsi_min:'RSI rápido mínimo para entrar',hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
   rsi:'RSI (período)',compra:'Compra quando o RSI volta acima de',venda:'Vende quando o RSI passa de',canal:'Canal de rompimento (candles)',
   vol:'Volume mínimo (× média)',volx:'Volume mínimo (× média)',idade:'Idade mínima da moeda (h)'};
 
@@ -525,6 +527,7 @@ function renderCard(){
   const pb=$('posBox');
   if(b.pos){ const p=b.pos;
     pb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>${p.lado==='short'?'Venda (short)':'Compra'} aberta em ${base(p.s)}</b> desde ${hhmm(p.ts)} · $${p.amount.toFixed(2)}</p>
+      ${p.porque?`<p style="font-size:12.5px"><b>Por que entrou:</b> ${esc(p.porque)}</p>`:''}
       <p style="font-family:var(--f-mono);font-size:12.5px">Entrada ${fmtP(p.entry)} · agora ${fmtP(p.now)}<br>Stop de lucro ${fmtP(p.tp)} · stop loss ${fmtP(p.sl)}</p>
       <p>Resultado parcial: <b class="${p.upnl>=0?'up':'down'}">${money(p.upnl)}</b> <small>(já descontando as taxas)</small></p></div>`;
   } else if(b.analise&&b.analise.moedas&&b.analise.moedas.length){ const a=b.analise;
@@ -652,7 +655,7 @@ function renderPerf(){
       <div><span>Em operações</span><b>$${k.em_uso.toFixed(2)}</b></div>
       <div><span>Saldo livre</span><b>$${k.livre.toFixed(2)}</b><small style="color:var(--muted);font-size:11px"> inicial $${k.inicial.toFixed(2)}${brl(k.inicial)}</small></div>
     </div><div class="stats">
-      <div><span>Resultado demo</span><b class="${S.c.pnl>=0?'up':'down'}">${money(S.c.pnl)}</b></div>
+      <div><span>Resultado total (formados + estágio)</span><b class="${(S.c.pnl+(S.c.estagio||0))>=0?'up':'down'}">${money(S.c.pnl+(S.c.estagio||0))}</b></div>
       <div><span>Hoje</span><b class="${ph>=0?'up':'down'}">${money(ph)}</b><small style="color:var(--muted);font-size:11px"> ${th.length} op.</small></div>
       <div><span>Acerto</span><b>${tr.length?pctTxt(wins.length/tr.length):'–'}</b></div>
       <div><span>Profit factor</span><b>${tr.length?(sl>0?(sw/sl).toFixed(2):'∞'):'–'}</b></div>
@@ -676,7 +679,7 @@ function renderOpen(){
   if(!ab.length){ $('openBox').innerHTML='<p class="note" style="margin:0">Nenhuma operação aberta agora. Os bots formados só entram quando aparece o sinal da estratégia deles no clima certo.</p>'; return; }
   $('openBox').innerHTML=`<table><thead><tr><th>Bot</th><th>Moeda</th><th class="r">Entrada</th><th class="r">Agora</th><th class="r">Alvo / stop</th><th class="r">Parcial</th></tr></thead><tbody>`+
     ab.map(b=>{ const p=b.pos; return `<tr data-id="${b.id}"><td class="n"><span class="dot" style="background:${DEPTS[b.dept].color}"></span>${esc(b.name)}</td>
-      <td class="b">${p.lado==='short'?'▼ SHORT':'▲ LONG'} ${base(p.s)}<br><small style="color:var(--muted)">desde ${hhmm(p.ts)} · $${p.amount.toFixed(2)}${p.mode==='estagio'?' · estágio':''}</small></td>
+      <td class="b" style="white-space:normal">${p.lado==='short'?'▼ SHORT':'▲ LONG'} ${base(p.s)}<br><small style="color:var(--muted)">desde ${hhmm(p.ts)} · $${p.amount.toFixed(2)}${p.mode==='estagio'?' · estágio':''}</small>${p.porque?`<br><small style="color:#cfd6ff">${esc(p.porque)}</small>`:''}</td>
       <td class="r">${fmtP(p.entry)}</td><td class="r">${fmtP(p.now)}</td><td class="r">${fmtP(p.tp)}<br>${fmtP(p.sl)}</td>
       <td class="r ${p.upnl>=0?'up':'down'}">${money(p.upnl)}<br><small>${(p.upnl/p.amount*100).toFixed(2)}%</small></td></tr>`; }).join('')+'</tbody></table>';
   $('openBox').querySelectorAll('tr[data-id]').forEach(tr=>tr.addEventListener('click',()=>{ selectBot(+tr.dataset.id); }));
@@ -686,7 +689,7 @@ function renderClosed(){
   if(!tr.length){ $('closedBox').innerHTML='<p class="note" style="margin:0">Ainda não há operações fechadas.</p>'; return; }
   $('closedBox').innerHTML=`<table><thead><tr><th>Hora</th><th>Bot</th><th>Moeda</th><th class="r">Entrada → saída</th><th>Motivo</th><th class="r">Resultado</th></tr></thead><tbody>`+
     tr.map(t=>`<tr data-id="${t.id}"><td>${hhmm(t.ts)}</td><td class="n">${esc(t.bot)}${t.mode==='estagio'?'<br><small style="color:#8fb6ff;font-weight:500">estágio</small>':''}</td><td class="b">${t.lado==='short'?'▼':'▲'} ${base(t.s)}</td>
-      <td class="r">${fmtP(t.entry)} → ${fmtP(t.exit)}<br><small style="color:var(--muted)">${Math.round((t.dur||0)/60)} min</small></td><td class="b">${esc(t.why)}</td>
+      <td class="r">${fmtP(t.entry)} → ${fmtP(t.exit)}<br><small style="color:var(--muted)">${Math.round((t.dur||0)/60)} min</small></td><td class="b" style="white-space:normal">${esc(t.why)}${t.porque?`<br><small style="color:var(--muted)">${esc(t.porque)}</small>`:''}</td>
       <td class="r ${t.pnl>0?'up':'down'}">${money(t.pnl)}</td></tr>`).join('')+'</tbody></table>';
   $('closedBox').querySelectorAll('tr[data-id]').forEach(r=>r.addEventListener('click',()=>{ selectBot(+r.dataset.id); }));
 }

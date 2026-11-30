@@ -351,7 +351,7 @@ function confete(o){
 function frase(o){
   const b=o.d, p=b.pos;
   if(o.state==='chat') return o.chatCom?`Trocando ideia com ${o.chatCom}`:'Pausa rápida no bebedouro';
-  if(p){ const pc=p.upnl/p.amount*100; return `${p.lado==='short'?'SHORT':'LONG'} em ${H.base(p.s)} ${pc>=0?'+':''}${pc.toFixed(2)}%`; }
+  if(p){ const pc=p.upnl/p.amount*100; return `${p.lado==='short'?'SHORT':'LONG'} em ${H.base(p.s)} ${pc>=0?'+':''}${pc.toFixed(2)}%`+(p.porque?` · ${p.porque.split(' · ').slice(0,2).join(' · ')}`:''); }
   if(b.training){ const m=(b.estudo&&b.estudo.moedas||[]).slice(0,2).join(', '); return `Estudando ${m||'os gráficos antigos'}… sessão ${b.sessoes||0}`; }
   if(b.block==='clima') return 'Esperando o clima certo';
   if(b.block==='saldo') return 'Sem saldo livre, aguardando';

@@ -140,7 +140,46 @@ def estocastico(c, dna):
     return out
 
 
-SINAL = {"trend": tendencia, "rev": reversao, "brk": rompimento, "hunt": cacador, "meme": meme,
+def nota_leitura(c, i, janela):
+    """Nota de -100 a +100 para o candle i, como um trader lendo o gráfico:
+    candles de alta x baixa, compradores x vendedores (volume a mercado) e força do movimento."""
+    if i < max(janela, 20):
+        return 0.0, {}
+    w = c[i - janela + 1:i + 1]
+    alta = sum(1 for k in w if k["c"] > k["o"]) / janela
+    vol = sum(k["v"] for k in w) or 1
+    comp = sum(k.get("tb", k["v"] / 2) for k in w) / vol
+    var = (c[i]["c"] / c[i - janela]["c"] - 1) * 100
+    rng = sum((k["h"] - k["l"]) / k["c"] * 100 for k in c[i - 19:i + 1]) / 20 or 0.01
+    forca = max(-1.0, min(1.0, var / (rng * 2)))
+    vm = sum(k["v"] for k in c[i - 20:i]) / 20 or 1
+    nota = 35 * (2 * alta - 1) + 35 * max(-1.0, min(1.0, (comp - 0.5) * 5)) + 30 * forca
+    return nota, {"alta": round(alta * janela), "janela": janela, "comp": comp, "var": var, "volx": c[i]["v"] / vm}
+
+
+def leitura(c, dna):
+    """Leitura de mercado: entra quando a nota passa do limiar, com volume acima do normal e o
+    último candle confirmando a direção."""
+    out = [False] * len(c)
+    for i in range(25, len(c)):
+        nota, d = nota_leitura(c, i, dna["janela"])
+        out[i] = nota >= dna["limiar"] and d.get("volx", 0) >= dna["volx"] and c[i]["c"] > c[i]["o"]
+    return out
+
+
+def descreve(c, lado, janela=10):
+    """Texto com a análise do momento da entrada (para o painel)."""
+    cc = c if lado == "long" else espelho(c)
+    nota, d = nota_leitura(cc, len(cc) - 1, janela)
+    if not d:
+        return ""
+    alta = d["alta"] if lado == "long" else d["alta"]
+    comp = d["comp"] * 100
+    return (f"{alta} de {janela} candles a favor · {'compradores' if lado == 'long' else 'vendedores'} {comp:.0f}% do volume · "
+            f"volume {d['volx']:.1f}× a média · nota {nota:+.0f}")
+
+
+SINAL = {"leitura": leitura, "trend": tendencia, "rev": reversao, "brk": rompimento, "hunt": cacador, "meme": meme,
          "super": super_trend, "bbrsi": bollinger_rsi, "macd": macd_cruz, "stoch": estocastico}
 
 
@@ -149,7 +188,7 @@ def espelho(c):
     no gráfico real: rompimento de topo vira rompimento de fundo, RSI sobrevendido vira sobrecomprado,
     tendência de alta vira tendência de queda."""
     return [{"t": k["t"], "T": k["T"], "o": 1 / k["o"], "h": 1 / k["l"], "l": 1 / k["h"],
-             "c": 1 / k["c"], "v": k["v"]} for k in c]
+             "c": 1 / k["c"], "v": k["v"], "tb": k["v"] - k.get("tb", k["v"] / 2)} for k in c]  # compradores viram vendedores
 
 
 def sinais(dept, c, dna, lado="long"):

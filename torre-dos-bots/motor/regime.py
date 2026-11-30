@@ -19,6 +19,7 @@ PERMITIDO_VENDA = {
     "hunt": set(),          # moeda nova pode disparar sem aviso: Caçadores só compram
     "meme": {"queda"},      # meme pode dar arrancadas violentas: só vende em queda clara
     "super": {"queda", "lateral"},
+    "leitura": {"queda", "lateral", "alta"},
     "bbrsi": {"queda", "lateral"},
     "macd": {"queda", "lateral"},
     "stoch": {"queda", "lateral"},
@@ -32,6 +33,7 @@ PERMITIDO = {
     "hunt": {"alta"},
     "meme": {"alta", "lateral"},
     "super": {"alta", "lateral"},
+    "leitura": {"alta", "lateral", "queda"},
     "bbrsi": {"alta", "lateral"},
     "macd": {"alta", "lateral"},
     "stoch": {"alta", "lateral"},

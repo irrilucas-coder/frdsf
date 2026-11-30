@@ -28,20 +28,29 @@ def main():
     emp = Empresa()
     estado = servidor.Estado()
     servidor.iniciar(estado, args.host, args.porta)
-    emp.publish = lambda: setattr(estado, "json", json.dumps(emp.snapshot()).encode())
+    def publica():
+        with emp.lock:
+            dados = emp.snapshot()
+        estado.json = json.dumps(dados).encode()
+    emp.publish = publica
     try:
         emp.publish()  # mostra o painel na hora, com o estado salvo, enquanto o primeiro ciclo lê o mercado
     except Exception as e:
         emp.err(f"painel: {e}")
     print(f"Painel em http://localhost:{args.porta}  (Ctrl+C para parar)", flush=True)
 
+    estudo_ligado = False
     while True:
         t0 = time.time()
         try:
-            emp.cycle()
+            with emp.lock:
+                emp.cycle()
         except Exception as e:  # nunca deixa o motor cair
             emp.err(f"ciclo: {e}")
-        estado.json = json.dumps(emp.snapshot()).encode()
+        if not estudo_ligado and emp.s["majors"]:
+            emp.iniciar_estudo()  # liga o centro de treinamento em paralelo depois do primeiro radar
+            estudo_ligado = True
+        emp.publish()
         # espera o próximo ciclo atendendo as ações do painel nesse meio tempo
         while time.time() - t0 < config.CYCLE_SECONDS:
             try:
@@ -49,6 +58,7 @@ def main():
             except queue.Empty:
                 continue
             try:
+              with emp.lock:
                 if acao == "autorizar":
                     ok = emp.authorize(int(body["id"]), float(body["amt"]), float(body["goal"]), float(body["loss"]))
                 else:
@@ -56,8 +66,9 @@ def main():
             except (KeyError, ValueError, TypeError):
                 ok = False
             resp.put(ok)
-            emp.save()
-            estado.json = json.dumps(emp.snapshot()).encode()
+            with emp.lock:
+                emp.save()
+            emp.publish()
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 import json
 import os
 import random
+import threading
 import time
 from datetime import datetime, timedelta, timezone
 
@@ -10,7 +11,7 @@ import config
 import radar
 import regime
 from dna import DEPT_NAME, TF_SEC, make_dna, mutate, stats  # noqa: F401
-from estrategias import saidas_antecipadas, sinais
+from estrategias import descreve, saidas_antecipadas, sinais
 import entrevista
 import treino
 from simulador import preco_breakeven, resultado
@@ -37,6 +38,8 @@ class Empresa:
         self.news_at = 0
         self.hist = entrevista.Historico()
         self.publish = None
+        self.lock = threading.RLock()   # o estudo roda em paralelo; o lock protege o estado da empresa
+        self.estudando = None
         self.s = None
         if os.path.exists(self.path):
             with open(self.path) as f:
@@ -96,6 +99,9 @@ class Empresa:
             for _ in range(qtd - tem):
                 b = self.new_bot(dept, make_dna(dept), lado="ambos")
                 b["next_study"] = now() + len(novos) * 5
+                if dept == "leitura":  # leem o mercado ao vivo: começam a operar na hora
+                    b["training"], b["formado"] = False, True
+                    b["review_at"] = now() + config.REVIEW_EVERY
                 self.s["bots"].append(b); novos.append(b)
         if novos and avisar:
             self.log(f"{len(novos)} bots novos contratados com estratégias públicas conhecidas (Supertrend, Bollinger+RSI, "
@@ -148,7 +154,7 @@ class Empresa:
 
     def universo_treino(self, b):
         """Moedas da sessão de estudo: as da especialidade atual + outras sorteadas do departamento."""
-        if b["dept"] in ("super", "bbrsi", "macd", "stoch"):
+        if b["dept"] in ("super", "bbrsi", "macd", "stoch", "leitura"):
             pool = list(self.s["majors"]) + list(self.s["memes"])[:10]
         elif b["dept"] == "meme":
             pool = list(self.s["memes"])
@@ -168,7 +174,7 @@ class Empresa:
         return {r["s"]: r["spr"] for r in self.s["radar"]}
 
     def pool_depto(self, dept):
-        if dept in ("super", "bbrsi", "macd", "stoch"):
+        if dept in ("super", "bbrsi", "macd", "stoch", "leitura"):
             return list(self.s["majors"]) + list(self.s["memes"])[:10]
         if dept == "meme":
             return list(self.s["memes"])
@@ -181,7 +187,8 @@ class Empresa:
         moedas do departamento (menos as que ele aprendeu ao vivo que não dão certo para ele)."""
         ok = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"])
         if bot.get("training"):
-            return [s for s in (bot.get("coins_estudo") or []) if s in ok]
+            estudo = [s for s in (bot.get("coins_estudo") or []) if s in ok]
+            return estudo or [s for s in self.pool_depto(bot["dept"]) if s in ok][:8]
         esp = [s for s in bot["coins"] if s in ok]
         if not config.TODAS_MOEDAS_DEPTO:
             return esp
@@ -283,7 +290,7 @@ class Empresa:
         top = b["floor"] == config.TOP
         if top and b["auth"] != "ok":
             return "auth"
-        if b["training"] and not (config.ESTAGIO and b.get("coins_estudo")):
+        if b["training"] and not config.ESTAGIO:
             return "treino"
         if b["floor"] >= config.TESTNET_FLOOR:
             if b["day"]["done"]:
@@ -334,9 +341,33 @@ class Empresa:
                 self.s["clima_inicial"] = True
         self.clima_at = now()
 
-    def training(self):
-        """Centro de treinamento: sessões de estudo para quem está em formação e aperfeiçoamento
-        diário para os formados. Ninguém é demitido: quem piora volta a estudar."""
+    def iniciar_estudo(self):
+        """Liga o centro de treinamento numa linha de execução separada: os bots estudam sem parar,
+        e as operações continuam sendo checadas a cada ciclo, sem esperar o estudo."""
+        t = threading.Thread(target=self._estudo_loop, daemon=True)
+        t.start()
+
+    def _estudo_loop(self):
+        while True:
+            try:
+                with self.lock:
+                    escolha = self._escolhe_estudo() if self.s["majors"] else None
+                if not escolha:
+                    time.sleep(3)
+                    continue
+                b, universo, spr = escolha
+                self.estudando = b["name"]
+                dna, moedas, rel = treino.sessao(b, universo, self.hist, spr)  # demorado: fora do lock
+                with self.lock:
+                    if b in self.s["bots"]:
+                        self._aplica_estudo(b, dna, moedas, rel)
+                self.estudando = None
+            except Exception as e:  # o estudo nunca derruba o motor
+                self.estudando = None
+                self.err(f"estudo: {e}")
+                time.sleep(5)
+
+    def _escolhe_estudo(self):
         devidos = []
         for b in self.bots():
             if b["pos"]:
@@ -344,12 +375,19 @@ class Empresa:
             quando = b["next_study"] if b["training"] else b["review_at"]
             if quando <= now():
                 devidos.append((quando, b))
-        for _, b in sorted(devidos, key=lambda x: x[0])[: config.TRAIN_PER_CYCLE]:
+        for _, b in sorted(devidos, key=lambda x: x[0]):
             universo = self.universo_treino(b)
-            if not universo:
-                b["next_study"] = now() + config.TRAIN_EVERY
-                continue
-            dna, moedas, rel = treino.sessao(b, universo, self.hist, self.spreads())
+            if universo:
+                return b, universo, self.spreads()
+            b["next_study"] = now() + 60
+        return None
+
+    def training(self):
+        """Mantido por compatibilidade: o estudo agora roda em paralelo (iniciar_estudo)."""
+        return
+
+    def _aplica_estudo(self, b, dna, moedas, rel):
+        if True:
             b["dna"] = dna
             b["coins_estudo"] = moedas  # moedas do estágio prático enquanto ainda estuda
             b["sessoes"] = b.get("sessoes", 0) + 1
@@ -435,9 +473,23 @@ class Empresa:
             for ld in self.lados(b):
                 if not b["training"] and not self.lado_ok(b, s, ld):
                     continue
+                # no máximo 2 bots no mesmo lado da mesma moeda (não concentra o risco)
+                if sum(1 for o in self.bots() if o["pos"] and o["pos"]["s"] == s and o["pos"]["lado"] == ld) >= 2:
+                    continue
                 if sinais(b["dept"], c, b["dna"], ld)[-1]:
+                    porque = descreve(c, ld)
+                    if b["dept"] == "leitura":
+                        try:
+                            comp, vend = binance.livro(s)
+                            razao = comp / vend if vend else 1.0
+                            a_favor = razao if ld == "long" else (1 / razao if razao else 1.0)
+                            if a_favor < 0.9:  # livro contra a operação: não entra
+                                continue
+                            porque += f" · livro {a_favor:.1f}× a favor"
+                        except binance.BinanceError:
+                            pass
                     self.registra_analise(b, tf, olhadas, s[:-4] + (" long" if ld == "long" else " short"))
-                    self.enter(b, s, ld)
+                    self.enter(b, s, ld, porque)
                     return
         self.registra_analise(b, tf, olhadas, None)
 
@@ -466,7 +518,7 @@ class Empresa:
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
 
-    def enter(self, b, s, lado=None):
+    def enter(self, b, s, lado=None, porque=""):
         bid, ask = self.book.get(s, (0, 0))
         if not ask or not bid:
             try:
@@ -497,7 +549,7 @@ class Empresa:
             amount = round(max(config.MIN_ORDER, min(teto, risco / (d["stop"] / 100))), 2)
             if amount > cart["livre"]:
                 return  # sem saldo livre: espera alguma operação fechar
-        b["pos"] = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado,
+        b["pos"] = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado, "porque": porque,
                     "tp": px * (1 + v * d["alvo"] / 100), "sl": px * (1 - v * d["stop"] / 100),
                     "be": px * (1 + v * d["be"] / 100) if d.get("be") else None, "be_ok": False,
                     "ts": now(), "checked": now() * 1000, "mode": "estagio" if b["training"] else self.mode(b["floor"]), "tf": d["tf"]}
@@ -564,6 +616,7 @@ class Empresa:
         b["rest_until"] = now() + velas * TF_SEC[p["tf"]]
         c = self.s["c"]
         rec = {"s": p["s"], "entry": p["entry"], "exit": px, "pnl": net, "amount": p["amount"], "mode": p["mode"], "lado": lado,
+               "porque": p.get("porque", ""),
                "why": why, "ts": now(), "dur": now() - p["ts"]}
         if p["mode"] == "estagio":
             # operação de estágio: fica no currículo do bot, separada do resultado oficial
@@ -750,11 +803,7 @@ class Empresa:
         if self.publish:
             self.publish()  # mostra o painel atualizado antes das tarefas demoradas
         # 3) tarefa demorada: sessões de estudo no centro de treinamento
-        try:
-            if self.s["majors"]:
-                self.training()
-        except binance.BinanceError as e:
-            self.err(e)
+
         self.save()
 
     # ------------------------------------------------------------ snapshot para o painel
@@ -769,6 +818,7 @@ class Empresa:
                 bid, ask = self.book.get(p["s"], (0, 0))
                 agora = (bid if lado == "long" else ask) or p["entry"]
                 pos = {**{k: p[k] for k in ("s", "entry", "amount", "tp", "sl", "ts", "mode", "tf")}, "lado": lado,
+                       "porque": p.get("porque", ""),
                        "now": agora, "upnl": resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)}
             bots.append({k: b[k] for k in ("id", "name", "dept", "dna", "parent", "floor", "floor_trades", "total",
                                            "pnl", "max_dd", "auth", "limits", "day", "entrevista", "coins", "lado")}
@@ -792,7 +842,7 @@ class Empresa:
                 "prices": {s: self.book.get(s, (0, 0))[0] for s in set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"])},
                 "memes": self.s["memes"],
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
-                "errors": self.errors[-3:],
+                "errors": self.errors[-3:], "estudando": self.estudando,
                 "mercado": binance.MERCADO,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
                 "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],
@@ -828,7 +878,7 @@ def nome_bot(i):
 VAGAS_INICIAIS = ([("trend", "ambos")] * 4 + [("rev", "ambos")] * 4 + [("brk", "ambos")] * 4
                   + [("hunt", "ambos")] * 3 + [("meme", "ambos")] * 5)
 # estratégias públicas conhecidas (Supertrend, Bollinger+RSI, MACD, Estocástico): 3 bots cada
-NOVOS_DEPTOS = {"super": 3, "bbrsi": 3, "macd": 3, "stoch": 3}
+NOVOS_DEPTOS = {"super": 3, "bbrsi": 3, "macd": 3, "stoch": 3, "leitura": 8}
 
 GENE_NOME = {"alvo": "stop de lucro", "stop": "stop loss", "be": "breakeven", "hold": "saída por tempo",
              "ema_t": "média de tendência", "emaR": "EMA rápida", "emaL": "EMA lenta", "rsi": "RSI",

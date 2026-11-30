@@ -68,7 +68,8 @@ def klines(symbol, interval, limit=100, start=None):
     rows = get("/fapi/v1/klines" if MERCADO == "futuros" else "/api/v3/klines", p)
     return [
         {"t": r[0], "o": float(r[1]), "h": float(r[2]), "l": float(r[3]),
-         "c": float(r[4]), "v": float(r[5]), "qv": float(r[7]), "T": r[6]}
+         "c": float(r[4]), "v": float(r[5]), "qv": float(r[7]), "T": r[6],
+         "tb": float(r[9]) if len(r) > 9 else float(r[5]) / 2}  # tb = volume de quem comprou a mercado
         for r in rows
     ]
 
@@ -95,3 +96,12 @@ def first_candle_time(symbol):
     rows = get("/fapi/v1/klines" if MERCADO == "futuros" else "/api/v3/klines",
                {"symbol": symbol, "interval": "1d", "limit": 1, "startTime": 0})
     return rows[0][0] if rows else None
+
+
+def livro(symbol, limite=20):
+    """Livro de ofertas: devolve (valor em ordens de compra, valor em ordens de venda) nos primeiros níveis."""
+    path = "/fapi/v1/depth" if MERCADO == "futuros" else "/api/v3/depth"
+    d = get(path, {"symbol": symbol, "limit": limite}, timeout=10)
+    compra = sum(float(p) * float(q) for p, q in d.get("bids", []))
+    venda = sum(float(p) * float(q) for p, q in d.get("asks", []))
+    return compra, venda

@@ -3,7 +3,8 @@ import random
 
 TF_SEC = {"1m": 60, "3m": 180, "5m": 300, "15m": 900, "1h": 3600}
 DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas", "meme": "Memes",
-             "super": "Supertrend", "bbrsi": "Bollinger + RSI", "macd": "MACD", "stoch": "Estocástico"}
+             "super": "Supertrend", "bbrsi": "Bollinger + RSI", "macd": "MACD", "stoch": "Estocástico",
+             "leitura": "Leitura de mercado"}
 
 
 def stats(hist):
@@ -19,6 +20,12 @@ def stats(hist):
 
 def make_dna(dept):
     r, ri = random.uniform, random.randint
+    if dept == "leitura":
+        # análise de candles de 1 minuto: entradas e saídas rápidas
+        d = {"tf": "1m", "hold": ri(3, 10), "ema_t": 50, "alvo": round(r(0.35, 1.0), 2), "stop": round(r(0.25, 0.7), 2),
+             "janela": ri(6, 14), "limiar": ri(35, 65), "volx": round(r(1.0, 1.8), 1)}
+        d["be"] = round(r(0.4, 0.7) * d["alvo"], 2)
+        return d
     if dept in ("super", "bbrsi", "macd", "stoch"):
         d = {"tf": random.choice(["1m", "3m", "3m", "5m", "5m", "15m"]), "hold": ri(4, 24), "ema_t": ri(50, 200),
              "alvo": round(r(0.6, 2.2), 2), "stop": round(r(0.4, 1.4), 2)}
