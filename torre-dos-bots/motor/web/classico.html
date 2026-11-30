@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Bots &amp; Cia · clássico</title>
+<title>Walker Jhol · clássico</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
@@ -149,7 +149,7 @@ th.r,td.r{text-align:right}
 <div class="wrap">
   <header>
     <div class="brand">
-      <h1>Bots &amp; Cia</h1>
+      <h1>Walker Jhol</h1>
       <p>Empresa de trading feita de bots, operando em demo com preços reais da Binance. Todos começam como estagiários e sobem de cargo pelos resultados.</p>
     </div>
     <div class="controls">
@@ -502,7 +502,7 @@ function drawTV(x,y,w,h,t,f){
   ctx.fillStyle='#0a0e2a'; ctx.fillRect(x,y+h-10,w,10);
   ctx.font=`600 7px ${PX}`;
   const rows=S?S.radar.filter(r=>r.ok):[];
-  const strip=(rows.map(r=>`${r.base} ${fmtP(S.prices[r.s]||r.p)} ${r.chg>=0?'+':''}${r.chg.toFixed(1)}%`).join('   ·   ')||'Bots & Cia')+'   ·   ';
+  const strip=(rows.map(r=>`${r.base} ${fmtP(S.prices[r.s]||r.p)} ${r.chg>=0?'+':''}${r.chg.toFixed(1)}%`).join('   ·   ')||'Walker Jhol')+'   ·   ';
   const sw=ctx.measureText(strip).width, off=reduceMotion?0:(t*24+f*37)%sw;
   ctx.fillStyle='#ffcc4d'; ctx.textAlign='left';
   ctx.fillText(strip,x-off,y+h-3); ctx.fillText(strip,x-off+sw,y+h-3);
@@ -576,7 +576,7 @@ function drawFloorBack(f,t){
   drawTV(600,y+20,132,48,t,f);
   if(f===0){
     ctx.fillStyle='#1a1e3a'; ctx.fillRect(744,y+20,104,48); ctx.strokeStyle='#ffcc4d'; ctx.lineWidth=1; ctx.strokeRect(746.5,y+22.5,99,43);
-    txt('BOTS & CIA',796,y+40,13,'#ffcc4d','center',700);
+    txt('WALKER JHOL',796,y+40,13,'#ffcc4d','center',700);
     const nt=S?S.bots.filter(b=>b.training).length:0; txt(nt?`${nt} em treinamento`:'todos formados',796,y+54,8,nt?'#8fb6ff':'#3ddc97','center');
     txt('estudando gráficos reais',796,y+63,6,'#9aa1c8','center');
     ctx.fillStyle='#0b0e1f'; ctx.fillRect(DOOR_X-15,by-48,30,48);
@@ -656,7 +656,7 @@ function draw(t){
   ctx.fillStyle='#10132a'; rr(sx,sy,sw,48,6); ctx.fill();
   ctx.strokeStyle='#ffcc4d'; ctx.lineWidth=2; rr(sx+3,sy+3,sw-6,42,4); ctx.stroke();
   ctx.shadowColor='rgba(255,204,77,.85)'; ctx.shadowBlur=reduceMotion?6:10+4*Math.sin(t*2);
-  ctx.textBaseline='middle'; txt('BOTS & CIA',sx+sw/2,sy+25,28,'#ffcc4d','center',700); ctx.textBaseline='alphabetic'; ctx.shadowBlur=0;
+  ctx.textBaseline='middle'; txt('WALKER JHOL',sx+sw/2,sy+25,28,'#ffcc4d','center',700); ctx.textBaseline='alphabetic'; ctx.shadowBlur=0;
   ctx.fillStyle='#1c2038'; ctx.fillRect(BX-6,topY-4,BX2-BX+12,NF*FH+4);
   for(let f=0;f<NF;f++) drawFloorBack(f,t);
   drawCore();

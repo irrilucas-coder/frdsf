@@ -58,7 +58,7 @@ class Empresa:
                 b["next_study"] = k * 20  # escalonado: começam a estudar um depois do outro
                 self.s["bots"].append(b)
             self.log(f"Empresa aberta: {config.N_BOTS} estagiários contratados. Todos começam no centro de treinamento", "hire")
-            self.news("Bots & Cia abre as portas: 20 estagiários começam a estudar os gráficos")
+            self.news("Walker Jhol abre as portas: 20 estagiários começam a estudar os gráficos")
 
     # ------------------------------------------------------------ util
     def log(self, text, cls=""):
@@ -156,7 +156,7 @@ class Empresa:
         if drop < config.PANIC_DROP:
             if now() >= self.s["panic_until"]:
                 self.log(f"Mercado em pânico: BTC caiu {abs(drop):.1f}% em {config.PANIC_WINDOW} min. Novas entradas pausadas".replace(".", ","), "auth")
-                self.news(f"BTC cai {abs(drop):.1f}% em minutos: Bots & Cia pausa novas entradas".replace(".", ","))
+                self.news(f"BTC cai {abs(drop):.1f}% em minutos: Walker Jhol pausa novas entradas".replace(".", ","))
             self.s["panic_until"] = now() + config.PANIC_SECONDS
 
     def market_news(self):
@@ -299,7 +299,7 @@ class Empresa:
             elif self.s["c"]["real_week"] <= -config.CAPITAL * config.WEEKLY_LOSS_PCT / 100:
                 self.s["company_stop"] = True
             self.log("Novo dia: metas e limites diários zerados", "hire")
-            self.news("Começa um novo dia de pregão na Bots & Cia")
+            self.news("Começa um novo dia de pregão na Walker Jhol")
 
     # ------------------------------------------------------------ operações
     def try_enter(self, b):
@@ -448,7 +448,7 @@ class Empresa:
         if not self.s["company_stop"] and c["real_day"] <= -cap * config.DAILY_LOSS_PCT / 100:
             self.s["company_stop"] = True
             self.log(f"Perda real do dia chegou a {money(c['real_day'])} ({config.DAILY_LOSS_PCT:.0f}% do capital). Diretoria parada até amanhã", "auth")
-            self.news("Bots & Cia atinge o limite de perda do dia e para o dinheiro real até amanhã")
+            self.news("Walker Jhol atinge o limite de perda do dia e para o dinheiro real até amanhã")
         if not self.s["company_stop"] and c["real_week"] <= -cap * config.WEEKLY_LOSS_PCT / 100:
             self.s["company_stop"] = True
             self.log(f"Perda real da semana chegou a {money(c['real_week'])} ({config.WEEKLY_LOSS_PCT:.0f}% do capital). Diretoria parada até a próxima semana", "auth")
@@ -459,7 +459,7 @@ class Empresa:
                     b["auth"] = "pending"
             self.log(f"Capital caiu para ${cap + c['real']:.2f}, abaixo do piso de ${cap * config.FLOOR_PCT / 100:.2f}. "
                      "Todo o dinheiro real parou e só volta com a sua autorização", "auth")
-            self.news("Bots & Cia protege o capital: dinheiro real parado até o dono decidir")
+            self.news("Walker Jhol protege o capital: dinheiro real parado até o dono decidir")
 
     def evaluate(self, b):
         f = b["floor"]

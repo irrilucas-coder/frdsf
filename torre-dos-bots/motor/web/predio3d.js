@@ -1,4 +1,4 @@
-/* Bots & Cia · prédio 3D (three.js r128).
+/* Walker Jhol · prédio 3D (three.js r128).
    Desenha o prédio da empresa em corte, com um andar para cada função, e os robôs andando,
    sentando nas mesas para operar, estudando no laboratório e descansando no terraço.
    Recebe o estado do motor por Predio3D.sync(S) e avisa cliques por opts.onSelect(id). */
@@ -24,6 +24,7 @@ const DESC={terreo:'Recepção e entrada',dados:'Telões de mercado: quem espera
 const DESK_X=[-12.6,-10.2,-7.8,-5.4,-3.0,-0.6,1.8,4.2,6.6,9.0];
 const DESK_Z=[-2.3,1.2];   // fileira de trás e da frente
 const AISLE_Z=3.4;          // corredor por onde andam até o elevador
+const MARCA='WALKER JHOL';
 const MAINS=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT'];
 
 let T, scene, camera, renderer, controls, el, overlay, listEl, opts, H;
@@ -189,7 +190,7 @@ function buildFloor(i){
       for(let l=0;l<6;l++){ const led=basic(Math.random()<.5?'#3ddc97':'#5aa9ff'); box(0.08,0.08,0.02,led,rx-0.3+Math.random()*0.6,y+0.6+l*0.4,-2.99); blink.push(led); } }
   }
   if(a.tipo==='terreo'){
-    plane(6,1.6,textPlane([{t:'BOTS & CIA',f:`800 150px ${F}`,c:'#e8bd62',y:.45},{t:'trading com preços reais · Binance',f:`400 46px ${F}`,c:'#9aa1c8',y:.8}],6,1.6,{cw:1024,ch:273,bg:'#14172a',border:'#e8bd62'}),-2,y+2.4,-D/2+0.17);
+    plane(6,1.6,textPlane([{t:MARCA,f:`800 132px ${F}`,c:'#e8bd62',y:.45},{t:'trading com robôs · preços reais da Binance',f:`400 46px ${F}`,c:'#9aa1c8',y:.8}],6,1.6,{cw:1024,ch:273,bg:'#14172a',border:'#e8bd62'}),-2,y+2.4,-D/2+0.17);
     box(5,1.0,1.2,lambert('#3e3360'),-2,y+0.65,-1.6); box(5.2,0.08,1.4,lambert('#d9c08a'),-2,y+1.18,-1.6);
     box(3,0.5,1.2,lambert('#7a3a55'),-10,y+0.4,1.5); box(3,0.7,0.3,lambert('#7a3a55'),-10,y+0.8,0.95);
     plant(X0+1.2,y+0.15,-3.8); plant(6.5,y+0.15,-3.8);
@@ -225,7 +226,29 @@ function buildShell(){
   // coluna com o nome (lado esquerdo) e coroa do prédio
   const top=yOf(ANDARES.length-1);
   box(1.4,top+0.5,D+0.6,lambert('#2a2620'),X0-0.75,(top+0.5)/2,0);
-  plane(1.1,7,textPlane([{t:'B',f:`800 240px ${F}`,c:'#e8bd62',y:.12},{t:'O',f:`800 240px ${F}`,c:'#e8bd62',y:.25},{t:'T',f:`800 240px ${F}`,c:'#e8bd62',y:.38},{t:'S',f:`800 240px ${F}`,c:'#e8bd62',y:.51},{t:'&',f:`800 200px ${F}`,c:'#e8bd62',y:.64},{t:'CIA',f:`800 150px ${F}`,c:'#e8bd62',y:.8}],1.1,7,{cw:256,ch:1630,bg:'#14120e'}),X0-0.75,top-3,D/2+0.32);
+  const col=canvasTex(256,1630); col.ctx.fillStyle='#14120e'; col.ctx.fillRect(0,0,256,1630);
+  col.ctx.save(); col.ctx.translate(128,815); col.ctx.rotate(-Math.PI/2); col.ctx.fillStyle='#e8bd62';
+  col.ctx.font=`800 150px ${F}`; col.ctx.textAlign='center'; col.ctx.textBaseline='middle'; col.ctx.fillText(MARCA,0,8); col.ctx.restore(); col.tex.needsUpdate=true;
+  plane(1.1,9,new T.MeshBasicMaterial({map:col.tex}),X0-0.75,top-4.5,D/2+0.32);
+  // letreiro iluminado no topo do prédio
+  const lt=canvasTex(1024,200); const lc=lt.ctx; lc.fillStyle='#0d0c0a'; lc.fillRect(0,0,1024,200);
+  lc.strokeStyle='#e8bd62'; lc.lineWidth=8; lc.strokeRect(8,8,1008,184);
+  lc.shadowColor='#ffcf70'; lc.shadowBlur=28; lc.fillStyle='#ffd27a'; lc.font=`800 120px ${F}`; lc.textAlign='center'; lc.textBaseline='middle'; lc.fillText(MARCA,512,108); lt.tex.needsUpdate=true;
+  const ty=top+4.6;
+  for(const x of [-7,7]) box(0.25,3.2,0.25,lambert('#2a2620'),x,ty-1.9,-3);
+  box(15.4,3.1,0.3,lambert('#14120e'),0,ty,-3);
+  plane(15,2.9,new T.MeshBasicMaterial({map:lt.tex}),0,ty,-2.83);
+  // outdoor na rua, ao lado do prédio
+  const od=canvasTex(1024,512); const oc=od.ctx; const og=oc.createLinearGradient(0,0,1024,512); og.addColorStop(0,'#1a1408'); og.addColorStop(1,'#3a2a0c');
+  oc.fillStyle=og; oc.fillRect(0,0,1024,512); oc.strokeStyle='#e8bd62'; oc.lineWidth=14; oc.strokeRect(10,10,1004,492);
+  oc.fillStyle='#ffd27a'; oc.font=`800 150px ${F}`; oc.textAlign='center'; oc.textBaseline='middle'; oc.fillText(MARCA,512,190);
+  oc.fillStyle='#f3e2b8'; oc.font=`600 54px ${F}`; oc.fillText('Robôs que estudam o mercado',512,320);
+  oc.fillStyle='#9fd8ff'; oc.font=`500 40px ${F}`; oc.fillText('treino com histórico real · gestão de risco',512,400); od.tex.needsUpdate=true;
+  const ob=new T.Group(); ob.position.set(-22.5,0,17); ob.rotation.y=0.42; ob.scale.setScalar(0.85); scene.add(ob);
+  for(const x of [-3.5,3.5]) box(0.4,8,0.4,lambert('#3a3e4a'),x,4,0,ob);
+  box(13.2,6.8,0.4,lambert('#1b1e26'),0,10.5,0,ob);
+  plane(12.8,6.4,new T.MeshBasicMaterial({map:od.tex}),0,10.5,0.22,0,ob);
+  for(const x of [-4,0,4]){ box(0.6,0.25,0.6,basic('#fff3c4'),x,14.2,0.8,ob); }
   // poço do elevador
   const gm=new T.MeshBasicMaterial({color:'#9fd8ff',transparent:true,opacity:0.1,depthWrite:false});
   box(2.6,top,3,gm,LIFT_X,top/2,0).renderOrder=3;
@@ -446,7 +469,7 @@ function flyToFloor(i){
   const dist=Math.max(14,Math.min(48,(W/2+1.5)/Math.tan(hf/2)));
   highlight(i); flyTo(new T.Vector3(-0.5,y+2.2+dist*0.14,dist),new T.Vector3(-0.5,y+1.5,-1));
 }
-function flyAll(){ highlight(-1); const top=yOf(ANDARES.length); flyTo(new T.Vector3(24,top*0.55,70),new T.Vector3(0,top*0.47,0)); }
+function flyAll(){ highlight(-1); const top=yOf(ANDARES.length); flyTo(new T.Vector3(12,top*0.55,74),new T.Vector3(-5,top*0.45,0)); }
 
 // ------------------------------------------------------------------ animação
 function step(o,dt){
@@ -557,7 +580,7 @@ function init(container,tagLayer,list,o){
   controls=new T.OrbitControls(camera,renderer.domElement);
   controls.enableDamping=true; controls.dampingFactor=0.08; controls.maxPolarAngle=Math.PI*0.52; controls.minDistance=6; controls.maxDistance=160;
   build(); resize(); window.addEventListener('resize',resize);
-  const top=yOf(ANDARES.length); camera.position.set(24,top*0.55,70); controls.target.set(0,top*0.47,0);
+  const top=yOf(ANDARES.length); camera.position.set(12,top*0.55,74); controls.target.set(-5,top*0.45,0);
   setupPick(); updateList();
   requestAnimationFrame(animate);
   return true;
