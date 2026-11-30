@@ -4,7 +4,7 @@ O motor roda 20 bots que operam **em demo com preços reais** da Binance. Cada e
 o preço real do momento e desconta 0,1% de taxa em cada lado. **Nenhuma ordem é enviada à Binance
 nesta fase** e não há chave de API nenhuma no código.
 
-- `main.py`: inicia o motor e o painel (o prédio) em `http://localhost:8080`
+- `main.py`: inicia o motor e o painel em `http://localhost:8080` (prédio 3D; o modo clássico 2D fica em `/classico.html`)
 - `backtest.py`: testa a entrevista e as estratégias no histórico real da Binance
 - `entrevista.py`: a entrevista de emprego que decide quem é contratado
 - `regime.py`: lê o clima do mercado (alta, queda, lateral, agitado)

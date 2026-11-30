@@ -31,9 +31,18 @@ def make_handler(estado):
             path = self.path.split("?")[0]
             if path == "/api/estado":
                 return self.send(200, estado.json)
-            if path in ("/", "/index.html"):
-                with open(os.path.join(WEB_DIR, "index.html"), "rb") as f:
-                    return self.send(200, f.read(), "text/html; charset=utf-8")
+            if path == "/":
+                path = "/index.html"
+            # arquivos estáticos da pasta web (página 3D, modo clássico, three.js)
+            rel = path.lstrip("/")
+            ext = os.path.splitext(rel)[1].lower()
+            tipos = {".html": "text/html; charset=utf-8", ".js": "application/javascript; charset=utf-8",
+                     ".txt": "text/plain; charset=utf-8"}
+            if ext in tipos and ".." not in rel and not rel.startswith(("/", "\\")):
+                full = os.path.realpath(os.path.join(WEB_DIR, rel))
+                if full.startswith(os.path.realpath(WEB_DIR) + os.sep) and os.path.isfile(full):
+                    with open(full, "rb") as f:
+                        return self.send(200, f.read(), tipos[ext])
             self.send(404, b'{"erro":"nao encontrado"}')
 
         def do_POST(self):
