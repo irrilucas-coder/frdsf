@@ -13,6 +13,7 @@ import regime
 from dna import DEPT_NAME, TF_SEC, make_dna, mutate, stats  # noqa: F401
 from estrategias import descreve, saidas_antecipadas, sinais
 import entrevista
+import mestre
 import treino
 from simulador import preco_breakeven, resultado
 
@@ -273,7 +274,7 @@ class Empresa:
             delta = config.DEMO_SALDO - cart["inicial"]
             cart["inicial"] = config.DEMO_SALDO
             cart["saldo"] = round(cart["saldo"] + delta, 6)
-        uso = sum(b["pos"]["amount"] for b in self.bots() if b["pos"] and b["pos"]["mode"] in ("demo", "testnet"))
+        uso = sum(p["amount"] for p in self.todas_posicoes() if p["mode"] in ("demo", "testnet"))
         return {"inicial": cart["inicial"], "saldo": cart["saldo"], "em_uso": round(uso, 2),
                 "livre": round(cart["saldo"] - uso, 2), "rodada": cart.get("rodada", 1),
                 "inicio_rodada": cart.get("inicio_rodada", self.s.get("started", now())),
@@ -299,13 +300,33 @@ class Empresa:
                  f"maior saldo ${reg['pico']:.2f}). Reiniciada com ${cart['inicial']:.2f}: começa a rodada {cart['rodada']}", "fire")
         self.news(f"Banca demo zerou e foi reiniciada: começa a rodada {cart['rodada']}")
 
+    def posicoes(self, b):
+        """Todas as operações abertas do bot (a principal + as extras)."""
+        return ([b["pos"]] if b["pos"] else []) + b.get("extras", [])
+
+    def todas_posicoes(self):
+        return [p for b in self.bots() for p in self.posicoes(b)]
+
+    def tira_pos(self, b, p):
+        ex = b.setdefault("extras", [])
+        if b["pos"] is p:
+            b["pos"] = ex.pop(0) if ex else None
+        elif p in ex:
+            ex.remove(p)
+
+    def max_ops(self, b):
+        return 1 if b["floor"] >= config.TESTNET_FLOOR else config.OPS_POR_BOT
+
     def open_count(self, real):
-        return sum(1 for b in self.bots() if b["pos"] and (b["pos"]["mode"] == "real") == real)
+        return sum(1 for p in self.todas_posicoes() if (p["mode"] == "real") == real)
 
     def global_clima(self):
         return self.s["climas"].get("BTCUSDT", ["lateral", {}])[0]
 
     def lados(self, b):
+        lm = b.get("lado_mestre")
+        if lm and lm.get("ate", 0) > now():
+            return [lm["lado"]]  # o Mestre mandou operar só um lado por um tempo
         return ["long", "short"] if b.get("lado") == "ambos" else [b["lado"]]
 
     def lado_ok(self, b, sym, lado):
@@ -503,7 +524,9 @@ class Empresa:
                 if not b["training"] and not self.lado_ok(b, s, ld):
                     continue
                 # no máximo 2 bots no mesmo lado da mesma moeda (não concentra o risco)
-                if sum(1 for o in self.bots() if o["pos"] and o["pos"]["s"] == s and o["pos"]["lado"] == ld) >= 2:
+                if sum(1 for p in self.todas_posicoes() if p["s"] == s and p["lado"] == ld) >= config.MAX_POR_MOEDA_LADO:
+                    continue
+                if any(p["s"] == s for p in self.posicoes(b)):  # não repete moeda que ele já opera
                     continue
                 if sinais(b["dept"], c, b["dna"], ld)[-1]:
                     porque = descreve(c, ld)
@@ -575,20 +598,24 @@ class Empresa:
             cart = self.carteira()
             risco = cart["saldo"] * config.DEMO_RISCO_PCT / 100
             teto = cart["saldo"] * config.DEMO_MAX_ENTRADA_PCT / 100
-            amount = round(max(config.MIN_ORDER, min(teto, risco / (d["stop"] / 100))), 2)
+            amount = round(max(config.DEMO_MIN_ORDER, min(teto, risco / (d["stop"] / 100))), 2)
             if amount > cart["livre"]:
                 return  # sem saldo livre: espera alguma operação fechar
-        b["pos"] = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado, "porque": porque,
+        novo = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado, "porque": porque,
                     "tp": px * (1 + v * d["alvo"] / 100), "sl": px * (1 - v * d["stop"] / 100),
                     "be": px * (1 + v * d["be"] / 100) if d.get("be") else None, "be_ok": False,
                     "ts": now(), "checked": now() * 1000, "mode": "estagio" if b["training"] else self.mode(b["floor"]), "tf": d["tf"]}
+        if b["pos"]:
+            b.setdefault("extras", []).append(novo)
+        else:
+            b["pos"] = novo
         b["state"] = "operando"
         b["trades_today"] += 1
         verbo = ("abriu LONG em" if lado == "long" else "abriu SHORT em") + (" (estágio)" if b["training"] else "")
-        self.log(f"{b['name']} {verbo} {s[:-4]} a {fmt(px)} (${amount:.2f}) · alvo {fmt(b['pos']['tp'])} · stop {fmt(b['pos']['sl'])}", "")
+        self.log(f"{b['name']} {verbo} {s[:-4]} a {fmt(px)} (${amount:.2f}) · alvo {fmt(novo['tp'])} · stop {fmt(novo['sl'])}", "")
 
-    def manage(self, b):
-        p = b["pos"]
+    def manage(self, b, p=None):
+        p = p or b["pos"]
         s = p["s"]
         lado = p.get("lado", "long")
         v = 1 if lado == "long" else -1
@@ -630,12 +657,12 @@ class Empresa:
                 except binance.BinanceError:
                     pass
         if exit_px:
-            self.close(b, exit_px, why)
+            self.close(b, exit_px, why, p)
 
-    def close(self, b, px, why):
-        p = b["pos"]
-        b["pos"] = None
-        b["state"] = "analisando"
+    def close(self, b, px, why, p=None):
+        p = p or b["pos"]
+        self.tira_pos(b, p)
+        b["state"] = "operando" if b["pos"] else "analisando"
         lado = p.get("lado", "long")
         net = resultado(lado, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
         if p["mode"] in ("demo", "estagio"):
@@ -801,12 +828,19 @@ class Empresa:
         try:
             # só as moedas que a empresa usa (e as das operações abertas), não as 2.000 da Binance
             usadas = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"]) | {"BTCUSDT"}
-            usadas |= {b["pos"]["s"] for b in self.bots() if b["pos"]}
+            usadas |= {p["s"] for p in self.todas_posicoes()}
             usadas.add("USDTBRL")  # cotação do dólar em reais, para mostrar o saldo em R$
             self.book = binance.book_tickers(usadas)
             self.check_panic()
         except binance.BinanceError as e:
             self.err(e); return
+        if now() - getattr(self, "mestre_at", 0) > 120:
+            self.mestre_at = now()
+            try:
+                for lic in mestre.avalia(self):
+                    self.log(f"Mestre → {lic['bot']}: {lic['texto']}", "auth")
+            except Exception as e:
+                self.err(f"mestre: {e}")
         if now() - self.news_at > config.NOTICIAS_A_CADA:
             self.market_news()
         if now() - getattr(self, "clima_at", 0) > 600:
@@ -819,11 +853,12 @@ class Empresa:
         # 1) operações abertas primeiro: stops e alvos não podem esperar
         for b in [x for x in self.bots() if x["pos"]]:
             try:
-                self.manage(b)
+                for p in self.posicoes(b):
+                    self.manage(b, p)
             except Exception as e:  # um bot com problema não derruba a empresa
                 self.err(f"{b['name']}: {e}")
         # 2) novas entradas: quem tem mais currículo escolhe a mesa primeiro quando as vagas estão cheias
-        fila = sorted((x for x in self.bots() if not x["pos"]),
+        fila = sorted((x for x in self.bots() if len(self.posicoes(x)) < self.max_ops(x)),
                       key=lambda x: -(x["floor"] * 10 + ((x.get("entrevista") or {}).get("prova") or {}).get("pf", 0)))
         for b in fila:
             try:
@@ -842,21 +877,24 @@ class Empresa:
         bots = []
         for b in self.bots():
             st = stats(b["hist"][-20:])
-            pos = None
-            if b["pos"]:
-                p = b["pos"]
+            ops = []
+            for p in self.posicoes(b):
                 lado = p.get("lado", "long")
                 bid, ask = self.book.get(p["s"], (0, 0))
                 agora = (bid if lado == "long" else ask) or p["entry"]
-                pos = {**{k: p[k] for k in ("s", "entry", "amount", "tp", "sl", "ts", "mode", "tf")}, "lado": lado,
-                       "porque": p.get("porque", ""),
-                       "now": agora, "upnl": resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)}
+                ops.append({**{k: p[k] for k in ("s", "entry", "amount", "tp", "sl", "ts", "mode", "tf")}, "lado": lado,
+                            "porque": p.get("porque", ""),
+                            "now": agora, "upnl": resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)})
+            pos = None
+            if ops:  # "pos" resume todas: a primeira operação, com o resultado parcial somado de todas
+                pos = {**ops[0], "upnl": round(sum(o["upnl"] for o in ops), 6), "n": len(ops)}
             bots.append({k: b[k] for k in ("id", "name", "dept", "dna", "parent", "floor", "floor_trades", "total",
                                            "pnl", "max_dd", "auth", "limits", "day", "entrevista", "coins", "lado")}
                         | {"estagio": b.get("estagio", [])[-8:], "estagio_pnl": round(sum(t["pnl"] for t in b.get("estagio", [])), 4),
                            "estagio_n": len(b.get("estagio", []))}
-                        | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
+                        | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "ops": ops, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
                            "rest_until": b["rest_until"], "trades_today": b["trades_today"], "analise": b.get("analise"),
+                           "mestre": b.get("mestre"), "lado_mestre": b.get("lado_mestre"),
                            "aovivo": dict(sorted(b.get("aovivo", {}).items(), key=lambda kv: -kv[1]["pnl"])[:12]),
                            "evita": b.get("evita", []), "learned": b.get("learned", [])[-3:],
                            "formado": b.get("formado", False), "sessoes": b.get("sessoes", 0), "curva": b.get("curva", []),
@@ -873,7 +911,7 @@ class Empresa:
                 "prices": {s: self.book.get(s, (0, 0))[0] for s in set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"])},
                 "memes": self.s["memes"],
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
-                "errors": self.errors[-3:], "estudando": self.estudando,
+                "errors": self.errors[-3:], "estudando": self.estudando, "mestre": self.s.get("mestre"),
                 "mercado": binance.MERCADO,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
                 "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],

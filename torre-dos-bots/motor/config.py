@@ -97,7 +97,7 @@ MAX_OPEN_REAL = 2               # no máximo 2 operações reais ao mesmo tempo
 MIN_ORDER = 6.0                 # menor entrada (a Binance exige cerca de $5)
 
 # ---------------------------------------------------------------- Disciplina dos bots
-MAX_OPEN_DEMO = 40              # operações abertas ao mesmo tempo em demo e estágio
+MAX_OPEN_DEMO = 120             # operações abertas ao mesmo tempo em demo e estágio
 REST_CANDLES = 3                # descanso depois de uma operação (em candles do tempo gráfico do bot)
 REST_CANDLES_LOSS = 6           # descanso maior depois de uma perda
 MAX_TRADES_DAY = 4              # entradas por bot por dia
@@ -148,7 +148,7 @@ REST_CANDLES_LOSS_DEMO = 0
 # ---------------- Carteira demo (funciona como uma conta real, mas com dinheiro de mentira)
 DEMO_SALDO = 200.0              # saldo inicial da carteira demo em US$ (treino com mais operações ao mesmo tempo)
 DEMO_RISCO_PCT = 0.5            # cada entrada arrisca no máximo 0,5% do saldo se bater o stop
-DEMO_MAX_ENTRADA_PCT = 5.0      # nenhuma entrada usa mais que 5% do saldo (cerca de US$ 10): cabem ~20 operações juntas
+DEMO_MAX_ENTRADA_PCT = 1.5      # cada entrada usa no máximo 1,5% do saldo (cerca de US$ 3): cabem ~65 operações juntas
 
 # ---------------- Operações no formato de Futuros (long e short, para todos os bots)
 FEE_FUT = 0.0005                # taxa de Futuros por lado (0,05%), usada em todas as operações
@@ -164,3 +164,8 @@ DEMO_ZERA_ABAIXO = 10.0         # se o saldo cair abaixo disso (US$), a banca de
 
 # ---------------- Todos analisam a cada 1 minuto
 TF_FIXO = "1m"                  # todos os bots trabalham no gráfico de 1 minuto (None = cada um escolhe)
+
+# ---------------- Várias operações por bot (demo e estágio), sempre em futuros (long e short)
+OPS_POR_BOT = 3                 # cada bot pode ter até 3 operações abertas ao mesmo tempo (no real continua 1)
+MAX_POR_MOEDA_LADO = 3          # no máximo 3 operações no mesmo lado da mesma moeda, somando todos os bots
+DEMO_MIN_ORDER = 1.5            # menor entrada em demo (margem, como nos futuros)

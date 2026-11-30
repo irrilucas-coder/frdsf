@@ -270,6 +270,7 @@ function build(){
   const key=new T.DirectionalLight(0xfff1dc,0.55); key.position.set(20,40,80); scene.add(key);
   ANDARES.forEach((_,i)=>buildFloor(i));
   buildShell();
+  buildMestre();
   built=true;
 }
 
@@ -305,6 +306,22 @@ function robotMesh(color,dark){
   const ring=new T.Mesh(new T.RingGeometry(0.5,0.64,28),basic('#ffcc4d',{side:T.DoubleSide})); ring.rotation.x=-Math.PI/2; ring.position.y=0.03; ring.visible=false; g.add(ring);
   g.traverse(o=>{ if(o.isMesh) o.userData.robot=g; });
   return {g,legs,arms,eyeMat,chest,crown,ring,tipMat,head,body};
+}
+// o Mestre: robô grande e dourado na Central de dados, observa e avalia todos
+let mestre=null;
+function buildMestre(){
+  const r=robotMesh('#ffcc4d','#b8860b'); r.g.scale.setScalar(1.9); r.crown.visible=true; r.ring.visible=true;
+  r.eyeMat.color.set('#ffe9a8'); r.tipMat.color.set('#ffcc4d');
+  r.g.position.set(9.5,yOf(1)+0.17,2.6); r.g.rotation.y=-0.35; scene.add(r.g);
+  const tag=document.createElement('div'); tag.className='tag3d'; tag.innerHTML='<b style="color:#ffcc4d">MESTRE</b> <span>avaliando</span>'; overlay.appendChild(tag);
+  mestre={m:r,tag};
+}
+function stepMestre(t){
+  if(!mestre) return; const r=mestre.m;
+  r.head.rotation.y=Math.sin(t*0.5)*0.7;                // olha a sala inteira
+  r.arms[1].rotation.x=-0.6+Math.sin(t*1.3)*0.25;       // gesticula ensinando
+  r.chest.material.color.set(Math.sin(t*3)>0?'#ffcc4d':'#fff3c4');
+  r.ring.rotation.z=t*0.4;
 }
 function andarDe(b){ return b.training?2:3+b.floor; }
 function areaPonto(i){
@@ -564,6 +581,11 @@ const br=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2).replace('.',',');
 let tmp=null;  // vetor reaproveitado (criado no init, quando o three.js já carregou)
 function placeTags(){
   const w=el.clientWidth, h=el.clientHeight, cam=camera.position;
+  if(mestre){ const g=mestre.m.g; tmp.set(g.position.x,g.position.y+4.6,g.position.z); const dist=tmp.distanceTo(cam); tmp.project(camera);
+    if(tmp.z<1&&dist<90){ mestre.tag.style.display=''; mestre.tag.style.transform=`translate(-50%,-100%) translate(${(tmp.x*.5+.5)*w}px,${(-tmp.y*.5+.5)*h}px)`;
+      const m=S&&S.mestre, n=m&&m.licoes?m.licoes.length:0, txt=`<b style="color:#ffcc4d">MESTRE</b> <span>${n?n+' lições':'avaliando'}</span>`;
+      if(mestre.tag._h!==txt){ mestre.tag.innerHTML=txt; mestre.tag._h=txt; } }
+    else mestre.tag.style.display='none'; }
   for(const o of robots.values()){
     const g=o.m.g; tmp.set(g.position.x,g.position.y+2.45,g.position.z);
     const dist=tmp.distanceTo(cam); tmp.project(camera);
@@ -590,6 +612,7 @@ function animate(now){
     camera.position.lerpVectors(fly.p0,fly.p1,e); controls.target.lerpVectors(fly.t0,fly.t1,e); if(fly.t>=1) fly=null; }
   controls.update();
   for(const o of robots.values()) step(o,dt);
+  stepMestre(t);
   if(poolCtx){ const c=poolCtx; const g=c.createLinearGradient(0,0,256,128); g.addColorStop(0,'#1fb5e8'); g.addColorStop(1,'#0b6fb0'); c.fillStyle=g; c.fillRect(0,0,256,128);
     c.strokeStyle='rgba(255,255,255,.35)'; c.lineWidth=2; for(let k=0;k<9;k++){ c.beginPath(); for(let x=0;x<=256;x+=8){ const y=k*15+Math.sin(x/18+t*1.6+k)*3; x?c.lineTo(x,y):c.moveTo(x,y);} c.stroke(); }
     poolTex.needsUpdate=true; }

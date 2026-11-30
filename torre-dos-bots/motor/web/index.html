@@ -201,6 +201,11 @@ th.r,td.r{text-align:right}
 
   <div class="ticker" id="ticker" aria-label="Preços das moedas do radar"></div>
 
+  <section class="card">
+    <h2>Mestre <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· o robô mais experiente: avalia todos a cada 2 minutos e ensina quem erra</small></h2>
+    <div id="mestreBox"><p class="note" style="margin:0">O Mestre começa a avaliar quando os bots tiverem operações fechadas.</p></div>
+  </section>
+
   <section class="card agora">
     <h2>Bots agora <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· verde = lucro, vermelho = perda (▲▼ = operação aberta)</small> <small id="agoraResumo" style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)"></small></h2>
     <div class="agora-grid" id="agoraGrid"></div>
@@ -547,11 +552,12 @@ function renderCard(){
     pb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Última análise às ${hhmm(a.ts)}</b> · gráfico de ${a.tf}</p>
       <p style="font-size:12.5px">Olhou ${esc(a.moedas.join(', '))}: ${a.sinal?`<b class="up">sinal em ${esc(a.sinal)}</b>`:'nenhum sinal da estratégia dele, então não entrou.'}</p></div>`;
   } else pb.innerHTML='';
-  const es=b.estudo, eb=$('entBox');
-  if(es){
+  const ms=b.mestre, eb=$('entBox'), mestreHtml=ms&&ms.nota?`<div class="auth" style="border-color:rgba(255,204,77,.5)"><p><b>Avaliação do Mestre:</b> nota <b>${ms.nota}</b> · ${ms.n} op. · acerto ${pctTxt(ms.wr||0)} · PF ${(ms.pf||0).toFixed(2)}</p>${ms.licao?`<p style="font-size:12.5px">Última lição: ${esc(ms.licao)}</p>`:''}${b.lado_mestre&&b.lado_mestre.ate>S.ts?`<p style="font-size:12.5px">Por ordem do Mestre, opera só <b>${b.lado_mestre.lado.toUpperCase()}</b> até ${hhmm(b.lado_mestre.ate)}</p>`:''}</div>`:'';
+  const es=b.estudo;
+  if(es||mestreHtml){ if(!es){ eb.innerHTML=mestreHtml; } else {
     const pc=Object.entries(es.por_clima||{}).map(([k,r])=>`<span style="color:${CLIMA_COL[k]}">${CLIMA_TXT[k]}</span> ${r.n} op. ${money(r.pnl)}`).join(' · ');
     const pm=Object.entries(es.por_moeda||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>`${m} <span class="${v>=0?'up':'down'}">${money(v)}</span>`).join(' · ');
-    eb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)">
+    eb.innerHTML=mestreHtml+`<div class="auth" style="border-color:var(--line);background:var(--panel-2)">
       <p><b>${b.training?'Em formação':'Formado'}</b> · ${b.sessoes} sess${b.sessoes===1?'ão':'ões'} de estudo · nota da última: <b class="${es.nota>=0?'up':'down'}">${es.nota>=0?'+':''}${es.nota.toFixed(2)}</b></p>
       ${sparkline(b.curva)}<small>Curva de aprendizado: a nota de cada sessão (lucro no treino, com a prova final negativa pesando em dobro)</small>
       <p style="font-family:var(--f-mono);font-size:12.5px">Treino: ${es.treino.n} op. · acerto ${pctTxt(es.treino.wr)} · PF ${es.treino.pf.toFixed(2)} · ${money(es.treino.pnl)}<br>Prova final: ${es.prova.n} op. · acerto ${pctTxt(es.prova.wr)} · PF ${es.prova.pf.toFixed(2)} · ${money(es.prova.pnl)}</p>
@@ -565,8 +571,8 @@ function renderCard(){
       ${(es.amostra||[]).length?`<p style="margin-top:8px"><b>Operações da prova final</b> <small>(simuladas no gráfico real do passado, com taxas)</small></p>`+
         es.amostra.slice().reverse().map(a=>`<small>${new Date(a.t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})} ${new Date(a.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${esc(a.s)} · ${esc(a.motivo)} · <span class="${a.pnl>0?'up':'down'}">${money(a.pnl)}</span></small>`).join('<br>'):''}
       ${(b.learned||[]).length?`<p style="margin-top:8px"><b>O que ele mudou ao estudar</b></p>`+b.learned.slice().reverse().map(l=>`<small>${hhmm(l.ts)} · ${esc(Object.entries(l.mudou).slice(0,4).map(([k,[a,c]])=>`${DNA_LBL[k]||k}: ${a} → ${c}`).join(' · '))}</small>`).join('<br>'):''}
-    </div>`; }
-  else if(b.training) eb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Em formação.</b> A primeira sessão de estudo começa ${b.next_study<=S.ts?'em instantes':'às '+hhmm(b.next_study)}.</p></div>`;
+    </div>`; } }
+  else if(false) eb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Em formação.</b> A primeira sessão de estudo começa ${b.next_study<=S.ts?'em instantes':'às '+hhmm(b.next_study)}.</p></div>`;
   else eb.innerHTML='';
   renderAuth(b);
   const req=$('bReq'); req.innerHTML='';
@@ -709,13 +715,22 @@ function renderAgora(){
       <span class="res ${cls}">${p?(p.lado==='short'?'▼ ':'▲ '):''}${money(v)}</span></button>`; }).join('');
   g.querySelectorAll('.ag').forEach(el=>el.addEventListener('click',()=>selectBot(+el.dataset.id)));
 }
+function renderMestre(){
+  const m=S.mestre; if(!m||!m.ts) return;
+  const ordem=['A','B','C','D','E','–'], cor={A:'#3ddc97',B:'#9be7b9',C:'#cfd6ff',D:'#ffb86b',E:'#ff6b7a','–':'#9097bb'};
+  const notas=ordem.filter(n=>(m.notas||{})[n]).map(n=>`<span style="color:${cor[n]};font-weight:700">${n === '–' ? 'sem nota' : 'nota '+n}: ${m.notas[n]}</span>`).join(' · ');
+  const lic=(m.licoes||[]).slice().reverse().slice(0,8).map(l=>`<li><time>${hhmm(l.ts)}</time><span><b>${esc(l.bot)}</b>: ${esc(l.texto)}</span></li>`).join('');
+  $('mestreBox').innerHTML=`<p style="margin:0 0 6px">${esc(m.resumo||'')}</p>
+    <p style="margin:0 0 8px;font-size:12.5px">${m.avaliados||0} bots avaliados às ${hhmm(m.ts)} · ${notas||'sem operações suficientes ainda'}</p>
+    ${lic?`<ul class="feed" style="max-height:200px">${lic}</ul>`:'<p class="note" style="margin:0">Nenhuma lição dada ainda: ninguém cometeu um erro que precise de correção.</p>'}`;
+}
 function renderSaldo(){
   const k=S.carteira; if(!k) return;
   const el=$('kSaldo'); el.textContent='$'+k.saldo.toFixed(2); el.className=k.saldo>=k.inicial?'up':'down';
   $('kSaldoBrl').textContent=k.usdtbrl?` ≈ R$ ${(k.saldo*k.usdtbrl).toFixed(2).replace('.',',')} · livre $${k.livre.toFixed(2)}`:` · livre $${k.livre.toFixed(2)}`;
 }
 function renderOpen(){
-  const ab=S.bots.filter(b=>b.pos);
+  const ab=S.bots.flatMap(b=>(b.ops&&b.ops.length?b.ops:(b.pos?[b.pos]:[])).map(p=>({...b,pos:p})));
   if(!ab.length){ $('openBox').innerHTML='<p class="note" style="margin:0">Nenhuma operação aberta agora. Os bots formados só entram quando aparece o sinal da estratégia deles no clima certo.</p>'; return; }
   $('openBox').innerHTML=`<table><thead><tr><th>Bot</th><th>Moeda</th><th class="r">Entrada</th><th class="r">Agora</th><th class="r">Alvo / stop</th><th class="r">Parcial</th></tr></thead><tbody>`+
     ab.map(b=>{ const p=b.pos; return `<tr data-id="${b.id}"><td class="n"><span class="dot" style="background:${DEPTS[b.dept].color}"></span>${esc(b.name)}</td>
@@ -801,7 +816,7 @@ function renderTop(){
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora(); renderMestre();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderMercado(){ const el=$('mercado'); if(!S||!el) return;
