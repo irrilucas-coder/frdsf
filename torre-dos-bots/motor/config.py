@@ -104,3 +104,19 @@ MAX_TRADES_DAY = 4              # entradas por bot por dia
 REVIEW_EVERY = 24 * 3600        # reciclagem: reavalia cada bot no histórico recente uma vez por dia
 REVIEW_RETRY = 6 * 3600         # quem reprovar tenta de novo depois disso
 REVIEW_MAX_FAILS = 3            # reprovou 3 vezes seguidas: é desligado e a vaga vai para entrevista
+
+# ---------------------------------------------------------------- Meme coins
+MEME_BASES = {
+    "DOGE", "SHIB", "PEPE", "FLOKI", "BONK", "WIF", "BOME", "NEIRO", "TURBO", "PEOPLE", "MEME", "PNUT",
+    "DOGS", "1000SATS", "1MBABYDOGE", "ACT", "PENGU", "TRUMP", "MUBARAK", "TST", "BROCCOLI714",
+    "1000CHEEMS", "BANANAS31", "MOODENG", "GOAT", "POPCAT", "BRETT", "SPX", "FARTCOIN", "MEW",
+}
+N_MEMES = 6
+MEME_MIN_VOLUME = 1_500_000     # memes: volume mínimo menor (entradas de $6-10 executam fácil)
+MEME_MAX_SPREAD = 0.30          # spread máximo aceito para memes (%)
+MEME_MIN_AGE_DAYS = 7           # meme recém-listada é perigosa demais: espera 7 dias
+
+# ---------------------------------------------------------------- Aprendizado contínuo
+LEARN_TRIES = 8                 # variações testadas no "curso de atualização" de cada bot
+LEARN_GAIN = 1.2                # só adota a variação se ela for 20% melhor no treino...
+                                # ...e não pior na prova final

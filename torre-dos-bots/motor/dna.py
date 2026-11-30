@@ -2,7 +2,7 @@
 import random
 
 TF_SEC = {"5m": 300, "15m": 900, "1h": 3600}
-DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas"}
+DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas", "meme": "Memes"}
 
 
 def stats(hist):
@@ -18,6 +18,13 @@ def stats(hist):
 
 def make_dna(dept):
     r, ri = random.uniform, random.randint
+    if dept == "meme":
+        # entradas e saídas rápidas: gráfico curto, alvo e stop proporcionais à volatilidade das memes
+        d = {"tf": random.choice(["5m", "5m", "15m"]), "hold": ri(3, 12), "ema_t": ri(30, 100),
+             "alvo": round(r(1.5, 4.5), 2), "stop": round(r(1.0, 2.5), 2),
+             "canal": ri(10, 30), "volx": round(r(2, 5), 1), "rsi_min": ri(55, 70)}
+        d["be"] = 0 if random.random() < 0.3 else round(r(0.35, 0.7) * d["alvo"], 2)
+        return d
     d = {"tf": random.choice(["5m", "15m", "15m", "1h", "1h"]),
          "hold": ri(8, 40), "ema_t": ri(50, 200)}
     if dept == "hunt":

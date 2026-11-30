@@ -182,6 +182,7 @@ th.r,td.r{text-align:right}
         <span><i style="background:#b18cff"></i>Reversão</span>
         <span><i style="background:#ff9f43"></i>Rompimento</span>
         <span><i style="background:#ff7ac8"></i>Caçadores de moedas novas</span>
+        <span><i style="background:#c6f432"></i>Memes</span>
         <span>Clique num bonequinho para ver o currículo dele.</span>
       </div>
     </div>
@@ -245,6 +246,7 @@ th.r,td.r{text-align:right}
 
       <section class="card">
         <h2>Entrevistas de emprego</h2>
+        <p class="note" style="margin:0 0 10px">Todo dia cada bot faz a reciclagem e um curso de atualização: testa pequenas variações da própria estratégia e só adota uma se ela for bem melhor no histórico recente e não for pior na prova final. É assim que eles aprendem aos poucos.</p>
         <p class="note" style="margin:0 0 10px">Cada vaga recebe 30 candidatos. Eles operam no histórico real da Binance: precisam dar lucro nos primeiros 70% e passar numa prova final com os últimos 30%, que não entram na escolha. Se ninguém passar, a vaga fica aberta e a empresa tenta de novo em 30 minutos.</p>
         <div class="stats" id="entStats"></div>
         <ul class="feed" id="vagas" style="max-height:200px"></ul>
@@ -264,7 +266,7 @@ th.r,td.r{text-align:right}
             <tbody id="radarBody"></tbody>
           </table>
         </div>
-        <p class="note" style="margin-top:10px">Só entram moedas com volume acima de US$10 milhões em 24h, spread até 0,15%, listadas há mais de 24 horas e sem movimento extremo. Stablecoins ficam de fora.</p>
+        <p class="note" style="margin-top:10px">Moedas principais e novas: volume acima de US$10 milhões em 24h, spread até 0,15% e listadas há mais de 24 horas. Meme coins: volume acima de US$1,5 milhão, spread até 0,30% e listadas há mais de 7 dias. Nenhuma com movimento extremo, e stablecoins ficam de fora. O spread entra como custo nas entrevistas.</p>
       </section>
 
       <section class="card">
@@ -312,6 +314,7 @@ const DEPTS={
   rev:  {name:'Reversão',  color:'#b18cff', dark:'#6f4fc0'},
   brk:  {name:'Rompimento',color:'#ff9f43', dark:'#bd6416'},
   hunt: {name:'Caçadores de moedas novas',color:'#ff7ac8', dark:'#b8417f'},
+  meme: {name:'Memes',color:'#c6f432', dark:'#7c9a16'},
 };
 const BLOCK_TXT={clima:'Estudando: o clima do mercado não é o dele agora',reciclagem:'Em reciclagem: a estratégia não está funcionando no mercado recente',
   descanso:'Descansando depois da última operação',cota:'Já fez as entradas permitidas hoje',fila:'Na fila: o limite de operações abertas ao mesmo tempo foi atingido',
@@ -319,11 +322,11 @@ const BLOCK_TXT={clima:'Estudando: o clima do mercado não é o dele agora',reci
   pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda do capital atingido'};
 const CLIMA_TXT={alta:'Alta',queda:'Queda',lateral:'Lateral',agitado:'Agitado'};
 const CLIMA_COL={alta:'#3ddc97',queda:'#ff6b7a',lateral:'#8fb6ff',agitado:'#ffb86b'};
-const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta']};
+const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta'],meme:['alta','lateral']};
 const STUDY=new Set(['clima','reciclagem','cota']);
 const BLOCK_TAG={clima:'ESTUDANDO',reciclagem:'RECICLAGEM',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
-const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores'};
-const DNA_LBL={hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
+const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes'};
+const DNA_LBL={rsi_min:'RSI rápido mínimo para entrar',hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
   rsi:'RSI (período)',compra:'Compra quando o RSI volta acima de',venda:'Vende quando o RSI passa de',canal:'Canal de rompimento (candles)',
   vol:'Volume mínimo (× média)',volx:'Volume mínimo (× média)',idade:'Idade mínima da moeda (h)'};
 
@@ -747,7 +750,8 @@ function renderCard(){
   const e=b.entrevista, eb=$('entBox');
   if(e&&e.treino){ eb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Entrevista de emprego</b> · ${e.candidatos} candidatos, ${e.passaram_treino} passaram no treino</p>
     <p style="font-family:var(--f-mono);font-size:12.5px">Treino: ${e.treino.n} op. · acerto ${pctTxt(e.treino.wr)} · PF ${e.treino.pf.toFixed(2)} · ${money(e.treino.pnl)}<br>Prova final: ${e.prova.n} op. · acerto ${pctTxt(e.prova.wr)} · PF ${e.prova.pf.toFixed(2)} · ${money(e.prova.pnl)}</p>
-    <small>Aprovado para operar: ${esc((b.coins||[]).map(base).join(', '))}</small></div>`; }
+    <small>Aprovado para operar: ${esc((b.coins||[]).map(base).join(', '))}</small>
+    ${(b.learned||[]).length?`<p style="margin-top:8px"><b>Aprendizados no curso de atualização</b></p>`+b.learned.slice().reverse().map(l=>`<small>${hhmm(l.ts)} · ${esc(Object.entries(l.mudou).slice(0,4).map(([k,[a,c]])=>`${DNA_LBL[k]||k}: ${a} → ${c}`).join(' · '))}</small>`).join('<br>'):''}</div>`; }
   else eb.innerHTML='';
   renderAuth(b);
   const req=$('bReq'); req.innerHTML='';
@@ -791,7 +795,7 @@ function renderRadar(){
   const body=$('radarBody'); body.innerHTML='';
   for(const r of S.radar){
     const tr=document.createElement('tr');
-    tr.innerHTML=`<td class="n"><span class="dot" style="background:${colorOf(r.s)}"></span>${esc(r.base)}${r.nova?' <span style="color:#ff7ac8;font-size:10px">NOVA</span>':''}</td><td class="r">$${fmtP(S.prices[r.s]||r.p)}</td><td class="r ${r.chg>=0?'up':'down'}">${r.chg>=0?'+':''}${r.chg.toFixed(2)}%</td><td class="r">$${(r.vol/1e6).toFixed(0)}M</td><td class="b" style="color:${CLIMA_COL[S.climas[r.s]]||'var(--muted)'}">${CLIMA_TXT[S.climas[r.s]]||'–'}</td><td class="b ${r.ok?'ok-t':'no-t'}">${r.ok?'Aprovada':'Bloqueada: '+esc(r.why)}</td>`;
+    tr.innerHTML=`<td class="n"><span class="dot" style="background:${colorOf(r.s)}"></span>${esc(r.base)}${r.nova?' <span style="color:#ff7ac8;font-size:10px">NOVA</span>':''}${r.meme?' <span style="color:#c6f432;font-size:10px">MEME</span>':''}</td><td class="r">$${fmtP(S.prices[r.s]||r.p)}</td><td class="r ${r.chg>=0?'up':'down'}">${r.chg>=0?'+':''}${r.chg.toFixed(2)}%</td><td class="r">$${(r.vol/1e6).toFixed(1)}M<br><small style="color:var(--muted)">spread ${r.spr.toFixed(2)}%</small></td><td class="b" style="color:${CLIMA_COL[S.climas[r.s]]||'var(--muted)'}">${CLIMA_TXT[S.climas[r.s]]||'–'}</td><td class="b ${r.ok?'ok-t':'no-t'}">${r.ok?'Aprovada':'Bloqueada: '+esc(r.why)}</td>`;
     body.append(tr);
   }
 }
@@ -872,7 +876,7 @@ function renderTop(){
   $('kVagas').textContent=S.vagas.length;
   const tk=$('ticker'); tk.innerHTML='';
   for(const r of S.radar.filter(r=>r.ok)){ const d=document.createElement('div'); d.className='tk';
-    d.innerHTML=`<strong style="color:${colorOf(r.s)}">${esc(r.base)}</strong>${r.nova?'<em>nova</em>':''}<span>$${fmtP(S.prices[r.s]||r.p)}</span><span class="${r.chg>=0?'up':'down'}">${r.chg>=0?'+':''}${r.chg.toFixed(2)}%</span>`; tk.append(d); }
+    d.innerHTML=`<strong style="color:${colorOf(r.s)}">${esc(r.base)}</strong>${r.nova?'<em>nova</em>':''}${r.meme?'<em style="color:#c6f432">meme</em>':''}<span>$${fmtP(S.prices[r.s]||r.p)}</span><span class="${r.chg>=0?'up':'down'}">${r.chg>=0?'+':''}${r.chg.toFixed(2)}%</span>`; tk.append(d); }
 }
 let rulesDone=false;
 function renderAll(){

@@ -50,9 +50,9 @@ class Empresa:
                       "c": {"ops": 0, "wins": 0, "pnl": 0.0, "real": 0.0, "real_day": 0.0, "real_week": 0.0, "promo": 0, "fire": 0},
                       "week": week_key(), "floor_hit": False, "climas": {},
                       "day": today_key(), "panic_until": 0, "company_stop": False,
-                      "ages": {}, "majors": [], "novas": [], "radar": [], "started": now(), "versao": VERSAO,
+                      "ages": {}, "majors": [], "novas": [], "memes": [], "radar": [], "started": now(), "versao": VERSAO,
                       "vagas": [], "ent": {"rodadas": 0, "candidatos": 0, "contratados": 0}}
-            for dept in ["trend"] * 6 + ["rev"] * 5 + ["brk"] * 5 + ["hunt"] * 4:
+            for dept in ["trend"] * 5 + ["rev"] * 4 + ["brk"] * 4 + ["hunt"] * 3 + ["meme"] * 4:
                 self.s["vagas"].append({"dept": dept, "parent": None, "next": 0, "tentativas": 0})
             self.log(f"Empresa aberta com {config.N_BOTS} vagas. Só entra quem passar na entrevista de emprego", "hire")
             self.news("Bots & Cia abre as portas e começa as entrevistas de emprego")
@@ -78,7 +78,7 @@ class Empresa:
                 "limits": {"amt": 6.0, "goal": config.DEFAULT_GOAL, "loss": config.DEFAULT_LOSS},
                 "day": {"pnl": 0.0, "done": None}, "streak": 0, "pause_until": 0, "state": "novo",
                 "rest_until": 0, "trades_today": 0, "training": False, "review_fails": 0,
-                "review_at": now() + config.REVIEW_EVERY, "review": None}
+                "review_at": now() + config.REVIEW_EVERY, "review": None, "learned": []}
 
     def bots(self):
         return self.s["bots"]
@@ -108,13 +108,21 @@ class Empresa:
 
     def interview_universe(self, dept):
         n = config.N_INTERVIEW_COINS
+        if dept == "meme":
+            return self.s["memes"][:n] if len(self.s["memes"]) >= 2 else []
         if dept == "hunt" and len(self.s["novas"]) >= 2:
             return self.s["novas"][:n]
         return self.s["majors"][:n]
 
+    def panel_syms(self):
+        return self.s["majors"][:5] + self.s["memes"][:3] + self.s["novas"][:2]
+
+    def spreads(self):
+        return {r["s"]: r["spr"] for r in self.s["radar"]}
+
     def universe(self, bot):
         """Moedas em que o bot foi aprovado na entrevista e que o radar ainda aprova."""
-        ok = set(self.s["majors"]) | set(self.s["novas"])
+        ok = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"])
         return [s for s in bot["coins"] if s in ok]
 
     # ------------------------------------------------------------ entrevistas
@@ -125,10 +133,11 @@ class Empresa:
                 continue
             universo = self.interview_universe(v["dept"])
             if not universo:
-                return
+                v["next"] = now() + config.INTERVIEW_RETRY
+                continue
             feitas += 1
             parent = next((b for b in self.bots() if b["name"] == v["parent"]), None) if v["parent"] else None
-            dna, rel = entrevista.entrevistar(v["dept"], universo, self.hist, parent)
+            dna, rel = entrevista.entrevistar(v["dept"], universo, self.hist, parent, spreads=self.spreads())
             cands += rel["candidatos"]
             self.s["ent"]["rodadas"] += 1
             self.s["ent"]["candidatos"] += rel["candidatos"]
@@ -154,10 +163,10 @@ class Empresa:
             self.news(f"Bots & Cia contrata {len(contratados)} bot(s) após entrevista de emprego")
 
     def refresh_radar(self):
-        majors, novas, tabela = radar.atualizar(self.s["ages"])
+        majors, novas, memes, tabela = radar.atualizar(self.s["ages"])
         if majors:
             antes = set(self.s["novas"])
-            self.s["majors"], self.s["novas"], self.s["radar"] = majors, novas, tabela
+            self.s["majors"], self.s["novas"], self.s["memes"], self.s["radar"] = majors, novas, memes, tabela
             for n in set(novas) - antes:
                 if antes:
                     self.news(f"Radar aprova {n[:-4]} para os Caçadores de moedas novas")
@@ -232,7 +241,7 @@ class Empresa:
         return config.FLOORS[floor][2]
 
     def update_climas(self):
-        syms = ["BTCUSDT"] + [x for x in self.s["majors"] + self.s["novas"] if x != "BTCUSDT"]
+        syms = ["BTCUSDT"] + [x for x in self.s["majors"] + self.s["novas"] + self.s["memes"] if x != "BTCUSDT"]
         antes = self.global_clima()
         for x in syms:
             try:
@@ -258,8 +267,19 @@ class Empresa:
             if b["pos"] or b["review_at"] > now():
                 continue
             coins = self.universe(b) or b["coins"]
-            tr, pv = entrevista.avaliar(b["dept"], b["dna"], coins, self.hist)
+            spr = self.spreads()
+            tr, pv = entrevista.avaliar(b["dept"], b["dna"], coins, self.hist, spr)
             ok = pv["pnl"] >= 0 and tr["pnl"] + pv["pnl"] > 0
+            # curso de atualização: tenta aprender uma versão melhor da própria estratégia
+            novo, rel = entrevista.curso(b["dept"], b["dna"], coins, self.hist, spr, atual=(tr, pv))
+            if novo:
+                d = rel["depois"]
+                if d["prova"]["pnl"] >= 0 and d["treino"]["pnl"] + d["prova"]["pnl"] > 0:
+                    b["dna"] = novo
+                    b.setdefault("learned", []).append(rel)
+                    b["learned"] = b["learned"][-10:]
+                    tr, pv, ok = d["treino"], d["prova"], True
+                    self.log(f"{b['name']} aprendeu no curso de atualização: {mudancas(rel['mudou'])}", "promo")
             b["review"] = {"ts": now(), "treino": tr, "prova": pv, "ok": ok}
             if ok:
                 if b["training"]:
@@ -526,25 +546,20 @@ class Empresa:
             self.err(e); return
         if now() - self.news_at > 600:
             self.market_news()
-        if self.s["vagas"] and self.s["majors"]:
-            if self.publish:
-                self.publish()  # mostra o painel atualizado antes das entrevistas, que podem demorar
-            try:
-                self.interviews()
-            except binance.BinanceError as e:
-                self.err(e)
         if now() - getattr(self, "clima_at", 0) > 600:
             self.update_climas()
-        try:
-            self.review()
-        except binance.BinanceError as e:
-            self.err(e)
+        for x in self.panel_syms():  # gráficos dos painéis das salas (só baixa quando fecha um candle)
+            try:
+                self.candles(x, "5m")
+            except binance.BinanceError:
+                pass
+        # 1) operações abertas primeiro: stops e alvos não podem esperar
         for b in [x for x in self.bots() if x["pos"]]:
             try:
                 self.manage(b)
             except Exception as e:  # um bot com problema não derruba a empresa
                 self.err(f"{b['name']}: {e}")
-        # quem tem mais currículo escolhe a mesa primeiro quando as vagas de operação estão cheias
+        # 2) novas entradas: quem tem mais currículo escolhe a mesa primeiro quando as vagas estão cheias
         fila = sorted((x for x in self.bots() if not x["pos"]),
                       key=lambda x: -(x["floor"] * 10 + ((x.get("entrevista") or {}).get("prova") or {}).get("pf", 0)))
         for b in fila:
@@ -552,6 +567,16 @@ class Empresa:
                 self.try_enter(b)
             except Exception as e:
                 self.err(f"{b['name']}: {e}")
+        self.save()
+        if self.publish:
+            self.publish()  # mostra o painel atualizado antes das tarefas demoradas
+        # 3) tarefas demoradas: reciclagem/curso de um bot e entrevistas das vagas abertas
+        try:
+            self.review()
+            if self.s["vagas"] and self.s["majors"]:
+                self.interviews()
+        except binance.BinanceError as e:
+            self.err(e)
         self.save()
 
     # ------------------------------------------------------------ snapshot para o painel
@@ -568,17 +593,18 @@ class Empresa:
             bots.append({k: b[k] for k in ("id", "name", "dept", "dna", "parent", "floor", "floor_trades", "total",
                                            "pnl", "max_dd", "auth", "limits", "day", "entrevista", "coins")}
                         | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
-                           "rest_until": b["rest_until"], "trades_today": b["trades_today"],
+                           "rest_until": b["rest_until"], "trades_today": b["trades_today"], "learned": b.get("learned", [])[-3:],
                            "paused_until": b["pause_until"]})
         panel = {}
-        for s in (self.s["majors"][:6] + self.s["novas"][:4]):
+        for s in self.panel_syms():
             c = self.cache.get((s, "5m"))
             if c:
                 panel[s] = [[k["o"], k["h"], k["l"], k["c"]] for k in c[-30:]]
         return {"ts": now(), "started": self.s["started"], "bots": bots, "c": self.s["c"],
                 "feed": self.s["feed"][-60:], "news": self.s["news"], "radar": self.s["radar"],
                 "majors": self.s["majors"], "novas": self.s["novas"], "panel": panel,
-                "prices": {s: self.book.get(s, (0, 0))[0] for s in set(self.s["majors"]) | set(self.s["novas"])},
+                "prices": {s: self.book.get(s, (0, 0))[0] for s in set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"])},
+                "memes": self.s["memes"],
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
                 "errors": self.errors[-3:],
                 "vagas": [{"dept": v["dept"], "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],
@@ -596,7 +622,20 @@ class Empresa:
                             "max_abertas": config.MAX_OPEN_REAL}}
 
 
-VERSAO = 3
+VERSAO = 4
+
+
+GENE_NOME = {"alvo": "stop de lucro", "stop": "stop loss", "be": "breakeven", "hold": "saída por tempo",
+             "ema_t": "média de tendência", "emaR": "EMA rápida", "emaL": "EMA lenta", "rsi": "RSI",
+             "compra": "RSI de compra", "venda": "RSI de venda", "canal": "canal", "vol": "volume mínimo",
+             "volx": "volume mínimo", "rsi_min": "RSI mínimo", "tf": "tempo gráfico", "idade": "idade mínima"}
+
+
+def mudancas(m):
+    partes = []
+    for k, (a, b) in list(m.items())[:4]:
+        partes.append(f"{GENE_NOME.get(k, k)} {a} → {b}")
+    return ", ".join(partes) or "ajuste fino"
 
 
 def week_key(ts=None):

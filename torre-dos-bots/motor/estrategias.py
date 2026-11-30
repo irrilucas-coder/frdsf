@@ -65,7 +65,25 @@ def cacador(c, dna):
     return _rompe(c, dna, 20, dna["volx"])
 
 
-SINAL = {"trend": tendencia, "rev": reversao, "brk": rompimento, "hunt": cacador}
+def meme(c, dna):
+    """Memes: pega o começo de uma arrancada (rompe a máxima curta com volume forte e força
+    compradora no RSI rápido), para sair rápido no alvo."""
+    closes, trend = _base(c, dna)
+    topo = rolling_max([k["h"] for k in c], dna["canal"])
+    vols = [k["v"] for k in c]
+    vm = sma(vols, 20)
+    r = rsi(closes, 7)
+    out = [False] * len(c)
+    for i in range(1, len(c)):
+        if topo[i] is None or vm[i - 1] is None or trend[i] is None or r[i] is None:
+            continue
+        corpo = (c[i]["c"] - c[i]["o"]) / c[i]["o"] * 100
+        out[i] = (closes[i] > topo[i] and vols[i] > dna["volx"] * vm[i - 1] and closes[i] > trend[i]
+                  and dna["rsi_min"] <= r[i] <= 85 and 0 < corpo < dna["alvo"] * 1.2)
+    return out
+
+
+SINAL = {"trend": tendencia, "rev": reversao, "brk": rompimento, "hunt": cacador, "meme": meme}
 
 
 def sinais(dept, c, dna):

@@ -28,8 +28,8 @@ import regime  # noqa: E402
 from dna import DEPT_NAME, make_dna, stats  # noqa: E402
 from simulador import simular  # noqa: E402
 
-MAJORS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "DOGEUSDT"]
-DEPTS = ["trend"] * 6 + ["rev"] * 5 + ["brk"] * 5 + ["hunt"] * 4
+MAJORS = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT", "TRXUSDT"]
+DEPTS = ["trend"] * 5 + ["rev"] * 4 + ["brk"] * 4 + ["hunt"] * 3 + ["meme"] * 4
 
 
 def linha(nome, trades, extra=""):
@@ -47,11 +47,13 @@ def main():
     random.seed(a.semente)
 
     try:
-        _, novas, _ = radar.atualizar({})
+        _, novas, memes, tabela = radar.atualizar({})
     except Exception:
-        novas = []
+        novas, memes, tabela = [], [], []
+    spreads = {r["s"]: r["spr"] for r in tabela}
     novas = novas[: config.N_INTERVIEW_COINS] or MAJORS
-    universo = {d: (novas if d == "hunt" else MAJORS) for d in DEPT_NAME}
+    memes = memes[: config.N_INTERVIEW_COINS] or ["DOGEUSDT"]
+    universo = {d: (novas if d == "hunt" else memes if d == "meme" else MAJORS) for d in DEPT_NAME}
 
     agora = int(time.time() * 1000)
     corte = agora - a.dias * 86400 * 1000
@@ -60,6 +62,7 @@ def main():
 
     print(f"Moedas principais: {', '.join(s[:-4] for s in MAJORS)}")
     print(f"Moedas novas (Caçadores): {', '.join(s[:-4] for s in universo['hunt'])}")
+    print(f"Meme coins: {', '.join(f'{s[:-4]} (spread {spreads.get(s, 0):.2f}%)' for s in universo['meme'])}")
     print("Baixando histórico real da Binance…", flush=True)
 
     contratados, vagas = [], 0
@@ -67,7 +70,7 @@ def main():
         if a.aleatorio:
             dna, rel = make_dna(dept), None
         else:
-            dna, rel = entrevista.entrevistar(dept, universo[dept], hist_passado)
+            dna, rel = entrevista.entrevistar(dept, universo[dept], hist_passado, spreads=spreads)
         if dna is None:
             vagas += 1
             print(f"  vaga {i+1:2} ({DEPT_NAME[dept]}): ninguém passou ({rel['passaram_treino']} de {rel['candidatos']} passaram no treino)", flush=True)
@@ -86,7 +89,7 @@ def main():
         for s in universo[dept]:
             c = hist_total.get(s, dna["tf"])
             perm = regime.permitidos(dept, c, entrevista.climas(hist_total, s), entrevista.climas(hist_total, "BTCUSDT"))
-            t_bot += [t for t in simular(dept, dna, c, permitido=perm) if t["t"] >= corte]
+            t_bot += [t for t in simular(dept, dna, c, permitido=perm, spread=spreads.get(s, 0)) if t["t"] >= corte]
         por_dept.setdefault(dept, []).extend(t_bot)
         todos += t_bot
         por_bot.append(sum(t["pnl"] for t in t_bot))

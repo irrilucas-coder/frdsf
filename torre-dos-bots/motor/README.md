@@ -8,6 +8,7 @@ nesta fase** e não há chave de API nenhuma no código.
 - `backtest.py`: testa a entrevista e as estratégias no histórico real da Binance
 - `entrevista.py`: a entrevista de emprego que decide quem é contratado
 - `regime.py`: lê o clima do mercado (alta, queda, lateral, agitado)
+- `radar.py`: escolhe as moedas principais, novas e meme coins que podem ser operadas
 - `config.py`: todos os números ajustáveis (taxas, regras de promoção, travas, filtros do radar)
 - `data/`: estado da empresa e histórico de operações (criado ao rodar, fica fora do Git)
 
@@ -85,6 +86,30 @@ Nenhum bot entra na empresa sem passar na entrevista (`entrevista.py`):
 Na primeira vez que o motor liga, ele baixa o histórico e entrevista as 20 vagas. Isso leva alguns
 minutos. O painel já abre nesse meio tempo.
 
+## Meme coins (departamento Memes)
+
+O radar separa as meme coins da Binance (DOGE, PEPE, SHIB, TRUMP, PENGU, PEOPLE, WIF, BONK, FLOKI e
+outras da lista em `config.py`) e aprova até 6 com regras próprias: volume acima de US$1,5 milhão em
+24h, spread até 0,30% e pelo menos 7 dias de listagem (meme recém-listada é perigosa demais).
+
+O departamento **Memes** faz entradas e saídas rápidas: gráfico de 5 ou 15 minutos, entra no começo
+de uma arrancada (rompe a máxima curta com volume forte e RSI rápido comprador) e sai em poucos
+candles, com alvo de 1,5% a 4,5%, stop de 1% a 2,5% e breakeven.
+
+**O spread entra como custo** nas entrevistas e no backtest: a compra é feita pelo preço de venda e a
+saída a mercado pelo preço de compra. Nas memes de preço minúsculo isso pesa: em 30/11/2026, uma
+operação completa em PEPE ou SHIB custava cerca de 0,48% (spread mais taxas), contra 0,22% em DOGE.
+
+## Como os bots aprendem aos poucos
+
+1. **Entrevista:** só entra quem prova resultado no histórico real (treino e prova final).
+2. **Reciclagem diária:** todo dia o bot é testado de novo no mercado recente.
+3. **Curso de atualização:** na mesma hora, ele testa 8 variações pequenas da própria estratégia.
+   Só adota uma se ela ganhar pelo menos 20% mais no treino e não for pior na prova final. Cada
+   aprendizado fica registrado no currículo do bot.
+4. **Herança:** quando um bot é demitido, metade dos candidatos à vaga são "filhos" dos melhores da casa.
+5. **Promoções:** com semanas de resultado ao vivo, os melhores sobem de andar até a Diretoria.
+
 ## Clima do mercado
 
 A cada 10 minutos o motor lê o gráfico de 1 hora do BTC e de cada moeda do radar (`regime.py`):
@@ -152,6 +177,11 @@ histórico até ali, e depois mede o trabalho dos contratados nos 7 dias seguint
 | Estratégias novas, sem entrevista | 20 (ao acaso) | 411 | −$1,73 (PF 0,89) |
 | Com entrevista, sem filtro de clima | 2 | 11 | +$0,60 (PF 2,55) |
 | Com entrevista e filtro de clima | 1 | 17 | −$0,42 (PF 0,31) |
+
+Com o departamento Memes incluído e o spread cobrado, o mesmo teste não contratou ninguém. Num
+diagnóstico com 40 estratégias de memes aleatórias, **sem** o filtro de clima nenhuma deu lucro (perda
+média de $4,68 por estratégia); **com** o filtro, a perda média caiu para $0,59 e 4 de 40 ficaram
+positivas, mas nenhuma forte o bastante para passar na entrevista.
 
 Nos 75 dias anteriores, o BTC passou **54% do tempo em queda** (de $75,9 mil para $60,2 mil) e só 13%
 em alta. Estratégias que só compram, como é obrigatório no Spot, quase não têm boas chances nesse

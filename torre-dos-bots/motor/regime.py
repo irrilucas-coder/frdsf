@@ -16,6 +16,7 @@ PERMITIDO = {
     "rev": {"alta", "lateral"},
     "brk": {"alta", "lateral"},
     "hunt": {"alta"},
+    "meme": {"alta", "lateral"},
 }
 
 
