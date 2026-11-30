@@ -285,7 +285,7 @@ class Empresa:
             delta = config.DEMO_SALDO - cart["inicial"]
             cart["inicial"] = config.DEMO_SALDO
             cart["saldo"] = round(cart["saldo"] + delta, 6)
-        uso = sum(p["amount"] for p in self.todas_posicoes() if p["mode"] in ("demo", "testnet"))
+        uso = sum(p.get("margem", p["amount"]) for p in self.todas_posicoes() if p["mode"] in ("demo", "testnet"))
         return {"inicial": cart["inicial"], "saldo": cart["saldo"], "em_uso": round(uso, 2),
                 "livre": round(cart["saldo"] - uso, 2), "rodada": cart.get("rodada", 1),
                 "inicio_rodada": cart.get("inicio_rodada", self.s.get("started", now())),
@@ -613,9 +613,16 @@ class Empresa:
             if amount < config.MIN_ORDER:
                 self.log(f"{b['name']} achou sinal em {s[:-4]}, mas o stop dessa estratégia arriscaria demais o seu capital. Ficou de fora", "demo")
                 return
+        margem, alav = None, 1
+        if not real and getattr(config, "DEMO_ALAVANCAGEM", 0):
+            # futuros com alavancagem: US$ 2 de margem x 15 = US$ 30 de posição
+            margem, alav = config.DEMO_MARGEM, config.DEMO_ALAVANCAGEM
+            amount = round(margem * alav, 2)
+            if not b["training"] and margem > self.carteira()["livre"]:
+                return  # sem saldo livre: espera alguma operação fechar
         elif b["training"]:
             amount = round(random.uniform(config.ENTRY_MIN, config.ENTRY_MAX), 2)  # estágio: saldo separado
-        else:
+        elif not real:
             # carteira demo: mesmo cálculo de uma conta real
             cart = self.carteira()
             risco = cart["saldo"] * config.DEMO_RISCO_PCT / 100
@@ -624,6 +631,7 @@ class Empresa:
             if amount > cart["livre"]:
                 return  # sem saldo livre: espera alguma operação fechar
         novo = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado, "porque": porque,
+                "margem": margem or amount, "alav": alav,
                     "tp": px * (1 + v * d["alvo"] / 100), "sl": px * (1 - v * d["stop"] / 100),
                     "be": px * (1 + v * d["be"] / 100) if d.get("be") else None, "be_ok": False,
                     "ts": now(), "checked": now() * 1000, "mode": "estagio" if b["training"] else self.mode(b["floor"]), "tf": d["tf"]}
@@ -634,7 +642,8 @@ class Empresa:
         b["state"] = "operando"
         b["trades_today"] += 1
         verbo = ("abriu LONG em" if lado == "long" else "abriu SHORT em") + (" (estágio)" if b["training"] else "")
-        self.log(f"{b['name']} {verbo} {s[:-4]} a {fmt(px)} (${amount:.2f}) · alvo {fmt(novo['tp'])} · stop {fmt(novo['sl'])}", "")
+        tam = f"${margem:.0f} × {alav}x" if margem else f"${amount:.2f}"
+        self.log(f"{b['name']} {verbo} {s[:-4]} a {fmt(px)} ({tam}) · alvo {fmt(novo['tp'])} · stop {fmt(novo['sl'])}", "")
 
     def manage(self, b, p=None):
         p = p or b["pos"]
@@ -670,6 +679,12 @@ class Empresa:
         p["checked"] = m1[-1]["t"] if m1 else p["checked"]
         bid, ask = self.book.get(s, (0, 0))
         sair = bid if lado == "long" else ask  # preço para encerrar agora
+        if exit_px is None and sair and p.get("alav", 1) > 1:
+            # liquidação: com alavancagem, se a perda chegar perto da margem a corretora fecha a posição
+            if resultado(lado, p["entry"], sair, p["amount"], 0) <= -0.9 * p.get("margem", p["amount"]):
+                exit_px, why = sair, "liquidação"
+        if exit_px is None and sair and config.MOEDA_UNICA and s != config.MOEDA_UNICA:
+            exit_px, why = sair * (1 - v * config.SLIPPAGE), "moeda única (BTC)"  # sobra de antes da mudança
         if exit_px is None and sair:
             if (sair - p["sl"]) * v <= 0:
                 exit_px, why = sair * (1 - v * config.SLIPPAGE), "stop loss"
@@ -939,6 +954,7 @@ class Empresa:
                 bid, ask = self.book.get(p["s"], (0, 0))
                 agora = (bid if lado == "long" else ask) or p["entry"]
                 ops.append({**{k: p[k] for k in ("s", "entry", "amount", "tp", "sl", "ts", "mode", "tf")}, "lado": lado,
+                            "margem": p.get("margem", p["amount"]), "alav": p.get("alav", 1),
                             "porque": p.get("porque", ""),
                             "now": agora, "upnl": resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)})
             pos = None
