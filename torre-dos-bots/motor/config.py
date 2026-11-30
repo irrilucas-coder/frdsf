@@ -180,3 +180,7 @@ MOEDA_UNICA = "BTCUSDT"
 # ---------------- Futuros com alavancagem na demo: cada entrada usa US$ 2 de margem com 15x (= US$ 30 de posição)
 DEMO_MARGEM = 2.0
 DEMO_ALAVANCAGEM = 15
+
+# ---------------- Só fecha no lucro (demo e estágio): encerra assim que o lucro líquido chega ao mínimo
+SO_LUCRO = True
+LUCRO_MIN_USD = 0.10            # lucro mínimo por operação, já descontadas as taxas (US$)

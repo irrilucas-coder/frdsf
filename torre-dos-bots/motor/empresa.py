@@ -651,6 +651,20 @@ class Empresa:
         lado = p.get("lado", "long")
         v = 1 if lado == "long" else -1
         exit_px, why = None, None
+        if getattr(config, "SO_LUCRO", False) and p["mode"] != "real":
+            # só fecha no lucro: assim que o lucro líquido (já com as taxas) chega ao mínimo, encerra
+            bid, ask = self.book.get(s, (0, 0))
+            sair = bid if lado == "long" else ask
+            if not sair:
+                return
+            net = resultado(lado, p["entry"], sair, p["amount"], (now() - p["ts"]) / 3600)
+            if config.MOEDA_UNICA and s != config.MOEDA_UNICA:
+                self.close(b, sair, "moeda única (BTC)", p)
+            elif net >= config.LUCRO_MIN_USD:
+                self.close(b, sair, "lucro", p)
+            elif p.get("alav", 1) > 1 and net <= -0.9 * p.get("margem", p["amount"]):
+                self.close(b, sair, "liquidação", p)  # a corretora fecha se a perda engolir a margem
+            return
         try:
             m1c = getattr(self, "_m1", {}).get(s)
             if m1c and now() - m1c[0] < 3:
@@ -957,6 +971,13 @@ class Empresa:
                             "margem": p.get("margem", p["amount"]), "alav": p.get("alav", 1),
                             "porque": p.get("porque", ""),
                             "now": agora, "upnl": resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)})
+                if getattr(config, "SO_LUCRO", False) and p["mode"] != "real":
+                    # alvo = preço do lucro mínimo; stop = preço de liquidação (não há stop de perda)
+                    v = 1 if lado == "long" else -1
+                    f = config.LUCRO_MIN_USD / p["amount"] + 2 * config.FEE_FUT
+                    ops[-1]["tp"] = p["entry"] * (1 + v * f)
+                    ops[-1]["sl"] = (p["entry"] * (1 - v * (0.9 * p.get("margem", p["amount"]) / p["amount"] - 2 * config.FEE_FUT))
+                                     if p.get("alav", 1) > 1 else 0)
             pos = None
             if ops:  # "pos" resume todas: a primeira operação, com o resultado parcial somado de todas
                 pos = {**ops[0], "upnl": round(sum(o["upnl"] for o in ops), 6), "n": len(ops)}
