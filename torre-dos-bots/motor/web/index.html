@@ -142,6 +142,14 @@ th.r,td.r{text-align:right}
 .live::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--up);margin-right:8px;vertical-align:0}
 .live.warn::before{background:#ffb86b}
 .btn:disabled{opacity:.6;cursor:wait}
+.agora-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.ag{display:grid;grid-template-columns:10px 1fr auto;gap:2px 8px;align-items:center;text-align:left;background:var(--panel-2);border:1px solid transparent;
+  border-radius:8px;padding:7px 9px;cursor:pointer;color:var(--ink);font:12px var(--f-body);min-width:0}
+.ag:hover,.ag.sel{border-color:var(--neon)}
+.ag .dot{width:8px;height:8px;border-radius:2px;margin-top:4px}
+.ag b{font-size:12.5px}.ag .res{font:600 12px var(--f-mono);text-align:right}
+.ag .st{grid-column:2 / span 2;color:var(--muted);font-size:11.5px;line-height:1.35;overflow-wrap:anywhere}
+.ag.op{border-color:rgba(61,220,151,.35)}.ag.op.short{border-color:rgba(255,107,122,.4)}
 
 
 .stage3d{position:relative;height:min(78vh,820px);min-height:440px;background:#0a0d1c;overflow:hidden}
@@ -192,6 +200,11 @@ th.r,td.r{text-align:right}
   </section>
 
   <div class="ticker" id="ticker" aria-label="Preços das moedas do radar"></div>
+
+  <section class="card agora">
+    <h2>Bots agora <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· verde = lucro, vermelho = perda (▲▼ = operação aberta)</small> <small id="agoraResumo" style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)"></small></h2>
+    <div class="agora-grid" id="agoraGrid"></div>
+  </section>
 
   <p class="note"><b>Preços reais, dinheiro de mentira.</b> Os bots só operam depois de se formar no centro de treinamento, estudando o histórico real dos gráficos. Os de compra ganham na alta (conta Spot) e os de venda ganham na queda (simulando Futuros sem alavancagem, com taxa de 0,05% por lado e funding). Só trabalha aqui quem passou na entrevista de emprego com o histórico real, e só no clima de mercado certo para a sua estratégia. Cada entrada e saída usa o preço real da Binance no momento, já descontando 0,1% de taxa em cada lado. Ainda nenhuma ordem é enviada: a Gerência e a Diretoria também operam no papel até ligarmos a Testnet e a sua conta.</p>
 
@@ -673,6 +686,29 @@ function renderPerf(){
     </div>${equitySvg(S.equity)}
     <p class="note" style="margin:10px 0 0">${formados} bot(s) formado(s) operando em demo e ${S.bots.filter(b=>b.training).length} em formação fazendo estágio prático. O estágio fica separado do resultado oficial e não conta para promoção. Cada operação usa o preço real da Binance no momento e desconta as taxas; nenhum dinheiro é usado.</p>`;
 }
+function statusBot(b){
+  const agora=S.ts, a=b.analise, p=b.pos;
+  if(p){ const pc=p.upnl/p.amount*100; return `<b class="${p.upnl>=0?'up':'down'}">${p.lado==='short'?'▼ SHORT':'▲ LONG'} ${esc(base(p.s))} ${pc>=0?'+':''}${pc.toFixed(2)}% · ${money(p.upnl)}</b>${p.mode==='estagio'?' · estágio':''}${p.porque?`<br>${esc(p.porque)}`:''}`; }
+  const partes=[];
+  if(b.training) partes.push(`estudando · sessão ${b.sessoes||0}`);
+  if(b.block&&b.block!=='treino'&&BLOCK_TXT[b.block]) partes.push(BLOCK_TXT[b.block]);
+  if(a&&a.ts){ const s=Math.max(0,Math.round(agora-a.ts));
+    partes.push(`analisou ${a.n||a.moedas.length} moedas (${a.tf}) há ${s<60?s+' s':Math.round(s/60)+' min'} · ${a.sinal?'<span class="up">sinal em '+esc(a.sinal)+'</span>':'sem sinal'}`); }
+  return partes.join('<br>')||'lendo o mercado…';
+}
+function renderAgora(){
+  const lista=S.bots.slice().sort((x,y)=>(!!y.pos-!!x.pos)||((y.analise||{}).ts||0)-((x.analise||{}).ts||0));
+  const op=S.bots.filter(b=>b.pos).length, rec=S.bots.filter(b=>b.analise&&S.ts-b.analise.ts<120).length;
+  $('agoraResumo').textContent=`· ${op} operando · ${rec} analisaram no último minuto e meio · ${S.bots.filter(b=>b.training).length} estudando`;
+  const g=$('agoraGrid');
+  g.innerHTML=lista.map(b=>{ const tot=b.pnl+(b.estagio_pnl||0), p=b.pos;
+    const v=p?p.upnl:tot, cls=v>0?'up':v<0?'down':'';
+    return `<button type="button" class="ag${p?' op'+(p.lado==='short'?' short':''):''}${b.id===selectedId?' sel':''}" data-id="${b.id}" title="${esc(DEPTS[b.dept].name)}">
+      <span class="dot" style="background:${DEPTS[b.dept].color}"></span>
+      <b>${esc(b.name)}</b>
+      <span class="res ${cls}">${p?(p.lado==='short'?'▼ ':'▲ '):''}${money(v)}</span></button>`; }).join('');
+  g.querySelectorAll('.ag').forEach(el=>el.addEventListener('click',()=>selectBot(+el.dataset.id)));
+}
 function renderSaldo(){
   const k=S.carteira; if(!k) return;
   const el=$('kSaldo'); el.textContent='$'+k.saldo.toFixed(2); el.className=k.saldo>=k.inicial?'up':'down';
@@ -765,7 +801,7 @@ function renderTop(){
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderMercado(){ const el=$('mercado'); if(!S||!el) return;

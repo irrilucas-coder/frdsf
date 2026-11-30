@@ -384,7 +384,7 @@ function sync(st){
       if(old.floor!==b.floor) bubble(o,b.floor>old.floor?'PROMOVIDO!':'REBAIXADO',b.floor>old.floor?'#ffcc4d':'#ffb86b');
       if(old.pos&&!b.pos){ const h=(b.training?b.estagio:b.hist)||[]; const u=h[h.length-1];
         if(u){ bubble(o,H.money(u.pnl),u.pnl>0?'#3ddc97':'#ff6b7a'); o.mood=u.pnl>0?'win':'loss'; o.moodT=4; o.react={tipo:u.pnl>0?'win':'loss',t:1.6}; } }
-      if(!old.pos&&b.pos){ o.say={text:frase(o),t:4}; }
+
       if((b.sessoes||0)>(old.sessoes||0)&&b.curva&&b.curva.length){ const n=b.curva[b.curva.length-1];
         bubble(o,`Sessão ${b.sessoes}: nota ${n>=0?'+':''}${n.toFixed(2)}`,n>=0?'#3ddc97':'#8fb6ff'); }
       if(old.training&&!b.training){ bubble(o,'FORMADO!','#3ddc97'); confete(o); }
@@ -525,7 +525,7 @@ function step(o,dt){
     else if(walk(o.tx,o.tz)){ o.state='idle'; }
   }
   else if(o.state==='idle'){ r.g.rotation.y+=(0-r.g.rotation.y)*Math.min(1,dt*6);
-    if(o.seatGoal&&!o.d.pos&&ANDARES[o.andar].tipo!=='terraco'&&Math.random()<dt/45) startTrip(o); }
+    }
   else if(o.state==='route'){ const pt=o.route[0]; if(walk(pt[0],pt[1])){ o.route.shift(); if(!o.route.length){ o.state='chat'; o.wait=rnd(4,9); o.say={text:frase(o),t:4}; } } }
   else if(o.state==='chat'){ o.wait-=dt; r.g.rotation.y+=(Math.PI-r.g.rotation.y)*Math.min(1,dt*4);
     if(o.wait<=0){ o.chatCom=null; if(o.desk){ o.state='walk'; o.tx=o.desk.x; o.tz=o.desk.z; } else { chooseSpot(o); o.state='walk'; } } }
@@ -555,8 +555,7 @@ function step(o,dt){
     else { r.head.rotation.y=Math.sin(k*22)*0.45; r.head.rotation.x=0.35; }
     if(k<=0) o.react=null; }
   if(o.say){ o.say.t-=dt; if(o.say.t<=0) o.say=null; }
-  o.sayIn=(o.sayIn==null?rnd(3,15):o.sayIn)-dt;
-  if(o.sayIn<=0){ o.sayIn=rnd(10,26); if(!o.say) o.say={text:frase(o),t:4.5}; }
+
   r.eyeMat.color.set(o.d.pos?'#ffcc4d':o.mood==='win'?'#3ddc97':o.mood==='loss'?'#ff6b7a':o.d.training?'#8fb6ff':'#7ff3ff');
   r.tipMat.color.set(o.d.pos?(o.d.pos.lado==='short'?'#ff6b7a':'#3ddc97'):'#ffcc4d');
   r.ring.visible=o.id===selId;
@@ -568,17 +567,16 @@ function placeTags(){
   for(const o of robots.values()){
     const g=o.m.g; tmp.set(g.position.x,g.position.y+2.45,g.position.z);
     const dist=tmp.distanceTo(cam); tmp.project(camera);
-    const show=tmp.z<1&&(dist<52||o.id===selId||o.bubbleT>0||o.say||(o.d.pos&&dist<80));
+    const show=tmp.z<1&&(dist<52||o.id===selId||(o.d.pos&&dist<80));
     if(!show){ o.tag.style.display='none'; continue; }
     o.tag.style.display='';
     o.tag.style.transform=`translate(-50%,-100%) translate(${(tmp.x*.5+.5)*w}px,${(-tmp.y*.5+.5)*h}px)`;
     const b=o.d, p=b.pos;
-    let val, cls;
-    if(o.bubbleT>0){ val=o.bubble.text; cls='bub'; o.tag.style.setProperty('--bc',o.bubble.color); }
-    else if(p){ val=`${p.lado==='short'?'▼':'▲'} ${H.base(p.s)} ${br(p.upnl)}`; cls=p.upnl>=0?'up':'down'; }
-    else if(b.training){ val=`estudando · ${b.sessoes||0}`; cls='study'; }
-    else { val=br(b.pnl); cls=b.pnl>0?'up':b.pnl<0?'down':''; }
-    const html=`<b>${b.name}</b> <span class="${cls}">${val}</span>`+(o.say?`<i>${o.say.text}</i>`:'');
+    // só o nome e o lucro/perda (verde ou vermelho); com operação aberta, o resultado parcial dela
+    const tot=p?p.upnl:(b.pnl+(b.estagio_pnl||0));
+    const cls=tot>0?'up':tot<0?'down':'';
+    const val=(p?(p.lado==='short'?'▼ ':'▲ '):'')+br(tot);
+    const html=`<b>${b.name}</b> <span class="${cls}">${val}</span>`;
     if(o.tag._h!==html){ o.tag.innerHTML=html; o.tag._h=html; }
     o.tag.classList.toggle('sel',o.id===selId);
     o.tag.style.zIndex=String(1000-Math.round(dist));

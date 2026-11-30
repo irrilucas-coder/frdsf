@@ -161,3 +161,6 @@ APRENDE_MIN_OPS = 5             # operações ao vivo numa moeda para o bot tira
 
 # ---------------- Banca demo: reinício automático só se zerar
 DEMO_ZERA_ABAIXO = 10.0         # se o saldo cair abaixo disso (US$), a banca demo reinicia com o saldo inicial
+
+# ---------------- Todos analisam a cada 1 minuto
+TF_FIXO = "1m"                  # todos os bots trabalham no gráfico de 1 minuto (None = cada um escolhe)

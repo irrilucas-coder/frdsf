@@ -46,8 +46,15 @@ class Empresa:
                 s = json.load(f)
             if s.get("versao") == VERSAO:
                 self.s = s
+                mudou_tf = 0
                 for b in self.s["bots"]:
                     b["lado"] = "ambos"  # todos operam long e short
+                    if config.TF_FIXO and b["dna"].get("tf") != config.TF_FIXO:
+                        b["dna"]["tf"] = config.TF_FIXO
+                        b["review_at"] = min(b.get("review_at", now()), now() + random.uniform(0, 600))
+                        mudou_tf += 1
+                if mudou_tf:
+                    self.log(f"{mudou_tf} bots passam a analisar o gráfico de 1 minuto e vão reestudar para se ajustar", "hire")
                 self.log("Motor reiniciado: estado anterior carregado", "hire")
                 self.contrata_novos()
             else:
@@ -536,7 +543,7 @@ class Empresa:
 
     def registra_analise(self, b, tf, moedas, sinal):
         """Guarda a última análise do bot (para o painel) e conta as análises da empresa."""
-        b["analise"] = {"ts": now(), "tf": tf, "moedas": moedas[:6], "sinal": sinal}
+        b["analise"] = {"ts": now(), "tf": tf, "moedas": moedas[:6], "n": len(moedas), "sinal": sinal}
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
 

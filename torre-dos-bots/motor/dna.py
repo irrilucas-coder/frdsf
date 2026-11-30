@@ -1,6 +1,8 @@
 """Genes (DNA) das estratégias e estatísticas comuns."""
 import random
 
+import config
+
 TF_SEC = {"1m": 60, "3m": 180, "5m": 300, "15m": 900, "1h": 3600}
 DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas", "meme": "Memes",
              "super": "Supertrend", "bbrsi": "Bollinger + RSI", "macd": "MACD", "stoch": "Estocástico",
@@ -19,6 +21,13 @@ def stats(hist):
 
 
 def make_dna(dept):
+    d = _make_dna(dept)
+    if getattr(config, "TF_FIXO", None):
+        d["tf"] = config.TF_FIXO
+    return d
+
+
+def _make_dna(dept):
     r, ri = random.uniform, random.randint
     if dept == "leitura":
         # análise de candles de 1 minuto: entradas e saídas rápidas
@@ -74,6 +83,8 @@ def mutate(dna):
     d["ema_t"] = min(200, max(30, d["ema_t"]))
     if d.get("be") and d["be"] >= d["alvo"]:
         d["be"] = round(d["alvo"] * 0.6, 2)
-    if random.random() < 0.1:
+    if getattr(config, "TF_FIXO", None):
+        d["tf"] = config.TF_FIXO
+    elif random.random() < 0.1:
         d["tf"] = random.choice(["1m", "3m", "5m", "15m", "1h"])
     return d
