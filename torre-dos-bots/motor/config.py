@@ -183,4 +183,4 @@ DEMO_ALAVANCAGEM = 15
 
 # ---------------- Só fecha no lucro (demo e estágio): encerra assim que o lucro líquido chega ao mínimo
 SO_LUCRO = True
-LUCRO_MIN_USD = 0.10            # lucro mínimo por operação, já descontadas as taxas (US$)
+LUCRO_MIN_USD = 0.02            # lucro mínimo por operação, já descontadas as taxas (US$)
