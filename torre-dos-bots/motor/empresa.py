@@ -157,6 +157,11 @@ class Empresa:
 
     # ------------------------------------------------------------ entrevistas
     def refresh_radar(self):
+        if self.publish:
+            try:
+                self.publish()  # mantém o painel atualizado enquanto o radar lê o mercado (pode levar minutos)
+            except Exception:
+                pass
         if not getattr(self, "mercado_ok", False):
             m = binance.usar_futuros()
             self.mercado_ok = True

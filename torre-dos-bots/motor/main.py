@@ -29,6 +29,10 @@ def main():
     estado = servidor.Estado()
     servidor.iniciar(estado, args.host, args.porta)
     emp.publish = lambda: setattr(estado, "json", json.dumps(emp.snapshot()).encode())
+    try:
+        emp.publish()  # mostra o painel na hora, com o estado salvo, enquanto o primeiro ciclo lê o mercado
+    except Exception as e:
+        emp.err(f"painel: {e}")
     print(f"Painel em http://localhost:{args.porta}  (Ctrl+C para parar)", flush=True)
 
     while True:
