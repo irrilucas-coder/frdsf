@@ -97,11 +97,11 @@ MAX_OPEN_REAL = 2               # no máximo 2 operações reais ao mesmo tempo
 MIN_ORDER = 6.0                 # menor entrada (a Binance exige cerca de $5)
 
 # ---------------------------------------------------------------- Disciplina dos bots
-MAX_OPEN_DEMO = 20              # operações abertas ao mesmo tempo em demo (estágio, demo e Testnet)
+MAX_OPEN_DEMO = 40              # operações abertas ao mesmo tempo em demo e estágio
 REST_CANDLES = 3                # descanso depois de uma operação (em candles do tempo gráfico do bot)
 REST_CANDLES_LOSS = 6           # descanso maior depois de uma perda
 MAX_TRADES_DAY = 4              # entradas por bot por dia
-REVIEW_EVERY = 6 * 3600         # formados estudam de novo a cada 6 horas
+REVIEW_EVERY = 20 * 60          # formados voltam a estudar a cada 20 minutos (entre as operações)
 REVIEW_RETRY = 6 * 3600         # quem reprovar tenta de novo depois disso
 REVIEW_MAX_FAILS = 3            # reprovou 3 vezes seguidas: é desligado e a vaga vai para entrevista
 
@@ -131,13 +131,18 @@ FUNDING_8H = 0.0001             # custo médio de manter a posição aberta (0,0
 # Os bots são permanentes: ninguém é demitido, quem vai mal volta a estudar.
 TRAIN_MUTATIONS = 10            # variações da própria estratégia testadas em cada sessão
 TRAIN_FRESH = 4                 # ideias novas por sessão enquanto o bot ainda não se formou
-TRAIN_EVERY = 5 * 60            # treino intensivo: uma sessão de estudo a cada 5 minutos
+TRAIN_EVERY = 0                 # estudo contínuo: um bot atrás do outro, 24 horas por dia
 TRAIN_PER_CYCLE = 3             # sessões por ciclo do motor
 TRAIN_COINS = 8                 # moedas analisadas em cada sessão
 MAX_ESPEC = 4                   # moedas na especialidade de cada bot
 
 # ---------------- Treinamento intensivo (só demo; o dinheiro real segue as regras rígidas acima)
 ESTAGIO = True                  # bots ainda em formação também operam em demo (estágio prático)
-MAX_TRADES_DAY_DEMO = 12        # entradas por bot por dia em demo e estágio
-REST_CANDLES_DEMO = 1           # descanso em demo depois de um ganho (candles)
-REST_CANDLES_LOSS_DEMO = 2      # ... e depois de uma perda
+MAX_TRADES_DAY_DEMO = 100000    # sem limite de entradas por dia em demo (robô não cansa)
+REST_CANDLES_DEMO = 0           # sem descanso em demo
+REST_CANDLES_LOSS_DEMO = 0
+
+# ---------------- Carteira demo (funciona como uma conta real, mas com dinheiro de mentira)
+DEMO_SALDO = 40.0               # saldo inicial da carteira demo em US$ (cerca de R$ 200)
+DEMO_RISCO_PCT = 0.5            # cada entrada arrisca no máximo 0,5% do saldo se bater o stop
+DEMO_MAX_ENTRADA_PCT = 25.0     # nenhuma entrada usa mais que 25% do saldo

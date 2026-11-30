@@ -178,6 +178,7 @@ th.r,td.r{text-align:right}
 
   <section class="kpis" aria-label="Resumo da empresa">
     <div class="kpi"><span>Clima do mercado</span><b id="kClima">–</b></div>
+    <div class="kpi"><span>Saldo demo</span><b id="kSaldo">–</b><small id="kSaldoBrl" style="color:var(--muted);font-size:12px"></small></div>
     <div class="kpi"><span>Seu capital</span><b id="kCap">–</b></div>
     <div class="kpi"><span>Operações</span><b id="kOps">0</b></div>
     <div class="kpi"><span>Acerto geral</span><b id="kWr">–</b></div>
@@ -262,7 +263,7 @@ th.r,td.r{text-align:right}
         <h2>Ranking</h2>
         <div class="tbl">
           <table>
-            <thead><tr><th>Bot</th><th>Cargo</th><th class="r">Op.</th><th class="r">Acerto</th><th class="r">PF</th><th class="r">Resultado</th></tr></thead>
+            <thead><tr><th>Bot</th><th>Cargo</th><th>Especialidade</th><th class="r">Op.</th><th class="r">Acerto</th><th class="r">PF</th><th class="r">Resultado</th></tr></thead>
             <tbody id="rankBody"></tbody>
           </table>
         </div>
@@ -357,7 +358,7 @@ const DEPTS={
   hunt: {name:'Caçadores de moedas novas',color:'#ff7ac8', dark:'#b8417f'},
   meme: {name:'Memes',color:'#c6f432', dark:'#7c9a16'},
 };
-const BLOCK_TXT={clima:'Esperando o clima certo: o mercado agora não é o da especialidade dele',treino:'No centro de treinamento: estudando o histórico dos gráficos',
+const BLOCK_TXT={saldo:'Sem saldo livre na carteira demo: espera alguma operação fechar',clima:'Esperando o clima certo: o mercado agora não é o da especialidade dele',treino:'No centro de treinamento: estudando o histórico dos gráficos',
   descanso:'Descansando depois da última operação',cota:'Já fez as entradas permitidas hoje',fila:'Na fila: o limite de operações abertas ao mesmo tempo foi atingido',
   auth:'Aguardando sua autorização',meta:'Meta batida: expediente encerrado até amanhã',limite:'Perda máxima do dia atingida: parado até amanhã',
   pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda do capital atingido'};
@@ -369,7 +370,7 @@ const BTC_BLOQUEIA={long:['queda','agitado'],short:['alta','agitado']};
 const LADO_TXT={long:'Compra',short:'Venda'};
 const pode=(dp,lado,cm,cb)=>(lado==='long'?PERMITIDO:PERMITIDO_VENDA)[dp].includes(cm)&&!BTC_BLOQUEIA[lado].includes(cb);
 const STUDY=new Set(['clima','treino','cota']);
-const BLOCK_TAG={clima:'ESPERANDO',treino:'TREINANDO',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
+const BLOCK_TAG={saldo:'SEM SALDO',clima:'ESPERANDO',treino:'TREINANDO',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
 const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes'};
 const DNA_LBL={rsi_min:'RSI rápido mínimo para entrar',hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
   rsi:'RSI (período)',compra:'Compra quando o RSI volta acima de',venda:'Vende quando o RSI passa de',canal:'Canal de rompimento (candles)',
@@ -561,7 +562,7 @@ function renderRank(){
   for(const b of list){
     const s=b.stats, tr=document.createElement('tr'); if(b.id===selectedId) tr.className='sel';
     const cargo=(b.lado==='short'?'▼ ':'▲ ')+FLOORS[b.floor].cargo+(b.pos?' · operando':'');
-    tr.innerHTML=`<td class="n"><span class="dot" style="background:${DEPTS[b.dept].color}"></span>${esc(b.name)}</td><td class="b">${esc(cargo)}</td><td class="r">${b.total}</td><td class="r">${s.n?pctTxt(s.wr):'–'}</td><td class="r">${s.n?s.pf.toFixed(2):'–'}</td><td class="r ${b.pnl>=0?'up':'down'}">${money(b.pnl)}</td>`;
+    tr.innerHTML=`<td class="n"><span class="dot" style="background:${DEPTS[b.dept].color}"></span>${esc(b.name)}</td><td class="b">${esc(cargo)}</td><td class="b" style="white-space:normal;font-size:11.5px">${esc(((b.coins&&b.coins.length?b.coins:(b.estudo&&b.estudo.moedas||[]))).map(x=>x.replace(/USDT$/,'')).join(', ')||'estudando')}</td><td class="r">${b.total}</td><td class="r">${s.n?pctTxt(s.wr):'–'}</td><td class="r">${s.n?s.pf.toFixed(2):'–'}</td><td class="r ${b.pnl>=0?'up':'down'}">${money(b.pnl)}</td>`;
     tr.addEventListener('click',()=>{ selectedId=b.id; authKey=''; renderCard(); renderRank(); });
     body.append(tr);
   }
@@ -628,7 +629,12 @@ function renderPerf(){
   const hoje=new Date(); hoje.setHours(0,0,0,0); const th=tr.filter(t=>t.ts*1000>=hoje.getTime()), ph=th.reduce((a,t)=>a+t.pnl,0);
   const ops=S.bots.filter(b=>b.total>0).sort((a,b)=>b.pnl-a.pnl), best=ops[0], worst=ops[ops.length-1];
   const formados=S.bots.filter(b=>b.formado&&!b.training).length;
+  const k=S.carteira||{inicial:0,saldo:0,em_uso:0,livre:0,usdtbrl:0}, brl=v=>k.usdtbrl?` ≈ R$ ${(v*k.usdtbrl).toFixed(2).replace('.',',')}`:'';
   $('perfBox').innerHTML=`<div class="stats">
+      <div><span>Saldo demo</span><b class="${k.saldo>=k.inicial?'up':'down'}">$${k.saldo.toFixed(2)}</b><small style="color:var(--muted);font-size:11px">${brl(k.saldo)}</small></div>
+      <div><span>Em operações</span><b>$${k.em_uso.toFixed(2)}</b></div>
+      <div><span>Saldo livre</span><b>$${k.livre.toFixed(2)}</b><small style="color:var(--muted);font-size:11px"> inicial $${k.inicial.toFixed(2)}${brl(k.inicial)}</small></div>
+    </div><div class="stats">
       <div><span>Resultado demo</span><b class="${S.c.pnl>=0?'up':'down'}">${money(S.c.pnl)}</b></div>
       <div><span>Hoje</span><b class="${ph>=0?'up':'down'}">${money(ph)}</b><small style="color:var(--muted);font-size:11px"> ${th.length} op.</small></div>
       <div><span>Acerto</span><b>${tr.length?pctTxt(wins.length/tr.length):'–'}</b></div>
@@ -642,6 +648,11 @@ function renderPerf(){
       <div><span>Acerto no estágio</span><b>${en?pctTxt(ew/en):'–'}</b></div>
     </div>${equitySvg(S.equity)}
     <p class="note" style="margin:10px 0 0">${formados} bot(s) formado(s) operando em demo e ${S.bots.filter(b=>b.training).length} em formação fazendo estágio prático. O estágio fica separado do resultado oficial e não conta para promoção. Cada operação usa o preço real da Binance no momento e desconta as taxas; nenhum dinheiro é usado.</p>`;
+}
+function renderSaldo(){
+  const k=S.carteira; if(!k) return;
+  const el=$('kSaldo'); el.textContent='$'+k.saldo.toFixed(2); el.className=k.saldo>=k.inicial?'up':'down';
+  $('kSaldoBrl').textContent=k.usdtbrl?` ≈ R$ ${(k.saldo*k.usdtbrl).toFixed(2).replace('.',',')} · livre $${k.livre.toFixed(2)}`:` · livre $${k.livre.toFixed(2)}`;
 }
 function renderOpen(){
   const ab=S.bots.filter(b=>b.pos);
@@ -729,7 +740,7 @@ function renderTop(){
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderLive(){

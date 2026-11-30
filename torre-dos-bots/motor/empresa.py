@@ -175,6 +175,13 @@ class Empresa:
         self.news_at = now()
 
     # ------------------------------------------------------------ regras
+    def carteira(self):
+        """Carteira demo da empresa: saldo, valor em operações abertas e saldo livre."""
+        cart = self.s.setdefault("carteira", {"inicial": config.DEMO_SALDO, "saldo": config.DEMO_SALDO})
+        uso = sum(b["pos"]["amount"] for b in self.bots() if b["pos"] and b["pos"]["mode"] in ("demo", "testnet"))
+        return {"inicial": cart["inicial"], "saldo": cart["saldo"], "em_uso": round(uso, 2),
+                "livre": round(cart["saldo"] - uso, 2)}
+
     def open_count(self, real):
         return sum(1 for b in self.bots() if b["pos"] and (b["pos"]["mode"] == "real") == real)
 
@@ -207,6 +214,8 @@ class Empresa:
             return "cota"
         if not any(self.clima_ok(b, x) for x in self.universe(b)):
             return "clima"
+        if not b["training"] and not top and self.carteira()["livre"] < config.MIN_ORDER:
+            return "saldo"
         if top:
             if self.open_count(True) >= config.MAX_OPEN_REAL:
                 return "fila"
@@ -347,8 +356,16 @@ class Empresa:
             if amount < config.MIN_ORDER:
                 self.log(f"{b['name']} achou sinal em {s[:-4]}, mas o stop dessa estratégia arriscaria demais o seu capital. Ficou de fora", "demo")
                 return
+        elif b["training"]:
+            amount = round(random.uniform(config.ENTRY_MIN, config.ENTRY_MAX), 2)  # estágio: saldo separado
         else:
-            amount = round(random.uniform(config.ENTRY_MIN, config.ENTRY_MAX), 2)
+            # carteira demo: mesmo cálculo de uma conta real
+            cart = self.carteira()
+            risco = cart["saldo"] * config.DEMO_RISCO_PCT / 100
+            teto = cart["saldo"] * config.DEMO_MAX_ENTRADA_PCT / 100
+            amount = round(max(config.MIN_ORDER, min(teto, risco / (d["stop"] / 100))), 2)
+            if amount > cart["livre"]:
+                return  # sem saldo livre: espera alguma operação fechar
         b["pos"] = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado,
                     "tp": px * (1 + v * d["alvo"] / 100), "sl": px * (1 - v * d["stop"] / 100),
                     "be": px * (1 + v * d["be"] / 100) if d.get("be") else None, "be_ok": False,
@@ -432,6 +449,9 @@ class Empresa:
         b["pnl"] += net; b["peak"] = max(b["peak"], b["pnl"]); b["max_dd"] = max(b["max_dd"], b["peak"] - b["pnl"])
         b["hist"].append(rec); b["hist"] = b["hist"][-60:]
         c["ops"] += 1; c["wins"] += net > 0
+        if p["mode"] in ("demo", "testnet"):
+            self.carteira()  # garante que existe
+            self.s["carteira"]["saldo"] = round(self.s["carteira"]["saldo"] + net, 6)
         if p["mode"] == "real":
             c["real"] += net; c["real_day"] += net; c["real_week"] += net
         else:
@@ -566,6 +586,7 @@ class Empresa:
             # só as moedas que a empresa usa (e as das operações abertas), não as 2.000 da Binance
             usadas = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"]) | {"BTCUSDT"}
             usadas |= {b["pos"]["s"] for b in self.bots() if b["pos"]}
+            usadas.add("USDTBRL")  # cotação do dólar em reais, para mostrar o saldo em R$
             self.book = binance.book_tickers(usadas)
             self.check_panic()
         except binance.BinanceError as e:
@@ -638,6 +659,7 @@ class Empresa:
                 "memes": self.s["memes"],
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
                 "errors": self.errors[-3:],
+                "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
                 "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],
                 "vagas": [{"dept": v["dept"], "lado": v.get("lado", "long"), "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],
                 "ent": self.s["ent"], "cfg": {"floors": config.FLOORS, "req": config.REQ, "max_trades": config.MAX_TRADES_DAY,
