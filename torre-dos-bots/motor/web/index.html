@@ -208,7 +208,7 @@ th.r,td.r{text-align:right}
   </section>
 
   <section class="card agora">
-    <h2>Bots agora <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· verde = lucro, vermelho = perda · ▲▼ = 1 operação aberta · "3 op." = soma das 3 operações abertas do bot (cada uma fecha sozinha ao chegar em +US$ 0,50)</small> <small id="agoraResumo" style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)"></small></h2>
+    <h2>Bots agora <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· do maior lucro para a maior perda · verde = lucro, vermelho = perda · ▲▼ = 1 operação aberta · "3 op." = soma das 3 operações abertas do bot (cada uma fecha sozinha ao chegar em +US$ 0,50)</small> <small id="agoraResumo" style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)"></small></h2>
     <div class="agora-grid" id="agoraGrid"></div>
   </section>
 
@@ -704,7 +704,9 @@ function statusBot(b){
   return partes.join('<br>')||'lendo o mercado…';
 }
 function renderAgora(){
-  const lista=S.bots.slice().sort((x,y)=>(!!y.pos-!!x.pos)||((y.analise||{}).ts||0)-((x.analise||{}).ts||0));
+  // do mais lucrativo para o que está mais no vermelho (o mesmo valor que aparece no quadro)
+  const valor=b=>b.pos?b.pos.upnl:b.pnl+(b.estagio_pnl||0);
+  const lista=S.bots.slice().sort((x,y)=>valor(y)-valor(x));
   const op=S.bots.filter(b=>b.pos).length, rec=S.bots.filter(b=>b.analise&&S.ts-b.analise.ts<120).length;
   $('agoraResumo').textContent=`· ${op} operando · ${rec} analisaram no último minuto e meio · ${S.bots.filter(b=>b.training).length} estudando`;
   const g=$('agoraGrid');
