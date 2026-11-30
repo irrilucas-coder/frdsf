@@ -76,7 +76,7 @@ HOST, PORT = "0.0.0.0", 8080
 DATA_DIR = "data"
 
 # ---------------------------------------------------------------- Entrevista de emprego
-HIST_DAYS = {"1m": 4, "3m": 10, "5m": 20, "15m": 60, "1h": 150}  # histórico usado em cada tempo gráfico
+HIST_DAYS = {"1m": 2, "3m": 6, "5m": 14, "15m": 45, "1h": 120}  # histórico usado em cada tempo gráfico
 HIST_REFRESH = 6 * 3600          # baixa o histórico de novo a cada 6 horas
 INTERVIEW_CANDIDATES = 30        # candidatos por vaga
 INTERVIEW_SPLIT = 0.7            # 70% treino, 30% prova final
@@ -132,11 +132,11 @@ FUNDING_8H = 0.0001             # custo médio de manter a posição aberta (0,0
 
 # ---------------------------------------------------------------- Centro de treinamento
 # Os bots são permanentes: ninguém é demitido, quem vai mal volta a estudar.
-TRAIN_MUTATIONS = 10            # variações da própria estratégia testadas em cada sessão
-TRAIN_FRESH = 4                 # ideias novas por sessão enquanto o bot ainda não se formou
+TRAIN_MUTATIONS = 7             # variações da própria estratégia testadas em cada sessão
+TRAIN_FRESH = 3                 # ideias novas por sessão enquanto o bot ainda não se formou
 TRAIN_EVERY = 0                 # estudo contínuo: um bot atrás do outro, 24 horas por dia
 TRAIN_PER_CYCLE = 3             # sessões por ciclo do motor
-TRAIN_COINS = 8                 # moedas analisadas em cada sessão
+TRAIN_COINS = 6                 # moedas analisadas em cada sessão (sorteadas, para conhecer o mercado todo)
 MAX_ESPEC = 4                   # moedas na especialidade de cada bot
 
 # ---------------- Treinamento intensivo (só demo; o dinheiro real segue as regras rígidas acima)
