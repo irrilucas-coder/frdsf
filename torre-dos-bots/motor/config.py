@@ -163,7 +163,7 @@ APRENDE_MIN_OPS = 5             # operações ao vivo numa moeda para o bot tira
 DEMO_ZERA_ABAIXO = 10.0         # se o saldo cair abaixo disso (US$), a banca demo reinicia com o saldo inicial
 
 # ---------------- Todos analisam a cada 1 minuto
-TF_FIXO = "10s"                 # todos os bots trabalham em velas de 10 segundos (None = cada um escolhe)
+TF_FIXO = "1m"                  # todos os bots trabalham em velas de 1 minuto (None = cada um escolhe)
 
 # ---------------- Várias operações por bot (demo e estágio), sempre em futuros (long e short)
 OPS_POR_BOT = 3                 # cada bot pode ter até 3 operações abertas ao mesmo tempo (no real continua 1)

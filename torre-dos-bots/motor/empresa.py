@@ -11,7 +11,7 @@ import binance
 import config
 import radar
 import regime
-from dna import DEPT_NAME, TF_SEC, ajusta_10s, make_dna, mutate, stats  # noqa: F401
+from dna import DEPT_NAME, TF_SEC, ajusta_10s, desfaz_10s, make_dna, mutate, stats  # noqa: F401
 from estrategias import descreve, saidas_antecipadas, sinais, leitura_rapida
 import entrevista
 import mestre
@@ -53,9 +53,12 @@ class Empresa:
                 for b in self.s["bots"]:
                     b["lado"] = "ambos"  # todos operam long e short
                     if config.TF_FIXO and b["dna"].get("tf") != config.TF_FIXO:
+                        antes = b["dna"].get("tf")
                         b["dna"]["tf"] = config.TF_FIXO
                         if config.TF_FIXO == "10s":
                             ajusta_10s(b["dna"])
+                        elif antes == "10s":
+                            desfaz_10s(b["dna"])
                         b["review_at"] = min(b.get("review_at", now()), now() + random.uniform(0, 600))
                         mudou_tf += 1
                 if mudou_tf:

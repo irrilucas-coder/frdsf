@@ -29,6 +29,14 @@ def make_dna(dept):
     return d
 
 
+def desfaz_10s(d):
+    """Volta de velas de 10 s para 1 minuto: alvo e stop de volta ao tamanho normal."""
+    for k in ("alvo", "stop", "be"):
+        if d.get(k):
+            d[k] = round(min(3.0, d[k] / 0.3), 3)
+    d["hold"] = int(max(3, d.get("hold", 10) // 2))
+
+
 def ajusta_10s(d):
     """Velas de 10 s mexem bem menos: alvo e stop menores, mais velas de prazo."""
     for k in ("alvo", "stop", "be"):
