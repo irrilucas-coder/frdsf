@@ -7,7 +7,7 @@ O motor olha só a última posição; o backtest e a entrevista usam a lista tod
 Todos os departamentos só compram a favor da tendência: o preço precisa estar
 acima da média longa (gene ema_t), para não comprar faca caindo.
 """
-from indicadores import ema, rolling_max, rsi, sma
+from indicadores import desvio, ema, macd, rolling_max, rsi, sma, stoch_rsi, supertrend
 
 
 def _base(c, dna):
@@ -83,7 +83,65 @@ def meme(c, dna):
     return out
 
 
-SINAL = {"trend": tendencia, "rev": reversao, "brk": rompimento, "hunt": cacador, "meme": meme}
+def super_trend(c, dna):
+    """Supertrend + RSI + MACD (combinação popular na comunidade Freqtrade): entra quando o Supertrend
+    vira para alta com RSI acima de 50 e MACD acima da linha de sinal."""
+    closes = [k["c"] for k in c]
+    st = supertrend(c, dna["st_per"], dna["st_mult"])
+    r = rsi(closes, 14)
+    ml, ms = macd(closes)
+    out = [False] * len(c)
+    for i in range(1, len(c)):
+        if None in (r[i], ml[i], ms[i]):
+            continue
+        out[i] = st[i - 1] == -1 and st[i] == 1 and r[i] > 50 and ml[i] > ms[i]
+    return out
+
+
+def bollinger_rsi(c, dna):
+    """Bollinger + RSI: o preço fecha abaixo da banda inferior com RSI baixo e o candle seguinte volta
+    para dentro da banda (reversão à média)."""
+    closes = [k["c"] for k in c]
+    m, dv = sma(closes, dna["bb_per"]), desvio(closes, dna["bb_per"])
+    r = rsi(closes, 14)
+    out = [False] * len(c)
+    for i in range(1, len(c)):
+        if m[i - 1] is None or dv[i - 1] is None or r[i - 1] is None:
+            continue
+        baixo_ant = m[i - 1] - dna["bb_dev"] * dv[i - 1]
+        baixo = m[i] - dna["bb_dev"] * dv[i]
+        out[i] = closes[i - 1] < baixo_ant and r[i - 1] < dna["rsi_buy"] and closes[i] > baixo and closes[i] > c[i]["o"]
+    return out
+
+
+def macd_cruz(c, dna):
+    """Cruzamento do MACD para cima da linha de sinal, a favor da tendência e com RSI saudável."""
+    closes = [k["c"] for k in c]
+    ml, ms = macd(closes, dna["rapida"], dna["lenta"], dna["sinal"])
+    trend = ema(closes, dna["ema_t"])
+    r = rsi(closes, 14)
+    out = [False] * len(c)
+    for i in range(1, len(c)):
+        if None in (ml[i - 1], ms[i - 1], trend[i], r[i]):
+            continue
+        out[i] = ml[i - 1] <= ms[i - 1] and ml[i] > ms[i] and closes[i] > trend[i] and 40 < r[i] < 70
+    return out
+
+
+def estocastico(c, dna):
+    """Stochastic RSI: a linha K cruza a D para cima saindo da zona de sobrevenda."""
+    closes = [k["c"] for k in c]
+    k, d = stoch_rsi(closes, 14, dna["st_len"], 3, 3)
+    out = [False] * len(c)
+    for i in range(1, len(c)):
+        if None in (k[i - 1], d[i - 1], k[i], d[i]):
+            continue
+        out[i] = k[i - 1] <= d[i - 1] and k[i] > d[i] and k[i - 1] < dna["nivel"]
+    return out
+
+
+SINAL = {"trend": tendencia, "rev": reversao, "brk": rompimento, "hunt": cacador, "meme": meme,
+         "super": super_trend, "bbrsi": bollinger_rsi, "macd": macd_cruz, "stoch": estocastico}
 
 
 def espelho(c):

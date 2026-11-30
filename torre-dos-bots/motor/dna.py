@@ -2,7 +2,8 @@
 import random
 
 TF_SEC = {"1m": 60, "3m": 180, "5m": 300, "15m": 900, "1h": 3600}
-DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas", "meme": "Memes"}
+DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas", "meme": "Memes",
+             "super": "Supertrend", "bbrsi": "Bollinger + RSI", "macd": "MACD", "stoch": "Estocástico"}
 
 
 def stats(hist):
@@ -18,6 +19,19 @@ def stats(hist):
 
 def make_dna(dept):
     r, ri = random.uniform, random.randint
+    if dept in ("super", "bbrsi", "macd", "stoch"):
+        d = {"tf": random.choice(["1m", "3m", "3m", "5m", "5m", "15m"]), "hold": ri(4, 24), "ema_t": ri(50, 200),
+             "alvo": round(r(0.6, 2.2), 2), "stop": round(r(0.4, 1.4), 2)}
+        d["be"] = 0 if random.random() < 0.4 else round(r(0.35, 0.7) * d["alvo"], 2)
+        if dept == "super":
+            d.update(st_per=ri(7, 14), st_mult=round(r(1.8, 4.0), 1))
+        elif dept == "bbrsi":
+            d.update(bb_per=ri(15, 30), bb_dev=round(r(1.8, 2.6), 1), rsi_buy=ri(25, 40))
+        elif dept == "macd":
+            d.update(rapida=ri(8, 14), lenta=ri(20, 30), sinal=ri(7, 11))
+        else:
+            d.update(st_len=ri(10, 20), nivel=ri(10, 25))
+        return d
     if dept == "meme":
         # entradas e saídas rápidas: gráfico curto, alvo e stop proporcionais à volatilidade das memes
         d = {"tf": random.choice(["1m", "3m", "3m", "5m", "5m", "15m"]), "hold": ri(3, 12), "ema_t": ri(30, 100),

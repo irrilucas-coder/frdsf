@@ -46,6 +46,7 @@ class Empresa:
                 for b in self.s["bots"]:
                     b["lado"] = "ambos"  # todos operam long e short
                 self.log("Motor reiniciado: estado anterior carregado", "hire")
+                self.contrata_novos()
             else:
                 os.replace(self.path, self.path + ".antigo")
         if self.s is None:
@@ -59,7 +60,8 @@ class Empresa:
                 b = self.new_bot(dept, make_dna(dept), lado=lado)
                 b["next_study"] = k * 20  # escalonado: começam a estudar um depois do outro
                 self.s["bots"].append(b)
-            self.log(f"Empresa aberta: {config.N_BOTS} estagiários contratados. Todos começam no centro de treinamento", "hire")
+            self.contrata_novos(avisar=False)
+            self.log(f"Empresa aberta: {len(self.s['bots'])} estagiários contratados. Todos começam no centro de treinamento", "hire")
             self.news("Walker Jhol abre as portas: 20 estagiários começam a estudar os gráficos")
 
     # ------------------------------------------------------------ util
@@ -85,6 +87,20 @@ class Empresa:
                 "rest_until": 0, "trades_today": 0, "training": True, "review_fails": 0,
                 "review_at": now() + config.REVIEW_EVERY, "review": None, "learned": [],
                 "formado": False, "next_study": 0, "sessoes": 0, "curva": [], "estudo": None}
+
+    def contrata_novos(self, avisar=True):
+        """Garante os bots das estratégias públicas (Supertrend, Bollinger+RSI, MACD, Estocástico)."""
+        novos = []
+        for dept, qtd in NOVOS_DEPTOS.items():
+            tem = sum(1 for b in self.s["bots"] if b["dept"] == dept)
+            for _ in range(qtd - tem):
+                b = self.new_bot(dept, make_dna(dept), lado="ambos")
+                b["next_study"] = now() + len(novos) * 5
+                self.s["bots"].append(b); novos.append(b)
+        if novos and avisar:
+            self.log(f"{len(novos)} bots novos contratados com estratégias públicas conhecidas (Supertrend, Bollinger+RSI, "
+                     f"MACD e Estocástico). Começam no centro de treinamento", "hire")
+            self.news(f"Walker Jhol contrata {len(novos)} bots com estratégias clássicas do mercado")
 
     def bots(self):
         return self.s["bots"]
@@ -132,7 +148,9 @@ class Empresa:
 
     def universo_treino(self, b):
         """Moedas da sessão de estudo: as da especialidade atual + outras sorteadas do departamento."""
-        if b["dept"] == "meme":
+        if b["dept"] in ("super", "bbrsi", "macd", "stoch"):
+            pool = list(self.s["majors"]) + list(self.s["memes"])[:10]
+        elif b["dept"] == "meme":
             pool = list(self.s["memes"])
         elif b["dept"] == "hunt":
             pool = list(self.s["novas"]) or list(self.s["majors"])
@@ -150,6 +168,8 @@ class Empresa:
         return {r["s"]: r["spr"] for r in self.s["radar"]}
 
     def pool_depto(self, dept):
+        if dept in ("super", "bbrsi", "macd", "stoch"):
+            return list(self.s["majors"]) + list(self.s["memes"])[:10]
         if dept == "meme":
             return list(self.s["memes"])
         if dept == "hunt":
@@ -807,6 +827,8 @@ def nome_bot(i):
 # todos operam long e short (formato de Futuros)
 VAGAS_INICIAIS = ([("trend", "ambos")] * 4 + [("rev", "ambos")] * 4 + [("brk", "ambos")] * 4
                   + [("hunt", "ambos")] * 3 + [("meme", "ambos")] * 5)
+# estratégias públicas conhecidas (Supertrend, Bollinger+RSI, MACD, Estocástico): 3 bots cada
+NOVOS_DEPTOS = {"super": 3, "bbrsi": 3, "macd": 3, "stoch": 3}
 
 GENE_NOME = {"alvo": "stop de lucro", "stop": "stop loss", "be": "breakeven", "hold": "saída por tempo",
              "ema_t": "média de tendência", "emaR": "EMA rápida", "emaL": "EMA lenta", "rsi": "RSI",

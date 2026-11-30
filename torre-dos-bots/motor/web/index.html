@@ -208,6 +208,10 @@ th.r,td.r{text-align:right}
         <span><i style="background:#ff9f43"></i>Rompimento</span>
         <span><i style="background:#ff7ac8"></i>Caçadores de moedas novas</span>
         <span><i style="background:#c6f432"></i>Memes</span>
+        <span><i style="background:#2fd3c6"></i>Supertrend</span>
+        <span><i style="background:#f06292"></i>Bollinger + RSI</span>
+        <span><i style="background:#ffd54f"></i>MACD</span>
+        <span><i style="background:#9fa8ff"></i>Estocástico</span>
         <span style="color:#3ddc97">antena verde: long aberto</span>
         <span style="color:#ff6b7a">antena vermelha: short aberto</span>
         <span style="color:#ffcc4d">antena amarela: analisando</span>
@@ -360,6 +364,10 @@ const DEPTS={
   brk:  {name:'Rompimento',color:'#ff9f43', dark:'#bd6416'},
   hunt: {name:'Caçadores de moedas novas',color:'#ff7ac8', dark:'#b8417f'},
   meme: {name:'Memes',color:'#c6f432', dark:'#7c9a16'},
+  super:{name:'Supertrend',color:'#2fd3c6', dark:'#168a82'},
+  bbrsi:{name:'Bollinger + RSI',color:'#f06292', dark:'#a8335f'},
+  macd: {name:'MACD',color:'#ffd54f', dark:'#b8952a'},
+  stoch:{name:'Estocástico',color:'#9fa8ff', dark:'#5a63c4'},
 };
 const BLOCK_TXT={saldo:'Sem saldo livre na carteira demo: espera alguma operação fechar',clima:'Esperando o clima certo: o mercado agora não é o da especialidade dele',treino:'No centro de treinamento: estudando o histórico dos gráficos',
   descanso:'Descansando depois da última operação',cota:'Já fez as entradas permitidas hoje',fila:'Na fila: o limite de operações abertas ao mesmo tempo foi atingido',
@@ -367,15 +375,15 @@ const BLOCK_TXT={saldo:'Sem saldo livre na carteira demo: espera alguma operaç�
   pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda do capital atingido'};
 const CLIMA_TXT={alta:'Alta',queda:'Queda',lateral:'Lateral',agitado:'Agitado'};
 const CLIMA_COL={alta:'#3ddc97',queda:'#ff6b7a',lateral:'#8fb6ff',agitado:'#ffb86b'};
-const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta'],meme:['alta','lateral']};
-const PERMITIDO_VENDA={trend:['queda'],rev:['queda','lateral'],brk:['queda','lateral'],hunt:[],meme:['queda']};
+const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta'],meme:['alta','lateral'],super:['alta','lateral'],bbrsi:['alta','lateral'],macd:['alta','lateral'],stoch:['alta','lateral']};
+const PERMITIDO_VENDA={trend:['queda'],rev:['queda','lateral'],brk:['queda','lateral'],hunt:[],meme:['queda'],super:['queda','lateral'],bbrsi:['queda','lateral'],macd:['queda','lateral'],stoch:['queda','lateral']};
 const BTC_BLOQUEIA={long:['queda','agitado'],short:['alta','agitado']};
 const LADO_TXT={long:'Compra',short:'Venda'};
 const pode=(dp,lado,cm,cb)=>(lado==='long'?PERMITIDO:PERMITIDO_VENDA)[dp].includes(cm)&&!BTC_BLOQUEIA[lado].includes(cb);
 const STUDY=new Set(['clima','treino','cota']);
 const BLOCK_TAG={saldo:'SEM SALDO',clima:'ESPERANDO',treino:'TREINANDO',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
-const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes'};
-const DNA_LBL={rsi_min:'RSI rápido mínimo para entrar',hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
+const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes',super:'Supertrend',bbrsi:'Bollinger',macd:'MACD',stoch:'Estocástico'};
+const DNA_LBL={st_per:'Supertrend: período do ATR',st_mult:'Supertrend: multiplicador',bb_per:'Bollinger: período',bb_dev:'Bollinger: desvios',rsi_buy:'RSI máximo para entrar',rapida:'MACD rápida',lenta:'MACD lenta',sinal:'MACD sinal',st_len:'Estocástico: período',nivel:'Estocástico: nível de virada',rsi_min:'RSI rápido mínimo para entrar',hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
   rsi:'RSI (período)',compra:'Compra quando o RSI volta acima de',venda:'Vende quando o RSI passa de',canal:'Canal de rompimento (candles)',
   vol:'Volume mínimo (× média)',volx:'Volume mínimo (× média)',idade:'Idade mínima da moeda (h)'};
 
