@@ -166,6 +166,15 @@ def avalia(emp):
 
     # ---------- troca de experiência: em cada setor, os melhores ensinam os piores (formados e estagiários)
     licoes += troca_experiencia(emp, agora)
+    # sobe/desce de andar também pelas operações em aberto (não só quando fecha uma)
+    for b in list(s["bots"]):
+        try:
+            if b.get("training"):
+                emp.forma_pelo_estagio(b)
+            else:
+                emp.evaluate(b)
+        except Exception:
+            pass
 
     # ---------- leitura do mercado
     rows = [r for r in s.get("radar", []) if r.get("ok")]

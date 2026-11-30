@@ -52,6 +52,7 @@ class Empresa:
                 mudou_tf = 0
                 for b in self.s["bots"]:
                     b["lado"] = "ambos"  # todos operam long e short
+                    b.setdefault("andar_desde", now())  # sobe/desce conta a partir de agora
                     if config.TF_FIXO and b["dna"].get("tf") != config.TF_FIXO:
                         antes = b["dna"].get("tf")
                         b["dna"]["tf"] = config.TF_FIXO
@@ -480,8 +481,11 @@ class Empresa:
                     self.log(f"{b['name']} se aperfeiçoou no estudo diário: {mudancas(rel['mudou'])}", "promo")
             else:
                 b["next_study"] = now() + config.TRAIN_EVERY
-                if not b["training"]:
+                if not b["training"] and (b.get("placar") or {}).get("total", 0) > 0:
+                    b["review_at"] = now() + config.REVIEW_EVERY  # lucrando ao vivo: continua operando, só não mudou a estratégia
+                elif not b["training"]:
                     b["training"] = True
+                    b["andar_desde"] = now()
                     self.s["ent"]["voltas"] += 1
                     self.log(f"{b['name']} não passou na prova do estudo diário e voltou ao treinamento para se aperfeiçoar", "demo")
                 elif b["sessoes"] % 6 == 0:
@@ -762,6 +766,7 @@ class Empresa:
             self.s["trades"] = self.s["trades"][-300:]
             self.log(f"{b['name']} (estágio) fechou {p['s'][:-4]} por {why}: {money(net)}", "promo" if net > 0 else "fire")
             self.confere_banca()
+            self.forma_pelo_estagio(b)
             return
         self.aprende_ao_vivo(b, p["s"], net)
         b["total"] += 1; b["floor_trades"] += 1
@@ -825,9 +830,50 @@ class Empresa:
                      "Todo o dinheiro real parou e só volta com a sua autorização", "auth")
             self.news("Walker Jhol protege o capital: dinheiro real parado até o dono decidir")
 
+    def resultado_andar(self, b):
+        """Lucro/perda desde que o bot chegou no andar atual (ou no treinamento), com as operações em aberto."""
+        desde = b.get("andar_desde", 0)
+        feito = sum(t["pnl"] for t in b.get("hist", []) + b.get("estagio", []) if t.get("ts", 0) >= desde)
+        aberto = 0.0
+        for p in self.posicoes(b):
+            lado = p.get("lado", "long")
+            bid, ask = self.book.get(p["s"], (0, 0))
+            px = (bid if lado == "long" else ask) or p["entry"]
+            aberto += resultado(lado, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
+        return feito + aberto
+
+    def forma_pelo_estagio(self, b):
+        """Estagiário que lucra ao vivo se forma e vai para a mesa de Estagiário (andar T)."""
+        if not getattr(config, "SOBE_PELO_LUCRO", False) or not b["training"]:
+            return
+        desde = b.get("andar_desde", 0)
+        if len([t for t in b.get("estagio", []) if t.get("ts", 0) >= desde]) < config.SOBE_MIN_OPS:
+            return
+        if self.resultado_andar(b) >= config.SOBE_LUCRO:
+            b["training"], b["formado"], b["floor"], b["floor_trades"] = False, True, 0, 0
+            b["review_at"] = now() + config.REVIEW_EVERY
+            b["andar_desde"] = now()
+            self.s["ent"]["formaturas"] += 1
+            self.log(f"{b['name']} lucrou no estágio e se formou: vai para a mesa de Estagiário", "promo")
+            self.news(f"{b['name']} se forma pelo resultado ao vivo")
+
     def evaluate(self, b):
         f = b["floor"]
         st = stats(b["hist"][-20:])
+        pl = b.get("placar") or {}
+        if getattr(config, "SOBE_PELO_LUCRO", False) and not b["training"] and f < config.TESTNET_FLOOR:
+            # quem lucra sobe, quem perde desce (conta também o resultado das operações em aberto)
+            tot = self.resultado_andar(b)
+            if tot >= config.SOBE_LUCRO and b["floor_trades"] >= config.SOBE_MIN_OPS and f + 1 < config.TESTNET_FLOOR:
+                return self.move(b, f + 1, True)
+            if tot <= -config.DESCE_PERDA:
+                if f > 0:
+                    return self.move(b, f - 1, False)
+                b["training"], b["next_study"], b["floor_trades"] = True, now(), 0
+                b["andar_desde"] = now()
+                self.s["ent"]["voltas"] += 1
+                self.log(f"{b['name']} está perdendo ({money(tot)}) e voltou ao centro de treinamento para aprender", "demo")
+            return
         if f < config.TOP:
             q = config.REQ[f]
             if b["floor_trades"] >= q["min"] and st["wr"] >= q["wr"] and st["pf"] >= q["pf"]:
@@ -845,6 +891,7 @@ class Empresa:
     def move(self, b, to, up):
         old = b["floor"]
         b["floor"], b["floor_trades"] = to, 0
+        b["andar_desde"] = now()
         b["day"], b["streak"] = {"pnl": 0.0, "done": None}, 0
         cargo, label = config.FLOORS[to][1], config.FLOORS[to][0]
         if up:

@@ -184,3 +184,9 @@ DEMO_ALAVANCAGEM = 20
 # ---------------- Só fecha no lucro (demo e estágio): encerra assim que o lucro líquido chega ao mínimo
 SO_LUCRO = True
 LUCRO_MIN_USD = 0.50            # lucro mínimo por operação, já descontadas as taxas (US$)
+
+# ---------------- Sobe e desce pelo resultado ao vivo (demo): quem lucra sobe de andar, quem perde desce
+SOBE_PELO_LUCRO = True
+SOBE_LUCRO = 2.0                # lucro (fechadas + em aberto) para subir um andar / se formar no estágio (US$)
+SOBE_MIN_OPS = 5                # mínimo de operações no andar antes de subir
+DESCE_PERDA = 3.0               # perda (fechadas + em aberto) que faz descer um andar (US$)
