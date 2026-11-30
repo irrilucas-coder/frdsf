@@ -671,7 +671,7 @@ function renderPerf(){
   const formados=S.bots.filter(b=>b.formado&&!b.training).length;
   const k=S.carteira||{inicial:0,saldo:0,em_uso:0,livre:0,usdtbrl:0}, brl=v=>k.usdtbrl?` ≈ R$ ${(v*k.usdtbrl).toFixed(2).replace('.',',')}`:'';
   $('perfBox').innerHTML=`<div class="stats">
-      <div><span>Saldo demo</span><b class="${k.saldo>=k.inicial?'up':'down'}">$${k.saldo.toFixed(2)}</b><small style="color:var(--muted);font-size:11px">${brl(k.saldo)}</small></div>
+      <div><span>Saldo demo · ao vivo</span><b id="pSaldo" class="${k.saldo>=k.inicial?'up':'down'}">$${k.saldo.toFixed(2)}</b><small id="pSaldoBrl" style="color:var(--muted);font-size:11px">${brl(k.saldo)}</small></div>
       <div><span>Em operações</span><b>$${k.em_uso.toFixed(2)}</b></div>
       <div><span>Saldo livre</span><b>$${k.livre.toFixed(2)}</b><small style="color:var(--muted);font-size:11px"> inicial $${k.inicial.toFixed(2)}${brl(k.inicial)}</small></div>
     </div>
@@ -733,6 +733,8 @@ function renderSaldo(){
   const el=$('kSaldo'); el.textContent='$'+val.toFixed(v?3:2); el.className=val>=k.inicial?'up':'down';
   $('kSaldoBrl').innerHTML=(brl?` ≈ R$ ${(val*brl).toFixed(2).replace('.',',')}`:'')+
     (v?` · <span class="${up>=0?'up':'down'}">${up>=0?'+':'−'}$${Math.abs(up).toFixed(2)} em aberto</span> · ao vivo`:` · livre $${k.livre.toFixed(2)}`);
+  const ps=$('pSaldo'); if(ps){ ps.textContent='$'+val.toFixed(v?3:2); ps.className=val>=k.inicial?'up':'down';
+    $('pSaldoBrl').innerHTML=(brl?` ≈ R$ ${(val*brl).toFixed(2).replace('.',',')}`:'')+(v?`<br><span class="${up>=0?'up':'down'}">${up>=0?'+':'−'}$${Math.abs(up).toFixed(2)} em aberto</span>`:''); }
 }
 // a cada segundo: saldo com o resultado das operações abertas e preço atual de cada operação
 async function pollVivo(){
