@@ -108,6 +108,8 @@ def sessao(bot, universo, hist, spreads=None):
         "moedas": [s[:-4] for s in moedas],
         "por_moeda": {s[:-4]: round(sum(t["pnl"] for t in a + b), 3) for s, (a, b) in pm.items()},
         "mudou": {k: (dna.get(k), d[k]) for k in d if d[k] != dna.get(k)},
+        "amostra": [{"s": s[:-4], "t": t["t"], "pnl": round(t["pnl"], 3), "motivo": t["motivo"], "clima": t["clima"]}
+                    for s in moedas for t in pm[s][1]][-12:],
         "formado": aprovado(tr, pv),
     }
     return d, moedas, rel

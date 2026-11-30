@@ -212,6 +212,21 @@ th.r,td.r{text-align:right}
     </div>
 
     <aside class="side">
+      <section class="card">
+        <h2>Desempenho em demo</h2>
+        <div id="perfBox"></div>
+      </section>
+
+      <section class="card">
+        <h2>Operações abertas agora</h2>
+        <div class="tbl" id="openBox"></div>
+      </section>
+
+      <section class="card">
+        <h2>Últimas operações fechadas</h2>
+        <div class="tbl" id="closedBox"></div>
+      </section>
+
       <section class="card" aria-live="polite">
         <h2>Bot selecionado</h2>
         <div class="who">
@@ -511,6 +526,8 @@ function renderCard(){
       <p style="font-family:var(--f-mono);font-size:12.5px">Treino: ${es.treino.n} op. · acerto ${pctTxt(es.treino.wr)} · PF ${es.treino.pf.toFixed(2)} · ${money(es.treino.pnl)}<br>Prova final: ${es.prova.n} op. · acerto ${pctTxt(es.prova.wr)} · PF ${es.prova.pf.toFixed(2)} · ${money(es.prova.pnl)}</p>
       <p><b>Especialidade:</b> ${esc(es.moedas.join(', ')||'ainda procurando')}</p>
       <small>Análise por moeda: ${pm}</small><br><small>Por clima: ${pc||'sem operações no histórico'}</small>
+      ${(es.amostra||[]).length?`<p style="margin-top:8px"><b>Operações da prova final</b> <small>(simuladas no gráfico real do passado, com taxas)</small></p>`+
+        es.amostra.slice().reverse().map(a=>`<small>${new Date(a.t).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})} ${new Date(a.t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})} · ${esc(a.s)} · ${esc(a.motivo)} · <span class="${a.pnl>0?'up':'down'}">${money(a.pnl)}</span></small>`).join('<br>'):''}
       ${(b.learned||[]).length?`<p style="margin-top:8px"><b>O que ele mudou ao estudar</b></p>`+b.learned.slice().reverse().map(l=>`<small>${hhmm(l.ts)} · ${esc(Object.entries(l.mudou).slice(0,4).map(([k,[a,c]])=>`${DNA_LBL[k]||k}: ${a} → ${c}`).join(' · '))}</small>`).join('<br>'):''}
     </div>`; }
   else if(b.training) eb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Em formação.</b> A primeira sessão de estudo começa ${b.next_study<=S.ts?'em instantes':'às '+hhmm(b.next_study)}.</p></div>`;
@@ -590,6 +607,54 @@ function renderCapital(){
     </div>
     <p class="note" style="margin:10px 0 0">Cada operação real arrisca no máximo <b>$${k.risco_op.toFixed(2)}</b>: o tamanho da entrada é calculado pelo stop. No pior cenário, o sistema para sozinho depois de perder $${(k.ini-k.piso).toFixed(2)} e só volta com a sua autorização.</p>`;
 }
+function equitySvg(pts){
+  if(!pts||pts.length<2) return '<p class="note" style="margin:0">O gráfico aparece depois das primeiras operações fechadas.</p>';
+  const w=320,h=90,vals=pts.map(p=>p[1]),lo=Math.min(0,...vals),hi=Math.max(0,...vals),r=(hi-lo)||1;
+  const X=i=>6+i*(w-12)/(pts.length-1), Y=v=>h-8-(v-lo)/r*(h-16), last=vals[vals.length-1], col=last>=0?'var(--up)':'var(--down)';
+  const line=vals.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="Evolução do resultado em demo">
+    <line x1="6" x2="${w-6}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)" stroke-dasharray="3 3"/>
+    <polygon fill="${col}" opacity=".12" points="6,${Y(0)} ${line} ${X(vals.length-1)},${Y(0)}"/>
+    <polyline fill="none" stroke="${col}" stroke-width="2" points="${line}"/>
+    <circle cx="${X(vals.length-1)}" cy="${Y(last)}" r="3" fill="${col}"/></svg>
+    <small style="color:var(--muted)">Evolução do resultado somado da empresa, operação a operação (demo, US$)</small>`;
+}
+function renderPerf(){
+  const tr=(S.trades||[]).filter(t=>t.mode!=='real'), wins=tr.filter(t=>t.pnl>0);
+  const sw=wins.reduce((a,t)=>a+t.pnl,0), sl=-tr.filter(t=>t.pnl<=0).reduce((a,t)=>a+t.pnl,0);
+  const hoje=new Date(); hoje.setHours(0,0,0,0); const th=tr.filter(t=>t.ts*1000>=hoje.getTime()), ph=th.reduce((a,t)=>a+t.pnl,0);
+  const ops=S.bots.filter(b=>b.total>0).sort((a,b)=>b.pnl-a.pnl), best=ops[0], worst=ops[ops.length-1];
+  const formados=S.bots.filter(b=>b.formado&&!b.training).length;
+  $('perfBox').innerHTML=`<div class="stats">
+      <div><span>Resultado demo</span><b class="${S.c.pnl>=0?'up':'down'}">${money(S.c.pnl)}</b></div>
+      <div><span>Hoje</span><b class="${ph>=0?'up':'down'}">${money(ph)}</b><small style="color:var(--muted);font-size:11px"> ${th.length} op.</small></div>
+      <div><span>Acerto</span><b>${tr.length?pctTxt(wins.length/tr.length):'–'}</b></div>
+      <div><span>Profit factor</span><b>${tr.length?(sl>0?(sw/sl).toFixed(2):'∞'):'–'}</b></div>
+      <div><span>Melhor bot</span><b style="font-size:13px">${best?`${esc(best.name)} <span class="${best.pnl>=0?'up':'down'}">${money(best.pnl)}</span>`:'–'}</b></div>
+      <div><span>Pior bot</span><b style="font-size:13px">${worst&&worst!==best?`${esc(worst.name)} <span class="${worst.pnl>=0?'up':'down'}">${money(worst.pnl)}</span>`:'–'}</b></div>
+    </div>${equitySvg(S.equity)}
+    <p class="note" style="margin:10px 0 0">${formados} bot(s) formado(s) operando em demo, ${S.bots.filter(b=>b.training).length} ainda estudando. Cada operação usa o preço real da Binance no momento e desconta as taxas; nenhum dinheiro é usado.</p>`;
+}
+function renderOpen(){
+  const ab=S.bots.filter(b=>b.pos);
+  if(!ab.length){ $('openBox').innerHTML='<p class="note" style="margin:0">Nenhuma operação aberta agora. Os bots formados só entram quando aparece o sinal da estratégia deles no clima certo.</p>'; return; }
+  $('openBox').innerHTML=`<table><thead><tr><th>Bot</th><th>Moeda</th><th class="r">Entrada</th><th class="r">Agora</th><th class="r">Alvo / stop</th><th class="r">Parcial</th></tr></thead><tbody>`+
+    ab.map(b=>{ const p=b.pos; return `<tr data-id="${b.id}"><td class="n"><span class="dot" style="background:${DEPTS[b.dept].color}"></span>${esc(b.name)}</td>
+      <td class="b">${p.lado==='short'?'▼ venda':'▲ compra'} ${base(p.s)}<br><small style="color:var(--muted)">desde ${hhmm(p.ts)} · $${p.amount.toFixed(2)}</small></td>
+      <td class="r">${fmtP(p.entry)}</td><td class="r">${fmtP(p.now)}</td><td class="r">${fmtP(p.tp)}<br>${fmtP(p.sl)}</td>
+      <td class="r ${p.upnl>=0?'up':'down'}">${money(p.upnl)}<br><small>${(p.upnl/p.amount*100).toFixed(2)}%</small></td></tr>`; }).join('')+'</tbody></table>';
+  $('openBox').querySelectorAll('tr[data-id]').forEach(tr=>tr.addEventListener('click',()=>{ selectBot(+tr.dataset.id); }));
+}
+function renderClosed(){
+  const tr=(S.trades||[]).slice().reverse().slice(0,40);
+  if(!tr.length){ $('closedBox').innerHTML='<p class="note" style="margin:0">Ainda não há operações fechadas.</p>'; return; }
+  $('closedBox').innerHTML=`<table><thead><tr><th>Hora</th><th>Bot</th><th>Moeda</th><th class="r">Entrada → saída</th><th>Motivo</th><th class="r">Resultado</th></tr></thead><tbody>`+
+    tr.map(t=>`<tr data-id="${t.id}"><td>${hhmm(t.ts)}</td><td class="n">${esc(t.bot)}</td><td class="b">${t.lado==='short'?'▼':'▲'} ${base(t.s)}</td>
+      <td class="r">${fmtP(t.entry)} → ${fmtP(t.exit)}<br><small style="color:var(--muted)">${Math.round((t.dur||0)/60)} min</small></td><td class="b">${esc(t.why)}</td>
+      <td class="r ${t.pnl>0?'up':'down'}">${money(t.pnl)}</td></tr>`).join('')+'</tbody></table>';
+  $('closedBox').querySelectorAll('tr[data-id]').forEach(r=>r.addEventListener('click',()=>{ selectBot(+r.dataset.id); }));
+}
+function selectBot(id){ if(!vis.has(id)) return; selectedId=id; authKey=''; if(window.Predio3D&&typeof ok3d!=='undefined'&&ok3d) Predio3D.select(id); renderCard(); renderRank(); }
 function renderVagas(){
   const e=S.ent;
   $('entStats').innerHTML=`<div><span>Sessões de estudo</span><b>${e.sessoes}</b></div><div><span>Formaturas</span><b>${e.formaturas}</b></div><div><span>Voltaram a estudar</span><b>${e.voltas}</b></div>`;
@@ -656,7 +721,7 @@ function renderTop(){
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderLive(){

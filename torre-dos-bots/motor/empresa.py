@@ -421,6 +421,12 @@ class Empresa:
             c["pnl"] += net
         with open(os.path.join(self.data_dir, "operacoes.jsonl"), "a") as f:
             f.write(json.dumps({"bot": b["name"], "floor": b["floor"], **rec}) + "\n")
+        # histórico da empresa para o painel: últimas operações e evolução do resultado (demo)
+        self.s.setdefault("trades", []).append({"bot": b["name"], "id": b["id"], "dept": b["dept"], **rec})
+        self.s["trades"] = self.s["trades"][-300:]
+        if p["mode"] != "real":
+            self.s.setdefault("equity", []).append([round(now()), round(c["pnl"], 4)])
+            self.s["equity"] = self.s["equity"][-600:]
         verbo = "vendeu" if lado == "long" else "recomprou (fechou a venda de)"
         self.log(f"{b['name']} {verbo} {p['s'][:-4]} por {why}: {money(net)}", "promo" if net > 0 else "fire")
         if b["floor"] >= config.TESTNET_FLOOR:
@@ -613,6 +619,7 @@ class Empresa:
                 "memes": self.s["memes"],
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
                 "errors": self.errors[-3:],
+                "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],
                 "vagas": [{"dept": v["dept"], "lado": v.get("lado", "long"), "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],
                 "ent": self.s["ent"], "cfg": {"floors": config.FLOORS, "req": config.REQ, "max_trades": config.MAX_TRADES_DAY,
                                                     "max_open_demo": config.MAX_OPEN_DEMO},
