@@ -286,7 +286,7 @@ class Empresa:
             delta = config.DEMO_SALDO - cart["inicial"]
             cart["inicial"] = config.DEMO_SALDO
             cart["saldo"] = round(cart["saldo"] + delta, 6)
-        uso = sum(p.get("margem", p["amount"]) for p in self.todas_posicoes() if p["mode"] in ("demo", "testnet"))
+        uso = sum(p.get("margem", p["amount"]) for p in self.todas_posicoes() if p["mode"] in ("demo", "testnet", "estagio"))
         return {"inicial": cart["inicial"], "saldo": cart["saldo"], "em_uso": round(uso, 2),
                 "livre": round(cart["saldo"] - uso, 2), "rodada": cart.get("rodada", 1),
                 "inicio_rodada": cart.get("inicio_rodada", self.s.get("started", now())),
@@ -619,7 +619,7 @@ class Empresa:
             # futuros com alavancagem: US$ 2 de margem x 15 = US$ 30 de posição
             margem, alav = config.DEMO_MARGEM, config.DEMO_ALAVANCAGEM
             amount = round(margem * alav, 2)
-            if not b["training"] and margem > self.carteira()["livre"]:
+            if margem > self.carteira()["livre"]:
                 return  # sem saldo livre: espera alguma operação fechar
         elif b["training"]:
             amount = round(random.uniform(config.ENTRY_MIN, config.ENTRY_MAX), 2)  # estágio: saldo separado
@@ -748,11 +748,17 @@ class Empresa:
             b.setdefault("estagio", []).append(rec); b["estagio"] = b["estagio"][-60:]
             c["estagio"] = c.get("estagio", 0.0) + net; c["estagio_ops"] = c.get("estagio_ops", 0) + 1
             c["estagio_wins"] = c.get("estagio_wins", 0) + (net > 0)
+            # todos trabalham com a mesma banca demo: o estágio também mexe no saldo
+            self.carteira()
+            self.s["carteira"]["saldo"] = round(self.s["carteira"]["saldo"] + net, 6)
+            self.s["carteira"]["ops_rodada"] = self.s["carteira"].get("ops_rodada", 0) + 1
+            self.aprende_ao_vivo(b, p["s"], net)
             with open(os.path.join(self.data_dir, "operacoes.jsonl"), "a") as f:
                 f.write(json.dumps({"bot": b["name"], "floor": b["floor"], **rec}) + "\n")
             self.s.setdefault("trades", []).append({"bot": b["name"], "id": b["id"], "dept": b["dept"], **rec})
             self.s["trades"] = self.s["trades"][-300:]
             self.log(f"{b['name']} (estágio) fechou {p['s'][:-4]} por {why}: {money(net)}", "promo" if net > 0 else "fire")
+            self.confere_banca()
             return
         self.aprende_ao_vivo(b, p["s"], net)
         b["total"] += 1; b["floor_trades"] += 1
@@ -970,7 +976,7 @@ class Empresa:
                         fechar.append((b, p, agora, "lucro"))
                     elif p.get("alav", 1) > 1 and u <= -p.get("margem", p["amount"]):
                         fechar.append((b, p, agora, "liquidação"))
-                if p["mode"] in ("demo", "testnet"):
+                if p["mode"] in ("demo", "testnet", "estagio"):
                     upnl += u
         for b, p, preco, why in fechar:
             try:
