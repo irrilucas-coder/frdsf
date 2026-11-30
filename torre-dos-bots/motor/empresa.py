@@ -10,7 +10,7 @@ import binance
 import config
 import radar
 import regime
-from dna import DEPT_NAME, TF_SEC, make_dna, mutate, stats  # noqa: F401
+from dna import DEPT_NAME, TF_SEC, ajusta_10s, make_dna, mutate, stats  # noqa: F401
 from estrategias import descreve, saidas_antecipadas, sinais, leitura_rapida
 import entrevista
 import mestre
@@ -52,10 +52,12 @@ class Empresa:
                     b["lado"] = "ambos"  # todos operam long e short
                     if config.TF_FIXO and b["dna"].get("tf") != config.TF_FIXO:
                         b["dna"]["tf"] = config.TF_FIXO
+                        if config.TF_FIXO == "10s":
+                            ajusta_10s(b["dna"])
                         b["review_at"] = min(b.get("review_at", now()), now() + random.uniform(0, 600))
                         mudou_tf += 1
                 if mudou_tf:
-                    self.log(f"{mudou_tf} bots passam a analisar o gráfico de 1 minuto e vão reestudar para se ajustar", "hire")
+                    self.log(f"{mudou_tf} bots passam a analisar velas de {config.TF_FIXO} e vão reestudar para se ajustar", "hire")
                 self.log("Motor reiniciado: estado anterior carregado", "hire")
                 self.contrata_novos()
             else:
@@ -137,8 +139,12 @@ class Empresa:
         c = self.cache.get(key)
         t = now() * 1000
         if not c or c[-1]["T"] + TF_SEC[tf] * 1000 < t:
-            rows = binance.klines(sym, tf, 300)
-            c = [k for k in rows if k["T"] < t]  # só fechados
+            if c and tf == "10s" and t - c[-1]["t"] < 3600 * 1000:
+                novas = binance.klines(sym, tf, 400, start=c[-1]["t"] + 10000)
+                c = (c + [k for k in novas if k["T"] < t])[-400:]
+            else:
+                rows = binance.klines(sym, tf, 300)
+                c = [k for k in rows if k["T"] < t]  # só fechados
             self.cache[key] = c
         return c
 
@@ -162,6 +168,8 @@ class Empresa:
 
     def universo_treino(self, b):
         """Moedas da sessão de estudo: as da especialidade atual + outras sorteadas do departamento."""
+        if config.MOEDA_UNICA:
+            return [config.MOEDA_UNICA]
         if b["dept"] in ("super", "bbrsi", "macd", "stoch", "leitura"):
             pool = list(self.s["majors"]) + list(self.s["memes"])[:10]
         elif b["dept"] == "meme":
@@ -193,6 +201,8 @@ class Empresa:
     def universe(self, bot):
         """Moedas que o bot analisa: a especialidade primeiro e, para os formados, também as outras
         moedas do departamento (menos as que ele aprendeu ao vivo que não dão certo para ele)."""
+        if config.MOEDA_UNICA:
+            return [config.MOEDA_UNICA]
         ok = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"])
         if bot.get("training"):
             estudo = [s for s in (bot.get("coins_estudo") or []) if s in ok]
@@ -526,9 +536,9 @@ class Empresa:
                 if not b["training"] and not self.lado_ok(b, s, ld):
                     continue
                 # no máximo 2 bots no mesmo lado da mesma moeda (não concentra o risco)
-                if sum(1 for p in self.todas_posicoes() if p["s"] == s and p["lado"] == ld) >= config.MAX_POR_MOEDA_LADO:
+                if not config.MOEDA_UNICA and sum(1 for p in self.todas_posicoes() if p["s"] == s and p["lado"] == ld) >= config.MAX_POR_MOEDA_LADO:
                     continue
-                if any(p["s"] == s for p in self.posicoes(b)):  # não repete moeda que ele já opera
+                if not config.MOEDA_UNICA and any(p["s"] == s for p in self.posicoes(b)):  # não repete moeda que ele já opera
                     continue
                 if pode_rapida:
                     nt = leitura_rapida(c, ld)
@@ -632,7 +642,12 @@ class Empresa:
         v = 1 if lado == "long" else -1
         exit_px, why = None, None
         try:
-            m1 = binance.klines(s, "1m", 15)
+            m1c = getattr(self, "_m1", {}).get(s)
+            if m1c and now() - m1c[0] < 3:
+                m1 = m1c[1]
+            else:
+                m1 = binance.klines(s, "1m", 15)
+                self._m1 = getattr(self, "_m1", {}); self._m1[s] = (now(), m1)
         except binance.BinanceError as e:
             self.err(e); return
         for k in m1:

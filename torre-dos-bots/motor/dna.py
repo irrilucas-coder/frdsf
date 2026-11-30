@@ -3,7 +3,7 @@ import random
 
 import config
 
-TF_SEC = {"1m": 60, "3m": 180, "5m": 300, "15m": 900, "1h": 3600}
+TF_SEC = {"10s": 10, "1m": 60, "3m": 180, "5m": 300, "15m": 900, "1h": 3600}
 DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas", "meme": "Memes",
              "super": "Supertrend", "bbrsi": "Bollinger + RSI", "macd": "MACD", "stoch": "Estocástico",
              "leitura": "Leitura de mercado"}
@@ -24,7 +24,17 @@ def make_dna(dept):
     d = _make_dna(dept)
     if getattr(config, "TF_FIXO", None):
         d["tf"] = config.TF_FIXO
+        if config.TF_FIXO == "10s":
+            ajusta_10s(d)
     return d
+
+
+def ajusta_10s(d):
+    """Velas de 10 s mexem bem menos: alvo e stop menores, mais velas de prazo."""
+    for k in ("alvo", "stop", "be"):
+        if d.get(k):
+            d[k] = round(max(0.06, d[k] * 0.3), 3)
+    d["hold"] = int(min(60, d.get("hold", 10) * 2))
 
 
 def _make_dna(dept):
@@ -77,7 +87,7 @@ def mutate(dna):
         if isinstance(v, bool) or not isinstance(v, (int, float)) or v == 0:
             continue
         nv = v * (1 + random.gauss(0, 0.12))
-        d[k] = max(2, round(nv)) if isinstance(v, int) else round(nv, 2)
+        d[k] = max(2, round(nv)) if isinstance(v, int) else round(nv, 3)
     if "emaR" in d and d["emaR"] >= d["emaL"]:
         d["emaL"] = d["emaR"] + 10
     d["ema_t"] = min(200, max(30, d["ema_t"]))

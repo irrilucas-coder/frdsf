@@ -71,12 +71,12 @@ EXCLUDE_BASES = {
 RADAR_REFRESH = 10 * 60
 
 # ---------------------------------------------------------------- Loop e servidor
-CYCLE_SECONDS = 15
+CYCLE_SECONDS = 4
 HOST, PORT = "0.0.0.0", 8080
 DATA_DIR = "data"
 
 # ---------------------------------------------------------------- Entrevista de emprego
-HIST_DAYS = {"1m": 2, "3m": 6, "5m": 14, "15m": 45, "1h": 120}  # histórico usado em cada tempo gráfico
+HIST_DAYS = {"10s": 0.5, "1m": 2, "3m": 6, "5m": 14, "15m": 45, "1h": 120}  # histórico usado em cada tempo gráfico
 HIST_REFRESH = 6 * 3600          # baixa o histórico de novo a cada 6 horas
 INTERVIEW_CANDIDATES = 30        # candidatos por vaga
 INTERVIEW_SPLIT = 0.7            # 70% treino, 30% prova final
@@ -163,7 +163,7 @@ APRENDE_MIN_OPS = 5             # operações ao vivo numa moeda para o bot tira
 DEMO_ZERA_ABAIXO = 10.0         # se o saldo cair abaixo disso (US$), a banca demo reinicia com o saldo inicial
 
 # ---------------- Todos analisam a cada 1 minuto
-TF_FIXO = "1m"                  # todos os bots trabalham no gráfico de 1 minuto (None = cada um escolhe)
+TF_FIXO = "10s"                 # todos os bots trabalham em velas de 10 segundos (None = cada um escolhe)
 
 # ---------------- Várias operações por bot (demo e estágio), sempre em futuros (long e short)
 OPS_POR_BOT = 3                 # cada bot pode ter até 3 operações abertas ao mesmo tempo (no real continua 1)
@@ -171,5 +171,8 @@ MAX_POR_MOEDA_LADO = 3          # no máximo 3 operações no mesmo lado da mesm
 DEMO_MIN_ORDER = 1.5            # menor entrada em demo (margem, como nos futuros)
 
 # ---------------- Sempre operando: quem está sem operação e sem sinal da estratégia entra pela leitura do gráfico de 1 minuto
-LEITURA_RAPIDA = True           # vale para estágio e demo (nunca para testnet/real)
+LEITURA_RAPIDA = False          # desligado: cada bot entra só pela própria estratégia
 LEITURA_RAPIDA_NOTA = 30       # nota mínima da leitura (de 0 a 100) a favor da operação
+
+# ---------------- Moeda única: todos os bots operam e estudam só esta moeda (None = cada um escolhe as suas)
+MOEDA_UNICA = "BTCUSDT"

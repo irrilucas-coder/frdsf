@@ -13,6 +13,7 @@ Cada bot recebe no máximo uma lição a cada 30 minutos, para dar tempo de ver 
 """
 import time
 
+import noticias
 from dna import stats
 
 LICAO_A_CADA = 30 * 60
@@ -82,11 +83,11 @@ def avalia(emp):
             texto = "teve 4 perdas seguidas: saiu da mesa por 15 minutos e foi reestudar"
         elif len(h) >= 6 and len(stops_rapidos) / len(h) >= 0.5:
             antes = d["stop"]
-            d["stop"] = round(min(2.5, d["stop"] * 1.15), 2)
+            d["stop"] = round(min(2.5, d["stop"] * 1.15), 3)
             texto = f"estava sendo estopado rápido demais: stop de {antes}% para {d['stop']}%"
         elif len(h) >= 6 and len(por_tempo) / len(h) >= 0.5:
             antes = d["alvo"]
-            d["alvo"] = round(max(0.3, d["alvo"] * 0.85), 2)
+            d["alvo"] = round(max(0.06, d["alvo"] * 0.85), 3)
             d["hold"] = min(40, d.get("hold", 10) + 2)
             texto = f"muitas saídas por tempo: alvo de {antes}% para {d['alvo']}% e mais {2} candles de prazo"
         elif b.get("lado") == "ambos" and len(lados) == 2:
@@ -124,4 +125,16 @@ def avalia(emp):
     m["ts"], m["resumo"], m["notas"] = agora, resumo, notas
     m["avaliados"] = len(bots)
     m["licoes"] = (m.get("licoes", []) + licoes)[-40:]
+    # notícias: o Mestre busca o tempo todo e repassa as novas para a equipe
+    noticias.iniciar()
+    ult = noticias.ultimas(8)
+    novas = [n for n in ult if n["ts"] > m.get("noticias_ts", 0)]
+    if ult:
+        m["noticias"] = ult
+        m["noticias_ts"] = max(n["ts"] for n in ult)
+    for n in reversed(novas[:3]):
+        try:
+            emp.news(f"Mestre repassa ({n['fonte']}): {n['titulo']}")
+        except Exception:
+            pass
     return licoes

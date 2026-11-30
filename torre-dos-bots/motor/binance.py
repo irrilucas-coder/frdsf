@@ -61,7 +61,40 @@ def get(path, params=None, timeout=15):
     raise BinanceError(last_err)
 
 
+def _klines_1s(symbol, start, fim):
+    out = []
+    while start < fim:
+        rows = get("/api/v3/klines", {"symbol": symbol, "interval": "1s", "limit": 1000, "startTime": int(start)})
+        if not rows:
+            break
+        out += rows
+        start = rows[-1][0] + 1000
+        if len(rows) < 1000:
+            break
+    return out
+
+
+def klines_10s(symbol, limit=100, start=None):
+    """Velas de 10 segundos: a Binance não tem esse tempo gráfico, então junta 10 velas de 1 s (Spot)."""
+    agora = int(time.time() * 1000)
+    ini = (int(start) if start is not None else agora - (limit + 1) * 10000) // 10000 * 10000
+    fim = min(agora, ini + (limit + 1) * 10000)
+    velas = {}
+    for r in _klines_1s(symbol, ini, fim):
+        b = r[0] // 10000 * 10000
+        k = velas.get(b)
+        o, h, l, c, v, qv, tb = float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5]), float(r[7]), float(r[9])
+        if k is None:
+            velas[b] = {"t": b, "o": o, "h": h, "l": l, "c": c, "v": v, "qv": qv, "T": b + 9999, "tb": tb}
+        else:
+            k["h"] = max(k["h"], h); k["l"] = min(k["l"], l); k["c"] = c
+            k["v"] += v; k["qv"] += qv; k["tb"] += tb
+    return [velas[b] for b in sorted(velas)][:limit]
+
+
 def klines(symbol, interval, limit=100, start=None):
+    if interval == "10s":
+        return klines_10s(symbol, limit, start)
     p = {"symbol": symbol, "interval": interval, "limit": limit}
     if start is not None:
         p["startTime"] = int(start)

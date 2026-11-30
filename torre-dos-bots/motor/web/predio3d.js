@@ -126,7 +126,27 @@ function addDesk(andar,x,z,y,gold,sc){
   // plaquinha com o nome do bot na frente da mesa
   const pl=canvasTex(512,96); pl.ctx.fillStyle=gold?'#3b2615':'#5c3a22'; pl.ctx.fillRect(0,0,512,96); pl.tex.needsUpdate=true;
   plane(1.3,0.24,new T.MeshBasicMaterial({map:pl.tex}),0,0.52,0.58,0,g);
-  (desks[andar]=desks[andar]||[]).push({x:x-0.42*sc,z:z-0.82*sc,mon:Object.assign(mon,{mat}),plate:pl,gold,occ:null});
+  cadeiraGamer(x-0.42*sc,y+0.17,z-0.82*sc-0.08,(desks[andar]||[]).length+andar);
+  (desks[andar]=desks[andar]||[]).push({cx:x,x:x-0.42*sc,z:z-0.82*sc,mon:Object.assign(mon,{mat}),plate:pl,gold,occ:null});
+}
+// cadeira gamer atrás de cada mesa (peças e materiais compartilhados: leve para o celular)
+let CG=null;
+const CORES_CG=['#ff3b5c','#2ee6ff','#3ddc97','#b26bff','#ffcc4d','#ff8a3d'];
+function cadeiraGamer(x,y,z,k){
+  if(!CG){ CG={preto:new T.MeshPhongMaterial({color:'#15161c',shininess:60,specular:0x333333}),
+    cor:CORES_CG.map(c=>new T.MeshPhongMaterial({color:c,shininess:80})),
+    assento:new T.BoxGeometry(0.72,0.14,0.66),encosto:new T.BoxGeometry(0.7,1.15,0.14),faixa:new T.BoxGeometry(0.16,1.0,0.02),
+    cabeca:new T.BoxGeometry(0.42,0.2,0.1),haste:new T.CylinderGeometry(0.05,0.05,0.32,8),base:new T.CylinderGeometry(0.34,0.34,0.05,5),
+    braco:new T.BoxGeometry(0.08,0.06,0.46)}; }
+  const g=new T.Group(); g.position.set(x,y,z); scene.add(g); const cor=CG.cor[k%CG.cor.length];
+  const add=(geo,mat,px,py,pz)=>{ const m=new T.Mesh(geo,mat); m.position.set(px,py,pz); g.add(m); return m; };
+  add(CG.base,CG.preto,0,0.05,0); add(CG.haste,CG.preto,0,0.24,0);
+  add(CG.assento,CG.preto,0,0.44,0);
+  add(CG.encosto,CG.preto,0,1.02,-0.36).rotation.x=-0.08;
+  add(CG.faixa,cor,0,1.0,-0.28).rotation.x=-0.08;
+  add(CG.cabeca,cor,0,1.5,-0.33);
+  add(CG.braco,cor,-0.4,0.66,0); add(CG.braco,cor,0.4,0.66,0);
+  return g;
 }
 // andares que recebem mais gente (laboratório e primeiros cargos): 3 fileiras de 14 mesas = 42 lugares
 const DENSO_X=Array.from({length:14},(_,k)=>-13.3+k*1.75), DENSO_Z=[-3.7,-0.9,1.9];
@@ -321,16 +341,56 @@ function robotMesh(color,dark){
 // o Mestre: robô grande e dourado na Central de dados, observa e avalia todos
 let mestre=null;
 function buildMestre(){
-  const r=robotMesh('#ffcc4d','#b8860b'); r.g.scale.setScalar(1.9); r.crown.visible=true; r.ring.visible=true;
+  const r=robotMesh('#ffcc4d','#b8860b'); r.g.scale.setScalar(1.35); r.crown.visible=true; r.ring.visible=true;
   r.eyeMat.color.set('#ffe9a8'); r.tipMat.color.set('#ffcc4d');
-  r.g.position.set(9.5,yOf(1)+0.17,2.6); r.g.rotation.y=-0.35; scene.add(r.g);
-  const tag=document.createElement('div'); tag.className='tag3d'; tag.innerHTML='<b style="color:#ffcc4d">MESTRE</b> <span>avaliando</span>'; overlay.appendChild(tag);
-  mestre={m:r,tag};
+  r.g.position.set(9.5,yOf(1)+0.17,AISLE_Z); scene.add(r.g);
+  const tag=document.createElement('div'); tag.className='tag3d mestre'; tag.innerHTML='<b style="color:#ffcc4d">MESTRE</b>'; overlay.appendChild(tag);
+  mestre={m:r,tag,andar:1,alvoAndar:1,x:9.5,z:AISLE_Z,tx:9.5,st:'escolhe',wait:0,idx:0,fala:'',quem:null,visitas:0};
 }
-function stepMestre(t){
-  if(!mestre) return; const r=mestre.m;
-  r.head.rotation.y=Math.sin(t*0.5)*0.7;                // olha a sala inteira
-  r.arms[1].rotation.x=-0.6+Math.sin(t*1.3)*0.25;       // gesticula ensinando
+function esc3(t){ return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+function trunca(t,n){ t=String(t||''); return t.length>n?t.slice(0,n-1)+'…':t; }
+// o que o Mestre fala na mesa: a lição do bot, a nota dele ou uma notícia do mercado
+function falaMestre(o){
+  const m=(S&&S.mestre)||{}, b=o.d, agora=S?S.ts:Date.now()/1000;
+  const lic=(m.licoes||[]).slice().reverse().find(l=>l.id===b.id&&agora-l.ts<4*3600);
+  mestre.visitas++;
+  const nots=m.noticias||[];
+  if(lic) return 'ensinando: '+lic.texto;
+  if(nots.length&&mestre.visitas%2===0) return '📰 '+nots[(mestre.visitas/2|0)%nots.length].titulo;
+  const ms=b.mestre;
+  if(ms&&ms.nota&&ms.nota!=='–') return `nota ${ms.nota} · acerto ${Math.round((ms.wr||0)*100)}% · ${ms.nota<'C'?'continue assim!':'vamos corrigir os erros'}`;
+  if(b.pos) return `acompanhando a operação ${b.pos.lado==='short'?'▼ venda':'▲ compra'}`;
+  return m.resumo?trunca(m.resumo,90):'conferindo a estratégia';
+}
+function stepMestre(t,dt){
+  if(!mestre) return; const r=mestre.m, M=mestre;
+  let moving=false;
+  const walk=(tx,tz)=>{ const dx=tx-M.x, dz=tz-M.z, d=Math.hypot(dx,dz); if(d<0.05) return true;
+    const s=Math.min(d,3.2*dt); M.x+=dx/d*s; M.z+=dz/d*s; r.g.rotation.y=Math.atan2(dx,dz); moving=true; return false; };
+  if(M.st==='escolhe'){
+    // percorre todas as mesas ocupadas, andar por andar, sem folga
+    const lista=[...robots.values()].filter(o=>o.desk&&o.state==='idle').sort((a,b)=>a.andar-b.andar||a.desk.cx-b.desk.cx);
+    if(lista.length){ const o=lista[M.idx%lista.length]; M.idx++; M.quem=o; M.alvoAndar=o.andar; M.tx=o.desk.cx;
+      M.st=o.andar===M.andar?'anda':'paraElevador'; M.fala='indo até '+o.d.name; }
+  }
+  else if(M.st==='anda'){ if(walk(M.tx,AISLE_Z)){ M.st='visita'; M.wait=5.5; M.fala=M.quem?falaMestre(M.quem):''; } }
+  else if(M.st==='paraElevador'){ if(walk(DOOR_X,AISLE_Z)){ M.st='elevador'; M.x=LIFT_X; M.z=0; } }
+  else if(M.st==='elevador'){
+    const ty=yOf(M.alvoAndar)+0.17, cy=r.g.position.y, d=ty-cy;
+    if(Math.abs(d)<0.05){ M.andar=M.alvoAndar; M.x=DOOR_X; M.z=AISLE_Z; M.st='anda'; }
+    else r.g.position.y=cy+Math.sign(d)*Math.min(Math.abs(d),8*dt);
+  }
+  else if(M.st==='visita'){ M.wait-=dt; r.g.rotation.y+=(Math.PI-r.g.rotation.y)*Math.min(1,dt*5);
+    if(M.quem&&M.quem.m) M.quem.m.head.rotation.y=0;   // o bot olha para o Mestre
+    if(M.wait<=0) M.st='escolhe'; }
+  if(M.st!=='elevador') r.g.position.y=yOf(M.andar)+0.17;
+  r.g.position.x=M.x; r.g.position.z=M.z;
+  const ph=t*8, sw=moving?Math.sin(ph)*0.6:0;
+  r.legs[0].rotation.x=sw; r.legs[1].rotation.x=-sw;
+  r.arms[0].rotation.x=moving?-sw:0;
+  r.arms[1].rotation.x=moving?sw:M.st==='visita'?-1.1+Math.sin(t*2.2)*0.35:0;   // gesticula ensinando
+  r.head.rotation.y=moving?0:Math.sin(t*0.8)*0.2;
+  r.head.position.y=1.55+(moving?Math.abs(Math.sin(ph))*0.05:0);
   r.chest.material.color.set(Math.sin(t*3)>0?'#ffcc4d':'#fff3c4');
   r.ring.rotation.z=t*0.4;
 }
@@ -564,11 +624,11 @@ function step(o,dt){
     if(Math.abs(d)<0.05){ r.g.position.y=ty; o.andar=o.target; o.x=DOOR_X; o.z=AISLE_Z; chooseSpot(o); o.state='walk'; }
     else r.g.position.y=cy+Math.sign(d)*Math.min(Math.abs(d),7*dt);
   }
-  if(o.state!=='lift') r.g.position.y=yOf(o.andar)+0.17;
+  const seated=o.state==='idle'&&o.seatGoal, busy=seated;  // na mesa está sempre trabalhando
+  if(o.state!=='lift') r.g.position.y=yOf(o.andar)+0.17+(seated?0.12:0);
   r.g.position.x=o.x; r.g.position.z=o.z;
   const sw=moving?Math.sin(o.phase)*0.6:0;
-  r.legs[0].rotation.x=sw; r.legs[1].rotation.x=-sw;
-  const seated=o.state==='idle'&&o.seatGoal, busy=seated;  // na mesa está sempre trabalhando
+  r.legs[0].rotation.x=seated?-1.45:sw; r.legs[1].rotation.x=seated?-1.45:-sw;
   r.arms[0].rotation.x=moving?-sw:busy?-1.0+Math.sin(o.phase*1.7)*0.12:seated?-0.5:0;
   r.arms[1].rotation.x=moving?sw:busy?-1.0+Math.cos(o.phase*1.9)*0.12:seated?-0.5:0;
   // respiração e cabeça viva, estilo animação
@@ -592,9 +652,10 @@ const br=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2).replace('.',',');
 let tmp=null;  // vetor reaproveitado (criado no init, quando o three.js já carregou)
 function placeTags(){
   const w=el.clientWidth, h=el.clientHeight, cam=camera.position;
-  if(mestre){ const g=mestre.m.g; tmp.set(g.position.x,g.position.y+4.6,g.position.z); const dist=tmp.distanceTo(cam); tmp.project(camera);
+  if(mestre){ const g=mestre.m.g; tmp.set(g.position.x,g.position.y+3.4,g.position.z); const dist=tmp.distanceTo(cam); tmp.project(camera);
     if(tmp.z<1&&dist<90){ mestre.tag.style.display=''; mestre.tag.style.transform=`translate(-50%,-100%) translate(${(tmp.x*.5+.5)*w}px,${(-tmp.y*.5+.5)*h}px)`;
-      const m=S&&S.mestre, n=m&&m.licoes?m.licoes.length:0, txt=`<b style="color:#ffcc4d">MESTRE</b> <span>${n?n+' lições':'avaliando'}</span>`;
+      mestre.tag.style.zIndex='2000';
+      const q=mestre.quem, txt=`<b style="color:#ffcc4d">MESTRE</b>${q&&mestre.st==='visita'?` → <b>${esc3(q.d.name)}</b><i>${esc3(trunca(mestre.fala,95))}</i>`:` <span>${esc3(mestre.fala||'avaliando')}</span>`}`;
       if(mestre.tag._h!==txt){ mestre.tag.innerHTML=txt; mestre.tag._h=txt; } }
     else mestre.tag.style.display='none'; }
   for(const o of robots.values()){
@@ -623,7 +684,7 @@ function animate(now){
     camera.position.lerpVectors(fly.p0,fly.p1,e); controls.target.lerpVectors(fly.t0,fly.t1,e); if(fly.t>=1) fly=null; }
   controls.update();
   for(const o of robots.values()) step(o,dt);
-  stepMestre(t);
+  stepMestre(t,dt);
   if(poolCtx){ const c=poolCtx; const g=c.createLinearGradient(0,0,256,128); g.addColorStop(0,'#1fb5e8'); g.addColorStop(1,'#0b6fb0'); c.fillStyle=g; c.fillRect(0,0,256,128);
     c.strokeStyle='rgba(255,255,255,.35)'; c.lineWidth=2; for(let k=0;k<9;k++){ c.beginPath(); for(let x=0;x<=256;x+=8){ const y=k*15+Math.sin(x/18+t*1.6+k)*3; x?c.lineTo(x,y):c.moveTo(x,y);} c.stroke(); }
     poolTex.needsUpdate=true; }
