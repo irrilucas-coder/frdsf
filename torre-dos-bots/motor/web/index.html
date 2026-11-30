@@ -159,6 +159,8 @@ th.r,td.r{text-align:right}
   </header>
 
   <section class="kpis" aria-label="Resumo da empresa">
+    <div class="kpi"><span>Clima do mercado</span><b id="kClima">–</b></div>
+    <div class="kpi"><span>Seu capital</span><b id="kCap">–</b></div>
     <div class="kpi"><span>Operações</span><b id="kOps">0</b></div>
     <div class="kpi"><span>Acerto geral</span><b id="kWr">–</b></div>
     <div class="kpi"><span>Resultado demo + testnet</span><b id="kPnl">$0.00</b></div>
@@ -170,7 +172,7 @@ th.r,td.r{text-align:right}
 
   <div class="ticker" id="ticker" aria-label="Preços das moedas do radar"></div>
 
-  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Só trabalha aqui quem passou na entrevista de emprego com o histórico real. Cada entrada e saída usa o preço real da Binance no momento, já descontando 0,1% de taxa em cada lado. Ainda nenhuma ordem é enviada: a Gerência e a Diretoria também operam no papel até ligarmos a Testnet e a sua conta.</p>
+  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Só trabalha aqui quem passou na entrevista de emprego com o histórico real, e só no clima de mercado certo para a sua estratégia. Cada entrada e saída usa o preço real da Binance no momento, já descontando 0,1% de taxa em cada lado. Ainda nenhuma ordem é enviada: a Gerência e a Diretoria também operam no papel até ligarmos a Testnet e a sua conta.</p>
 
   <div class="main">
     <div class="stage">
@@ -232,6 +234,16 @@ th.r,td.r{text-align:right}
       </section>
 
       <section class="card">
+        <h2>Clima do mercado</h2>
+        <div id="climaBox"></div>
+      </section>
+
+      <section class="card">
+        <h2>Seu capital</h2>
+        <div id="capBox"></div>
+      </section>
+
+      <section class="card">
         <h2>Entrevistas de emprego</h2>
         <p class="note" style="margin:0 0 10px">Cada vaga recebe 30 candidatos. Eles operam no histórico real da Binance: precisam dar lucro nos primeiros 70% e passar numa prova final com os últimos 30%, que não entram na escolha. Se ninguém passar, a vaga fica aberta e a empresa tenta de novo em 30 minutos.</p>
         <div class="stats" id="entStats"></div>
@@ -248,7 +260,7 @@ th.r,td.r{text-align:right}
         <h2>Radar de moedas</h2>
         <div class="tbl">
           <table>
-            <thead><tr><th>Moeda</th><th class="r">Preço</th><th class="r">24h</th><th class="r">Volume</th><th>Status</th></tr></thead>
+            <thead><tr><th>Moeda</th><th class="r">Preço</th><th class="r">24h</th><th class="r">Volume</th><th>Clima</th><th>Status</th></tr></thead>
             <tbody id="radarBody"></tbody>
           </table>
         </div>
@@ -301,9 +313,15 @@ const DEPTS={
   brk:  {name:'Rompimento',color:'#ff9f43', dark:'#bd6416'},
   hunt: {name:'Caçadores de moedas novas',color:'#ff7ac8', dark:'#b8417f'},
 };
-const BLOCK_TXT={auth:'Aguardando sua autorização',meta:'Meta batida: expediente encerrado até amanhã',limite:'Perda máxima do dia atingida: parado até amanhã',
-  pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda da empresa atingido'};
-const BLOCK_TAG={auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO HOJE'};
+const BLOCK_TXT={clima:'Estudando: o clima do mercado não é o dele agora',reciclagem:'Em reciclagem: a estratégia não está funcionando no mercado recente',
+  descanso:'Descansando depois da última operação',cota:'Já fez as entradas permitidas hoje',fila:'Na fila: o limite de operações abertas ao mesmo tempo foi atingido',
+  auth:'Aguardando sua autorização',meta:'Meta batida: expediente encerrado até amanhã',limite:'Perda máxima do dia atingida: parado até amanhã',
+  pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda do capital atingido'};
+const CLIMA_TXT={alta:'Alta',queda:'Queda',lateral:'Lateral',agitado:'Agitado'};
+const CLIMA_COL={alta:'#3ddc97',queda:'#ff6b7a',lateral:'#8fb6ff',agitado:'#ffb86b'};
+const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta']};
+const STUDY=new Set(['clima','reciclagem','cota']);
+const BLOCK_TAG={clima:'ESTUDANDO',reciclagem:'RECICLAGEM',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
 const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores'};
 const DNA_LBL={hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
   rsi:'RSI (período)',compra:'Compra quando o RSI volta acima de',venda:'Vende quando o RSI passa de',canal:'Canal de rompimento (candles)',
@@ -395,7 +413,10 @@ function step(v,dt){
     case 'walk':
       if(v.inTrade){ goTrade(v); break; }
       if(walkTo(v,v.tx,dt)){ v.wait-=dt; if(v.wait<=0){ const r=Math.random();
-        v.tx=r<.15?rnd(626,708):(r<.25&&v.floor>0)?rnd(900,920):randX(); v.wait=rnd(2,6); } }
+        if(STUDY.has(v.d.block)) v.tx=rnd(600,850);
+        else if(v.d.block==='descanso') v.tx=v.floor===0?rnd(800,860):rnd(905,925);
+        else v.tx=r<.15?rnd(626,708):(r<.25&&v.floor>0)?rnd(900,920):randX();
+        v.wait=rnd(2,6); } }
       break;
     case 'toDesk': if(walkTo(v,v.tx,dt)) v.state='trade'; break;
     case 'trade': v.moving=false; break;
@@ -646,7 +667,7 @@ function draw(t){
     let tag=null, tagC='#b9bfdc', bg=null;
     const p=v.d.pos, blk=v.d.block;
     if(v.state==='trade'&&p){ tag=base(p.s)+(p.mode==='real'?' · REAL':''); tagC=p.mode==='real'?'#ffcc4d':colorOf(p.s); bg='#0b0e1f'; }
-    else if(v.state==='walk'&&blk&&v.floor>=TESTNET_F){ tag=BLOCK_TAG[blk]; tagC=blk==='auth'?'#ffcc4d':blk==='meta'?'#3ddc97':'#ffb86b'; bg=blk==='auth'?'#2a210c':'#0b0e1f'; }
+    else if(v.state==='walk'&&blk&&BLOCK_TAG[blk]){ tag=BLOCK_TAG[blk]; tagC=blk==='auth'?'#ffcc4d':blk==='meta'?'#3ddc97':STUDY.has(blk)?'#8fb6ff':'#ffb86b'; bg=blk==='auth'?'#2a210c':'#0b0e1f'; }
     if(tag){ const tw=ctx.measureText(tag).width+8; ctx.fillStyle=bg; ctx.fillRect(v.x-tw/2,y0-13,tw,11); ctx.fillStyle=tagC; ctx.fillText(tag,v.x,y0-4.5); }
     else { ctx.fillStyle='rgba(185,191,220,.75)'; ctx.fillText(String(v.id).padStart(2,'0'),v.x,y0-3); }
     if(v.id===selectedId){ ctx.fillStyle='#ffcc4d'; const ay=y0-(tag?17:13); ctx.beginPath(); ctx.moveTo(v.x-5,ay-6); ctx.lineTo(v.x+5,ay-6); ctx.lineTo(v.x,ay); ctx.closePath(); ctx.fill(); }
@@ -686,12 +707,12 @@ function renderAuth(b){
   if(b.auth==='pending'){
     d.innerHTML=`<p><b>${esc(b.name)} chegou à Diretoria.</b> Ele só opera com dinheiro real depois da sua autorização.</p>
       <div class="fields">
-        <label for="authAmt">Valor por entrada (US$)<input id="authAmt" type="number" min="6" max="10" step="0.5" value="${b.limits.amt}"></label>
+        <label for="authAmt">Valor máximo por entrada (US$)<input id="authAmt" type="number" min="6" max="${(S.capital.ini/4).toFixed(0)}" step="0.5" value="${b.limits.amt}"></label>
         <label for="authGoal">Meta de lucro do dia (US$)<input id="authGoal" type="number" min="0.2" max="5" step="0.1" value="${b.limits.goal}"></label>
         <label for="authLoss">Perda máxima do dia (US$)<input id="authLoss" type="number" min="0.2" max="3" step="0.1" value="${b.limits.loss}"></label>
       </div>
       <button class="btn gold" id="authGo">Autorizar operação real</button>
-      <small id="authMsg">Nesta fase a Diretoria ainda opera no papel. A conexão com a sua conta vem depois da etapa da Testnet.</small>`;
+      <small id="authMsg">O tamanho real de cada entrada é calculado para arriscar no máximo $${S.capital.risco_op.toFixed(2)} por operação. Nesta fase a Diretoria ainda opera no papel; a conexão com a sua conta vem depois da Testnet.</small>`;
     box.append(d);
     $('authGo').addEventListener('click',async()=>{
       $('authGo').disabled=true;
@@ -705,7 +726,7 @@ function renderAuth(b){
   }
 }
 function renderCard(){
-  const v=sel(); if(!v) return; const b=v.d;
+  const v=sel(); if(!v){ $('bName').textContent='Ninguém ainda'; $('bRole').textContent='As vagas estão em entrevista. Os bots aprovados aparecem aqui.'; return; } const b=v.d;
   const fl=FLOORS[b.floor], s=b.stats;
   portrait(v);
   $('bName').textContent=b.name;
@@ -770,9 +791,36 @@ function renderRadar(){
   const body=$('radarBody'); body.innerHTML='';
   for(const r of S.radar){
     const tr=document.createElement('tr');
-    tr.innerHTML=`<td class="n"><span class="dot" style="background:${colorOf(r.s)}"></span>${esc(r.base)}${r.nova?' <span style="color:#ff7ac8;font-size:10px">NOVA</span>':''}</td><td class="r">$${fmtP(S.prices[r.s]||r.p)}</td><td class="r ${r.chg>=0?'up':'down'}">${r.chg>=0?'+':''}${r.chg.toFixed(2)}%</td><td class="r">$${(r.vol/1e6).toFixed(0)}M</td><td class="b ${r.ok?'ok-t':'no-t'}">${r.ok?'Aprovada':'Bloqueada: '+esc(r.why)}</td>`;
+    tr.innerHTML=`<td class="n"><span class="dot" style="background:${colorOf(r.s)}"></span>${esc(r.base)}${r.nova?' <span style="color:#ff7ac8;font-size:10px">NOVA</span>':''}</td><td class="r">$${fmtP(S.prices[r.s]||r.p)}</td><td class="r ${r.chg>=0?'up':'down'}">${r.chg>=0?'+':''}${r.chg.toFixed(2)}%</td><td class="r">$${(r.vol/1e6).toFixed(0)}M</td><td class="b" style="color:${CLIMA_COL[S.climas[r.s]]||'var(--muted)'}">${CLIMA_TXT[S.climas[r.s]]||'–'}</td><td class="b ${r.ok?'ok-t':'no-t'}">${r.ok?'Aprovada':'Bloqueada: '+esc(r.why)}</td>`;
     body.append(tr);
   }
+}
+function renderClima(){
+  const c=S.clima, d=S.clima_det||{};
+  const k=$('kClima'); k.textContent=CLIMA_TXT[c]||'–'; k.style.color=CLIMA_COL[c]||'';
+  const desc={alta:'BTC acima da média de 200 horas e subindo. Todos os departamentos podem trabalhar, sempre esperando o sinal certo.',
+    queda:'BTC abaixo da média de 200 horas e caindo. Na conta Spot só se ganha comprando, então ninguém compra: os bots estudam até o mercado virar.',
+    lateral:'BTC sem direção clara. Cada departamento só opera as moedas que estão no clima dele: Tendência e Caçadores nas que estão em alta, Reversão e Rompimento nas que estão em alta ou de lado.',
+    agitado:'Volatilidade bem acima do normal. Ninguém abre operação até o mercado acalmar.'}[c]||'';
+  const lib=Object.keys(DEPTS).map(dp=>{ const ok=c!=='queda'&&c!=='agitado'&&S.radar.some(r=>r.ok&&PERMITIDO[dp].includes(S.climas[r.s]));
+    return `<div><span>${DEPT_SHORT[dp]}</span><b class="${ok?'up':'down'}" style="font-size:13px">${ok?'Pode operar':'Estudando'}</b></div>`; }).join('');
+  $('climaBox').innerHTML=`<p style="margin:0 0 8px"><b style="color:${CLIMA_COL[c]}">${CLIMA_TXT[c]||'Lendo o mercado…'}</b> · ${desc}</p>
+    ${d.m200?`<p class="note" style="margin:0 0 10px">BTC ${fmtP(d.preco)} · média 50h ${fmtP(d.m50)} · média 200h ${fmtP(d.m200)} · volatilidade ${d.atr}% (normal ${d.atr_normal}%)</p>`:''}
+    <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0">${lib}</div>`;
+}
+function renderCapital(){
+  const k=S.capital, used=x=>Math.min(100,Math.max(0,-x));
+  const kc=$('kCap'); kc.textContent='$'+k.atual.toFixed(2); kc.className=k.atual>=k.ini?'up':'down';
+  const row=(t,val,lim,pct)=>`<div><small>${t}</small>${val} <span style="color:var(--muted)">/ ${lim}</span><div class="bar"><i style="width:${Math.max(0,Math.min(100,pct))}%;background:${pct>70?'var(--down)':'var(--up)'}"></i></div></div>`;
+  $('capBox').innerHTML=`<p style="margin:0 0 10px">Capital de <b>$${k.ini.toFixed(2)}</b>. Hoje está em <b class="${k.atual>=k.ini?'up':'down'}">$${k.atual.toFixed(2)}</b>.
+    ${k.piso_atingido?'<b class="down">O capital bateu no piso e todo o dinheiro real está parado esperando você.</b>':''}</p>
+    <div class="req" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+      ${row('Perda real hoje',money(k.dia),'−$'+k.lim_dia.toFixed(2),used(k.dia)/k.lim_dia*100)}
+      ${row('Perda real na semana',money(k.semana),'−$'+k.lim_semana.toFixed(2),used(k.semana)/k.lim_semana*100)}
+      ${row('Distância do piso','$'+(k.atual-k.piso).toFixed(2),'piso $'+k.piso.toFixed(2),(1-(k.atual-k.piso)/(k.ini-k.piso))*100)}
+      ${row('Operações reais abertas',k.abertas,k.max_abertas,k.abertas/k.max_abertas*100)}
+    </div>
+    <p class="note" style="margin:10px 0 0">Cada operação real arrisca no máximo <b>$${k.risco_op.toFixed(2)}</b>: o tamanho da entrada é calculado pelo stop. No pior cenário, o sistema para sozinho depois de perder $${(k.ini-k.piso).toFixed(2)} e só volta com a sua autorização.</p>`;
 }
 function renderVagas(){
   const e=S.ent;
@@ -796,7 +844,10 @@ function renderGuard(){
     ['Perda máxima do dia por bot','Chegou ao limite, o bot para até o dia seguinte.',`${n('limite')} parado(s)`,n('limite')>0],
     ['Perdas seguidas','Depois de 3 perdas seguidas, o bot faz uma pausa de 30 minutos.',`${n('pausa')} em pausa`,n('pausa')>0],
     ['Mercado em pânico','Se o BTC cair mais de 1,2% em 5 minutos, ninguém abre operação nova por 10 minutos.',S.panic?'Entradas pausadas':'Normal',S.panic],
-    ['Limite de perda da empresa',`Se a perda real somada passar de $${S.cfg.company_loss.toFixed(2)} no dia, a Diretoria para até amanhã.`,`Hoje ${money(S.c.real_day)}`,S.company_stop],
+    ['Clima do mercado','Cada departamento só compra no clima em que sabe trabalhar. Em queda ou agitação, todos estudam.',CLIMA_TXT[S.clima]||'–',S.clima==='queda'||S.clima==='agitado'],
+    ['Disciplina',`Descanso depois de cada operação, no máximo ${S.cfg.max_trades} entradas por bot por dia e até ${S.cfg.max_open_demo} operações abertas ao mesmo tempo.`,`${S.bots.filter(b=>b.block==='descanso').length} descansando`,false],
+    ['Reciclagem diária','Todo dia cada bot é testado de novo no mercado recente. Quem reprovar volta a estudar; 3 reprovações seguidas e ele é desligado.',`${S.bots.filter(b=>b.training).length} em reciclagem`,S.bots.some(b=>b.training)],
+    ['Proteção do capital',`Perda real máxima de $${S.capital.lim_dia.toFixed(2)} por dia e $${S.capital.lim_semana.toFixed(2)} por semana. Abaixo de $${S.capital.piso.toFixed(2)}, tudo para.`,`Hoje ${money(S.capital.dia)}`,S.company_stop||S.capital.piso_atingido],
     ['Radar','Bloqueia moedas sem volume, com spread alto, listadas há pouco ou com movimento extremo.',`${S.radar.filter(r=>!r.ok).length} bloqueada(s)`,false],
   ];
   const ul=$('prot'); ul.innerHTML='';
@@ -825,7 +876,7 @@ function renderTop(){
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderLive(){

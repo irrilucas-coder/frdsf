@@ -24,6 +24,7 @@ sys.path.insert(0, os.getcwd())
 import config  # noqa: E402
 import entrevista  # noqa: E402
 import radar  # noqa: E402
+import regime  # noqa: E402
 from dna import DEPT_NAME, make_dna, stats  # noqa: E402
 from simulador import simular  # noqa: E402
 
@@ -84,7 +85,8 @@ def main():
         t_bot = []
         for s in universo[dept]:
             c = hist_total.get(s, dna["tf"])
-            t_bot += [t for t in simular(dept, dna, c) if t["t"] >= corte]
+            perm = regime.permitidos(dept, c, entrevista.climas(hist_total, s), entrevista.climas(hist_total, "BTCUSDT"))
+            t_bot += [t for t in simular(dept, dna, c, permitido=perm) if t["t"] >= corte]
         por_dept.setdefault(dept, []).extend(t_bot)
         todos += t_bot
         por_bot.append(sum(t["pnl"] for t in t_bot))

@@ -47,14 +47,13 @@ DEMOTE_LAST, DEMOTE_PF, DEMOTE_MIN = 10, 0.75, 6
 FIRE_MIN_TRADES, FIRE_PF, FIRE_PNL = 14, 0.6, -0.9
 
 # ---------------------------------------------------------------- Proteção (Gerência e Diretoria)
-DEFAULT_GOAL = 1.0       # meta de lucro do dia por bot (US$)
-DEFAULT_LOSS = 0.5       # perda máxima do dia por bot (US$)
+DEFAULT_GOAL = 0.6       # meta de lucro do dia por bot (US$)
+DEFAULT_LOSS = 0.3       # perda máxima do dia por bot (US$)
 STREAK_PAUSE = 3         # perdas seguidas que disparam a pausa
 PAUSE_SECONDS = 30 * 60
 PANIC_DROP = -1.2        # queda do BTC (%) em PANIC_WINDOW minutos que pausa novas entradas
 PANIC_WINDOW = 5
 PANIC_SECONDS = 10 * 60
-COMPANY_DAILY_LOSS = 3.0 # perda real somada no dia que para a Diretoria
 TZ_OFFSET_HOURS = -3     # horário de Brasília, para virar o dia
 
 # ---------------------------------------------------------------- Radar de moedas
@@ -77,13 +76,31 @@ HOST, PORT = "0.0.0.0", 8080
 DATA_DIR = "data"
 
 # ---------------------------------------------------------------- Entrevista de emprego
-HIST_DAYS = {"5m": 12, "15m": 30, "1h": 75}   # histórico usado em cada tempo gráfico
+HIST_DAYS = {"5m": 20, "15m": 60, "1h": 150}  # histórico usado em cada tempo gráfico
 HIST_REFRESH = 6 * 3600          # baixa o histórico de novo a cada 6 horas
 INTERVIEW_CANDIDATES = 30        # candidatos por vaga
 INTERVIEW_SPLIT = 0.7            # 70% treino, 30% prova final
-INTERVIEW_MIN_TRADES = 10        # operações mínimas no treino
+INTERVIEW_MIN_TRADES = 8         # operações mínimas no treino
 INTERVIEW_PF = 1.2               # profit factor mínimo no treino
 INTERVIEW_TEST_MIN = 3           # operações mínimas na prova final
 INTERVIEW_RETRY = 30 * 60        # vaga sem aprovado: tenta de novo depois disso
 INTERVIEWS_PER_CYCLE = 2         # entrevistas por ciclo (para o painel não travar)
 N_INTERVIEW_COINS = 6            # moedas usadas na entrevista
+
+# ---------------------------------------------------------------- Seu capital (dinheiro real)
+CAPITAL = 40.0                  # quanto você vai colocar na Binance (US$)
+RISK_PER_TRADE_PCT = 0.5        # perda máxima de UMA operação: 0,5% do capital ($0,20 com $40)
+DAILY_LOSS_PCT = 2.0            # a empresa para o dinheiro real no dia se perder 2% ($0,80)
+WEEKLY_LOSS_PCT = 5.0           # ... e na semana se perder 5% ($2,00)
+FLOOR_PCT = 90.0                # se o capital cair abaixo de 90% ($36), tudo para e espera você
+MAX_OPEN_REAL = 2               # no máximo 2 operações reais ao mesmo tempo
+MIN_ORDER = 6.0                 # menor entrada (a Binance exige cerca de $5)
+
+# ---------------------------------------------------------------- Disciplina dos bots
+MAX_OPEN_DEMO = 8               # operações abertas ao mesmo tempo nos andares de demo e Testnet
+REST_CANDLES = 3                # descanso depois de uma operação (em candles do tempo gráfico do bot)
+REST_CANDLES_LOSS = 6           # descanso maior depois de uma perda
+MAX_TRADES_DAY = 4              # entradas por bot por dia
+REVIEW_EVERY = 24 * 3600        # reciclagem: reavalia cada bot no histórico recente uma vez por dia
+REVIEW_RETRY = 6 * 3600         # quem reprovar tenta de novo depois disso
+REVIEW_MAX_FAILS = 3            # reprovou 3 vezes seguidas: é desligado e a vaga vai para entrevista

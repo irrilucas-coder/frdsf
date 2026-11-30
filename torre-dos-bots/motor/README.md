@@ -7,6 +7,7 @@ nesta fase** e não há chave de API nenhuma no código.
 - `main.py`: inicia o motor e o painel (o prédio) em `http://localhost:8080`
 - `backtest.py`: testa a entrevista e as estratégias no histórico real da Binance
 - `entrevista.py`: a entrevista de emprego que decide quem é contratado
+- `regime.py`: lê o clima do mercado (alta, queda, lateral, agitado)
 - `config.py`: todos os números ajustáveis (taxas, regras de promoção, travas, filtros do radar)
 - `data/`: estado da empresa e histórico de operações (criado ao rodar, fica fora do Git)
 
@@ -84,6 +85,45 @@ Nenhum bot entra na empresa sem passar na entrevista (`entrevista.py`):
 Na primeira vez que o motor liga, ele baixa o histórico e entrevista as 20 vagas. Isso leva alguns
 minutos. O painel já abre nesse meio tempo.
 
+## Clima do mercado
+
+A cada 10 minutos o motor lê o gráfico de 1 hora do BTC e de cada moeda do radar (`regime.py`):
+
+| Clima | Como reconhece | Quem trabalha |
+|---|---|---|
+| Alta | preço acima da média de 200h, média de 50h acima da de 200h e subindo | todos |
+| Lateral | sem direção clara | Reversão e Rompimento (nas moedas em alta ou de lado) |
+| Queda | preço abaixo da média de 200h, média de 50h abaixo e caindo | ninguém compra: todos estudam |
+| Agitado | volatilidade mais que o dobro do normal | ninguém abre operação |
+
+Se o **BTC** estiver em queda ou agitado, a empresa inteira para de comprar. A entrevista e o backtest
+usam a mesma regra, hora a hora, para que um candidato não seja aprovado por operar em momentos em que,
+ao vivo, ele estaria proibido.
+
+## Disciplina dos bots
+
+- Cada bot só avalia o mercado quando fecha um candle do seu tempo gráfico, e só entra com sinal.
+- **Descanso** depois de cada operação: 3 candles depois de um ganho, 6 depois de uma perda.
+- No máximo **4 entradas por bot por dia** e **8 operações abertas** ao mesmo tempo na empresa.
+  Quando as mesas estão cheias, quem tem o melhor currículo escolhe primeiro e os outros esperam na fila.
+- **Reciclagem diária:** todo dia cada bot é testado de novo no histórico recente. Quem reprovar
+  volta a estudar e tenta de novo em 6 horas; 3 reprovações seguidas e ele é desligado.
+
+## Seu capital (dinheiro real)
+
+Configurado em `config.py` para **$40**:
+
+| Trava | Valor com $40 |
+|---|---|
+| Perda máxima de uma operação (o tamanho da entrada é calculado pelo stop) | $0,20 (0,5%) |
+| Perda real máxima no dia: a Diretoria para até amanhã | $0,80 (2%) |
+| Perda real máxima na semana: para até a semana seguinte | $2,00 (5%) |
+| Piso do capital: tudo para e só volta com a sua autorização | $36,00 (90%) |
+| Operações reais abertas ao mesmo tempo | 2 |
+
+Ou seja, **no pior cenário o sistema para sozinho depois de perder $4** e não volta sem você.
+Nenhum sistema de trading garante zero perda. Coloque na Binance só um valor que você aguenta perder.
+
 ## Estratégias
 
 Todos os departamentos só compram **a favor da tendência** (preço acima de uma média longa) e cada
@@ -91,7 +131,7 @@ operação tem stop de lucro, stop loss, **breakeven** (quando o preço sobe o s
 o preço de entrada mais as taxas e a operação não dá mais prejuízo) e saída por tempo.
 
 - **Tendência:** cruzamento de médias com a média lenta subindo.
-- **Reversão:** RSI voltando da zona de sobrevenda, só em tendência de alta.
+- **Reversão:** RSI voltando da zona de sobrevenda.
 - **Rompimento:** fechamento acima do topo do canal com volume acima da média.
 - **Caçadores de moedas novas:** rompimento com volume forte nas moedas novas aprovadas pelo radar.
 
@@ -107,16 +147,17 @@ histórico até ali, e depois mede o trabalho dos contratados nos 7 dias seguint
 
 **Resultados em 30/11/2026** (entradas de $8, taxa de 0,1% em cada lado):
 
-| | Operações | Acerto | Profit factor | Resultado |
-|---|---|---|---|---|
-| Estratégias antigas, sem entrevista (14 dias) | 5.206 | 38% | 0,44 | −$85,85 |
-| Estratégias novas, sem entrevista (7 dias) | 411 | 43% | 0,89 | −$1,73 |
-| Estratégias novas com entrevista (7 dias) | 11 | 73% | 2,55 | +$0,60 |
+| Versão | Contratados | Operações | Resultado em 7 dias |
+|---|---|---|---|
+| Estratégias novas, sem entrevista | 20 (ao acaso) | 411 | −$1,73 (PF 0,89) |
+| Com entrevista, sem filtro de clima | 2 | 11 | +$0,60 (PF 2,55) |
+| Com entrevista e filtro de clima | 1 | 17 | −$0,42 (PF 0,31) |
 
-Com a entrevista, só 2 das 20 vagas foram preenchidas e foram poucas operações: é um começo
-promissor, mas ainda é uma amostra pequena. O mercado estava em queda (BTC perto de $60 mil), e
-estratégias que só compram têm pouco espaço nesse cenário. A empresa preferiu ficar quase vazia a
-operar perdendo.
+Nos 75 dias anteriores, o BTC passou **54% do tempo em queda** (de $75,9 mil para $60,2 mil) e só 13%
+em alta. Estratégias que só compram, como é obrigatório no Spot, quase não têm boas chances nesse
+mercado, e as amostras acima são pequenas demais para concluir que o sistema dá lucro. Ao vivo, a
+empresa abriu com as 20 vagas e, nas primeiras rodadas, ninguém passou na entrevista: ela prefere
+ficar vazia a operar perdendo.
 
 ## O que vem depois
 

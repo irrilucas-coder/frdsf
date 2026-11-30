@@ -8,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 import binance
 import config
 import radar
+import regime
 from dna import DEPT_NAME, TF_SEC, make_dna, mutate, stats  # noqa: F401
 from estrategias import saidas_antecipadas, sinais
 import entrevista
@@ -46,7 +47,8 @@ class Empresa:
                 os.replace(self.path, self.path + ".antigo")
         if self.s is None:
             self.s = {"bots": [], "next_id": 1, "feed": [], "feed_id": 0, "news": [],
-                      "c": {"ops": 0, "wins": 0, "pnl": 0.0, "real": 0.0, "real_day": 0.0, "promo": 0, "fire": 0},
+                      "c": {"ops": 0, "wins": 0, "pnl": 0.0, "real": 0.0, "real_day": 0.0, "real_week": 0.0, "promo": 0, "fire": 0},
+                      "week": week_key(), "floor_hit": False, "climas": {},
                       "day": today_key(), "panic_until": 0, "company_stop": False,
                       "ages": {}, "majors": [], "novas": [], "radar": [], "started": now(), "versao": VERSAO,
                       "vagas": [], "ent": {"rodadas": 0, "candidatos": 0, "contratados": 0}}
@@ -74,7 +76,9 @@ class Empresa:
                 "floor": 0, "hist": [], "floor_trades": 0, "total": 0, "pnl": 0.0, "peak": 0.0, "max_dd": 0.0,
                 "pos": None, "last_bar": 0, "auth": None,
                 "limits": {"amt": 6.0, "goal": config.DEFAULT_GOAL, "loss": config.DEFAULT_LOSS},
-                "day": {"pnl": 0.0, "done": None}, "streak": 0, "pause_until": 0, "state": "novo"}
+                "day": {"pnl": 0.0, "done": None}, "streak": 0, "pause_until": 0, "state": "novo",
+                "rest_until": 0, "trades_today": 0, "training": False, "review_fails": 0,
+                "review_at": now() + config.REVIEW_EVERY, "review": None}
 
     def bots(self):
         return self.s["bots"]
@@ -186,23 +190,92 @@ class Empresa:
         self.news_at = now()
 
     # ------------------------------------------------------------ regras
+    def open_count(self, real):
+        return sum(1 for b in self.bots() if b["pos"] and (b["pos"]["mode"] == "real") == real)
+
+    def global_clima(self):
+        return self.s["climas"].get("BTCUSDT", ["lateral", {}])[0]
+
+    def clima_ok(self, b, sym):
+        return self.s["climas"].get(sym, ["lateral", {}])[0] in regime.PERMITIDO[b["dept"]]
+
     def block_reason(self, b):
-        if b["floor"] == config.TOP and b["auth"] != "ok":
+        """Por que o bot não pode abrir operação agora (None = pode)."""
+        top = b["floor"] == config.TOP
+        if top and b["auth"] != "ok":
             return "auth"
-        if b["floor"] < config.TESTNET_FLOOR:
-            return None
-        if b["day"]["done"]:
-            return b["day"]["done"]
-        if now() < b["pause_until"]:
-            return "pausa"
-        if now() < self.s["panic_until"]:
-            return "panico"
-        if b["floor"] == config.TOP and self.s["company_stop"]:
-            return "empresa"
+        if b["training"]:
+            return "reciclagem"
+        if b["floor"] >= config.TESTNET_FLOOR:
+            if b["day"]["done"]:
+                return b["day"]["done"]
+            if now() < b["pause_until"]:
+                return "pausa"
+            if now() < self.s["panic_until"]:
+                return "panico"
+            if top and (self.s["company_stop"] or self.s["floor_hit"]):
+                return "empresa"
+        if now() < b["rest_until"]:
+            return "descanso"
+        if b["trades_today"] >= config.MAX_TRADES_DAY:
+            return "cota"
+        if self.global_clima() in ("queda", "agitado") or not any(self.clima_ok(b, x) for x in self.universe(b)):
+            return "clima"
+        if top:
+            if self.open_count(True) >= config.MAX_OPEN_REAL:
+                return "fila"
+        elif self.open_count(False) >= config.MAX_OPEN_DEMO:
+            return "fila"
         return None
 
     def mode(self, floor):
         return config.FLOORS[floor][2]
+
+    def update_climas(self):
+        syms = ["BTCUSDT"] + [x for x in self.s["majors"] + self.s["novas"] if x != "BTCUSDT"]
+        antes = self.global_clima()
+        for x in syms:
+            try:
+                self.s["climas"][x] = list(regime.clima(self.candles(x, "1h")))
+            except binance.BinanceError as e:
+                self.err(e)
+        depois = self.global_clima()
+        if self.s.get("clima_avisado") != depois:
+            self.s["clima_avisado"] = depois
+            txt = {"alta": "Mercado em alta: os departamentos voltam a operar com cuidado",
+                   "queda": "Mercado em queda: os bots param de comprar e vão estudar",
+                   "lateral": "Mercado de lado: cada departamento só opera as moedas que estão no clima dele",
+                   "agitado": "Mercado agitado demais: ninguém abre operação até acalmar"}[depois]
+            if antes != depois or not self.s.get("clima_inicial"):
+                self.log(txt, "auth" if depois in ("queda", "agitado") else "hire")
+                self.news(txt)
+                self.s["clima_inicial"] = True
+        self.clima_at = now()
+
+    def review(self):
+        """Reciclagem: reavalia um bot por ciclo no histórico recente."""
+        for b in self.bots():
+            if b["pos"] or b["review_at"] > now():
+                continue
+            coins = self.universe(b) or b["coins"]
+            tr, pv = entrevista.avaliar(b["dept"], b["dna"], coins, self.hist)
+            ok = pv["pnl"] >= 0 and tr["pnl"] + pv["pnl"] > 0
+            b["review"] = {"ts": now(), "treino": tr, "prova": pv, "ok": ok}
+            if ok:
+                if b["training"]:
+                    self.log(f"{b['name']} passou na reciclagem e voltou a operar", "promo")
+                b["training"], b["review_fails"] = False, 0
+                b["review_at"] = now() + config.REVIEW_EVERY
+            else:
+                b["review_fails"] += 1
+                if b["review_fails"] >= config.REVIEW_MAX_FAILS:
+                    self.fire(b, f"{b['name']} reprovou {config.REVIEW_MAX_FAILS} reciclagens seguidas e foi desligado. A vaga vai para entrevista")
+                    return
+                b["training"] = True
+                b["review_at"] = now() + config.REVIEW_RETRY
+                self.log(f"{b['name']} foi para a reciclagem: no histórico recente, a estratégia dele perderia dinheiro. "
+                         f"Fica estudando e tenta de novo em {config.REVIEW_RETRY // 3600} h", "demo")
+            return
 
     def roll_day(self):
         k = today_key()
@@ -211,8 +284,14 @@ class Empresa:
             for b in self.bots():
                 b["day"] = {"pnl": 0.0, "done": None}
                 b["streak"] = 0
+                b["trades_today"] = 0
             self.s["c"]["real_day"] = 0.0
             self.s["company_stop"] = False
+            if week_key() != self.s["week"]:
+                self.s["week"] = week_key()
+                self.s["c"]["real_week"] = 0.0
+            elif self.s["c"]["real_week"] <= -config.CAPITAL * config.WEEKLY_LOSS_PCT / 100:
+                self.s["company_stop"] = True
             self.log("Novo dia: metas e limites diários zerados", "hire")
             self.news("Começa um novo dia de pregão na Bots & Cia")
 
@@ -230,6 +309,7 @@ class Empresa:
         b["state"] = "analisando"
         if self.block_reason(b):
             return
+        syms = [x for x in syms if self.clima_ok(b, x)]
         random.shuffle(syms)
         for s in syms:
             try:
@@ -247,13 +327,22 @@ class Empresa:
         if not ask:
             return
         real = b["floor"] == config.TOP
-        amount = b["limits"]["amt"] if real else round(random.uniform(config.ENTRY_MIN, config.ENTRY_MAX), 2)
         d = b["dna"]
+        if real:
+            # tamanho pelo risco: se bater o stop, perde no máximo RISK_PER_TRADE_PCT do capital
+            max_risco = config.CAPITAL * config.RISK_PER_TRADE_PCT / 100
+            amount = round(min(b["limits"]["amt"], max_risco / (d["stop"] / 100)), 2)
+            if amount < config.MIN_ORDER:
+                self.log(f"{b['name']} achou sinal em {s[:-4]}, mas o stop dessa estratégia arriscaria demais o seu capital. Ficou de fora", "demo")
+                return
+        else:
+            amount = round(random.uniform(config.ENTRY_MIN, config.ENTRY_MAX), 2)
         b["pos"] = {"s": s, "entry": ask, "qty": amount / ask, "amount": amount,
                     "tp": ask * (1 + d["alvo"] / 100), "sl": ask * (1 - d["stop"] / 100),
                     "be": ask * (1 + d["be"] / 100) if d.get("be") else None, "be_ok": False,
                     "ts": now(), "checked": now() * 1000, "mode": self.mode(b["floor"]), "tf": d["tf"]}
         b["state"] = "operando"
+        b["trades_today"] += 1
         self.log(f"{b['name']} comprou {s[:-4]} a {fmt(ask)} (${amount:.2f}) · alvo {fmt(b['pos']['tp'])} · stop {fmt(b['pos']['sl'])}", "")
 
     def manage(self, b):
@@ -302,6 +391,8 @@ class Empresa:
         b["pos"] = None
         b["state"] = "analisando"
         net = p["qty"] * px * (1 - config.FEE) - p["amount"] * (1 + config.FEE)
+        velas = config.REST_CANDLES if net > 0 else config.REST_CANDLES_LOSS
+        b["rest_until"] = now() + velas * TF_SEC[p["tf"]]
         c = self.s["c"]
         b["total"] += 1; b["floor_trades"] += 1
         b["pnl"] += net; b["peak"] = max(b["peak"], b["pnl"]); b["max_dd"] = max(b["max_dd"], b["peak"] - b["pnl"])
@@ -310,7 +401,7 @@ class Empresa:
         b["hist"].append(rec); b["hist"] = b["hist"][-60:]
         c["ops"] += 1; c["wins"] += net > 0
         if p["mode"] == "real":
-            c["real"] += net; c["real_day"] += net
+            c["real"] += net; c["real_day"] += net; c["real_week"] += net
         else:
             c["pnl"] += net
         with open(os.path.join(self.data_dir, "operacoes.jsonl"), "a") as f:
@@ -333,10 +424,26 @@ class Empresa:
             b["pause_until"] = now() + config.PAUSE_SECONDS
             b["streak"] = 0
             self.log(f"{b['name']} teve {config.STREAK_PAUSE} perdas seguidas e fez uma pausa de 30 min", "demo")
-        if real and not self.s["company_stop"] and self.s["c"]["real_day"] <= -config.COMPANY_DAILY_LOSS:
+        if real:
+            self.capital_guard()
+
+    def capital_guard(self):
+        c, cap = self.s["c"], config.CAPITAL
+        if not self.s["company_stop"] and c["real_day"] <= -cap * config.DAILY_LOSS_PCT / 100:
             self.s["company_stop"] = True
-            self.log("Perda real da empresa no dia chegou ao limite. Diretoria parada até amanhã", "auth")
-            self.news("Bots & Cia atinge o limite de perda do dia e para a Diretoria até amanhã")
+            self.log(f"Perda real do dia chegou a {money(c['real_day'])} ({config.DAILY_LOSS_PCT:.0f}% do capital). Diretoria parada até amanhã", "auth")
+            self.news("Bots & Cia atinge o limite de perda do dia e para o dinheiro real até amanhã")
+        if not self.s["company_stop"] and c["real_week"] <= -cap * config.WEEKLY_LOSS_PCT / 100:
+            self.s["company_stop"] = True
+            self.log(f"Perda real da semana chegou a {money(c['real_week'])} ({config.WEEKLY_LOSS_PCT:.0f}% do capital). Diretoria parada até a próxima semana", "auth")
+        if not self.s["floor_hit"] and cap + c["real"] < cap * config.FLOOR_PCT / 100:
+            self.s["floor_hit"] = True
+            for b in self.bots():
+                if b["auth"] == "ok":
+                    b["auth"] = "pending"
+            self.log(f"Capital caiu para ${cap + c['real']:.2f}, abaixo do piso de ${cap * config.FLOOR_PCT / 100:.2f}. "
+                     "Todo o dinheiro real parou e só volta com a sua autorização", "auth")
+            self.news("Bots & Cia protege o capital: dinheiro real parado até o dono decidir")
 
     def evaluate(self, b):
         f = b["floor"]
@@ -371,9 +478,9 @@ class Empresa:
         elif old == config.TOP:
             b["auth"] = None
 
-    def fire(self, b):
+    def fire(self, b, motivo=None):
         self.s["c"]["fire"] += 1
-        self.log(f"{b['name']} foi demitido (resultado {money(b['pnl'])}). A vaga vai para entrevista", "fire")
+        self.log(motivo or f"{b['name']} foi demitido (resultado {money(b['pnl'])}). A vaga vai para entrevista", "fire")
         self.s["bots"].remove(b)
         rank = sorted(self.bots(), key=lambda x: -(x["floor"] * 10 + stats(x["hist"][-20:])["pf"] + x["pnl"]))[:3]
         parent = random.choice(rank) if rank else None
@@ -385,9 +492,12 @@ class Empresa:
         b = next((x for x in self.bots() if x["id"] == bot_id), None)
         if not b or b["floor"] != config.TOP:
             return False
-        b["limits"] = {"amt": min(10.0, max(6.0, amt)), "goal": min(5.0, max(0.2, goal)), "loss": min(3.0, max(0.2, loss))}
+        b["limits"] = {"amt": min(config.CAPITAL / 4, max(config.MIN_ORDER, amt)), "goal": min(5.0, max(0.2, goal)), "loss": min(3.0, max(0.2, loss))}
         b["auth"] = "ok"
         b["day"] = {"pnl": 0.0, "done": None}
+        if self.s["floor_hit"]:
+            self.s["floor_hit"] = False
+            self.log("Você liberou o dinheiro real de novo depois da parada pelo piso de capital", "auth")
         l = b["limits"]
         self.log(f"Você autorizou {b['name']}: entradas de ${l['amt']:.2f}, meta de ${l['goal']:.2f} e perda máxima de ${l['loss']:.2f} por dia", "auth")
         self.news(f"{b['name']} recebe autorização e começa a operar com dinheiro real")
@@ -423,13 +533,24 @@ class Empresa:
                 self.interviews()
             except binance.BinanceError as e:
                 self.err(e)
-        for b in list(self.bots()):
+        if now() - getattr(self, "clima_at", 0) > 600:
+            self.update_climas()
+        try:
+            self.review()
+        except binance.BinanceError as e:
+            self.err(e)
+        for b in [x for x in self.bots() if x["pos"]]:
             try:
-                if b["pos"]:
-                    self.manage(b)
-                else:
-                    self.try_enter(b)
+                self.manage(b)
             except Exception as e:  # um bot com problema não derruba a empresa
+                self.err(f"{b['name']}: {e}")
+        # quem tem mais currículo escolhe a mesa primeiro quando as vagas de operação estão cheias
+        fila = sorted((x for x in self.bots() if not x["pos"]),
+                      key=lambda x: -(x["floor"] * 10 + ((x.get("entrevista") or {}).get("prova") or {}).get("pf", 0)))
+        for b in fila:
+            try:
+                self.try_enter(b)
+            except Exception as e:
                 self.err(f"{b['name']}: {e}")
         self.save()
 
@@ -446,7 +567,8 @@ class Empresa:
                        "now": bid, "upnl": p["qty"] * bid * (1 - config.FEE) - p["amount"] * (1 + config.FEE)}
             bots.append({k: b[k] for k in ("id", "name", "dept", "dna", "parent", "floor", "floor_trades", "total",
                                            "pnl", "max_dd", "auth", "limits", "day", "entrevista", "coins")}
-                        | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b),
+                        | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
+                           "rest_until": b["rest_until"], "trades_today": b["trades_today"],
                            "paused_until": b["pause_until"]})
         panel = {}
         for s in (self.s["majors"][:6] + self.s["novas"][:4]):
@@ -460,11 +582,27 @@ class Empresa:
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
                 "errors": self.errors[-3:],
                 "vagas": [{"dept": v["dept"], "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],
-                "ent": self.s["ent"], "cfg": {"floors": config.FLOORS, "req": config.REQ,
-                                                    "company_loss": config.COMPANY_DAILY_LOSS}}
+                "ent": self.s["ent"], "cfg": {"floors": config.FLOORS, "req": config.REQ, "max_trades": config.MAX_TRADES_DAY,
+                                                    "max_open_demo": config.MAX_OPEN_DEMO},
+                "climas": {k: v[0] for k, v in self.s["climas"].items()},
+                "clima": self.global_clima(), "clima_det": self.s["climas"].get("BTCUSDT", [None, {}])[1],
+                "capital": {"ini": config.CAPITAL, "atual": config.CAPITAL + self.s["c"]["real"],
+                            "risco_op": config.CAPITAL * config.RISK_PER_TRADE_PCT / 100,
+                            "lim_dia": config.CAPITAL * config.DAILY_LOSS_PCT / 100,
+                            "lim_semana": config.CAPITAL * config.WEEKLY_LOSS_PCT / 100,
+                            "piso": config.CAPITAL * config.FLOOR_PCT / 100,
+                            "dia": self.s["c"]["real_day"], "semana": self.s["c"]["real_week"],
+                            "piso_atingido": self.s["floor_hit"], "abertas": self.open_count(True),
+                            "max_abertas": config.MAX_OPEN_REAL}}
 
 
-VERSAO = 2
+VERSAO = 3
+
+
+def week_key(ts=None):
+    tz = timezone(timedelta(hours=config.TZ_OFFSET_HOURS))
+    y, w, _ = datetime.fromtimestamp(ts or now(), tz).isocalendar()
+    return f"{y}-{w:02d}"
 
 
 def hora(ts):

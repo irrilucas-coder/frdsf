@@ -16,6 +16,7 @@ import time
 import binance
 import config
 from dna import TF_SEC, make_dna, mutate, stats
+import regime
 from simulador import simular
 
 
@@ -55,14 +56,27 @@ def _resumo(trades):
             "pnl": round(sum(t["pnl"] for t in trades), 3)}
 
 
+def climas(hist, sym):
+    """Série de clima hora a hora, guardada junto com o histórico."""
+    key = ("clima", sym)
+    c1h = hist.get(sym, "1h")
+    e = hist.c.get(key)
+    if not e or e[0] != len(c1h) or e[1] != (c1h[-1]["T"] if c1h else 0):
+        e = (len(c1h), c1h[-1]["T"] if c1h else 0, regime.serie(c1h))
+        hist.c[key] = e
+    return e[2]
+
+
 def avaliar(dept, dna, universo, hist):
     treino, prova = [], []
+    btc = climas(hist, "BTCUSDT")
     for s in universo:
         c = hist.get(s, dna["tf"])
         if len(c) < 260:
             continue
         corte = int(len(c) * config.INTERVIEW_SPLIT)
-        for t in simular(dept, dna, c):
+        perm = regime.permitidos(dept, c, climas(hist, s), btc)
+        for t in simular(dept, dna, c, permitido=perm):
             (treino if t["i"] < corte else prova).append(t)
     return _resumo(treino), _resumo(prova)
 

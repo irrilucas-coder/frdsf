@@ -1,0 +1,107 @@
+"""Clima do mercado: lê o gráfico de 1 hora e diz se a moeda está em alta, queda,
+lateral ou agitada demais.
+
+- alta:    preço acima da média de 200, média de 50 acima da de 200 e subindo
+- queda:   preço abaixo da média de 200, média de 50 abaixo da de 200 e caindo
+- agitado: a volatilidade (ATR) está bem acima do normal dela -> perigoso operar
+- lateral: o resto (mercado sem direção clara)
+"""
+from indicadores import ema
+
+NOMES = {"alta": "Alta", "queda": "Queda", "lateral": "Lateral", "agitado": "Agitado"}
+
+# Em que clima cada departamento pode trabalhar. Fora dele, o bot estuda.
+PERMITIDO = {
+    "trend": {"alta"},
+    "rev": {"alta", "lateral"},
+    "brk": {"alta", "lateral"},
+    "hunt": {"alta"},
+}
+
+
+def atr_pct(c, period=14):
+    trs = []
+    for i in range(1, len(c)):
+        h, l, pc = c[i]["h"], c[i]["l"], c[i - 1]["c"]
+        trs.append(max(h - l, abs(h - pc), abs(l - pc)) / c[i]["c"] * 100)
+    if len(trs) < period:
+        return []
+    out, s = [], sum(trs[:period])
+    out.append(s / period)
+    for v in trs[period:]:
+        s += v - trs[len(out) - 1]
+        out.append(s / period)
+    return out
+
+
+def clima(c1h):
+    """Recebe candles de 1h fechados (pelo menos ~220) e devolve (clima, detalhes)."""
+    if len(c1h) < 210:
+        return "lateral", {"motivo": "histórico curto"}
+    closes = [k["c"] for k in c1h]
+    e50, e200 = ema(closes, 50), ema(closes, 200)
+    atr = atr_pct(c1h)
+    preco, m50, m200 = closes[-1], e50[-1], e200[-1]
+    incl = (e50[-1] / e50[-11] - 1) * 100  # inclinação da média de 50 nas últimas 10 horas
+    atr_agora = atr[-1]
+    atr_normal = sorted(atr[-100:])[len(atr[-100:]) // 2]
+    det = {"preco": preco, "m50": m50, "m200": m200, "incl": round(incl, 2),
+           "atr": round(atr_agora, 2), "atr_normal": round(atr_normal, 2)}
+    if atr_normal and atr_agora > 2.0 * atr_normal:
+        return "agitado", det
+    if preco > m200 and m50 > m200 and incl > 0:
+        return "alta", det
+    if preco < m200 and m50 < m200 and incl < 0:
+        return "queda", det
+    return "lateral", det
+
+
+def serie(c1h):
+    """Clima hora a hora: lista de (horário de fechamento do candle de 1h, clima)."""
+    n = len(c1h)
+    closes = [k["c"] for k in c1h]
+    e50, e200 = ema(closes, 50), ema(closes, 200)
+    tr = [0.0] + [max(c1h[i]["h"] - c1h[i]["l"], abs(c1h[i]["h"] - c1h[i - 1]["c"]),
+                      abs(c1h[i]["l"] - c1h[i - 1]["c"])) / c1h[i]["c"] * 100 for i in range(1, n)]
+    atr = [None] * n
+    s = 0.0
+    for i in range(1, n):
+        s += tr[i]
+        if i > 14:
+            s -= tr[i - 14]
+        if i >= 14:
+            atr[i] = s / 14
+    out = []
+    for i in range(n):
+        if i < 210 or e200[i] is None or atr[i] is None:
+            out.append((c1h[i]["T"], "lateral"))
+            continue
+        janela = sorted(x for x in atr[i - 99:i + 1] if x is not None)
+        normal = janela[len(janela) // 2]
+        incl = e50[i] / e50[i - 10] - 1
+        if normal and atr[i] > 2.0 * normal:
+            cl = "agitado"
+        elif closes[i] > e200[i] and e50[i] > e200[i] and incl > 0:
+            cl = "alta"
+        elif closes[i] < e200[i] and e50[i] < e200[i] and incl < 0:
+            cl = "queda"
+        else:
+            cl = "lateral"
+        out.append((c1h[i]["T"], cl))
+    return out
+
+
+def permitidos(dept, c, serie_moeda, serie_btc):
+    """Para cada candle de `c`, True se o clima (da moeda e do BTC) deixava o departamento operar."""
+    ok_dept = PERMITIDO[dept]
+    out = [False] * len(c)
+    jm = jb = -1
+    for i, k in enumerate(c):
+        while jm + 1 < len(serie_moeda) and serie_moeda[jm + 1][0] <= k["T"]:
+            jm += 1
+        while jb + 1 < len(serie_btc) and serie_btc[jb + 1][0] <= k["T"]:
+            jb += 1
+        if jm < 0 or jb < 0:
+            continue
+        out[i] = serie_moeda[jm][1] in ok_dept and serie_btc[jb][1] not in ("queda", "agitado")
+    return out

@@ -6,6 +6,8 @@ Mesmas regras do motor ao vivo:
 - breakeven: quando o preço sobe `be`%, o stop loss passa para o preço de entrada mais as taxas
   (vale a partir do candle seguinte);
 - saída por tempo depois de `hold` candles e saída antecipada da Reversão;
+- `permitido` (opcional): só entra quando o clima do mercado deixava o departamento operar;
+- descanso depois de cada operação (maior depois de uma perda);
 - 0,1% de taxa em cada lado e derrapagem no stop loss.
 """
 import config
@@ -18,8 +20,10 @@ def preco_breakeven(entrada):
     return entrada * (1 + 2 * config.FEE + 0.0005)
 
 
-def simular(dept, dna, c, valor=8.0):
+def simular(dept, dna, c, valor=8.0, permitido=None):
     sig = sinais(dept, c, dna)
+    if permitido:
+        sig = [a and b for a, b in zip(sig, permitido)]
     cedo = saidas_antecipadas(dept, c, dna)
     trades = []
     n = len(c)
@@ -51,7 +55,7 @@ def simular(dept, dna, c, valor=8.0):
         if saida is None:
             break
         qtd = valor / entrada
-        trades.append({"i": i, "t": c[i]["t"], "motivo": motivo,
-                       "pnl": qtd * saida * (1 - config.FEE) - valor * (1 + config.FEE)})
-        i = j + 1
+        pnl = qtd * saida * (1 - config.FEE) - valor * (1 + config.FEE)
+        trades.append({"i": i, "t": c[i]["t"], "motivo": motivo, "pnl": pnl})
+        i = j + 1 + (config.REST_CANDLES if pnl > 0 else config.REST_CANDLES_LOSS)  # descanso, como no motor
     return trades
