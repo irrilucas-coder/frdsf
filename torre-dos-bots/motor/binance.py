@@ -2,6 +2,7 @@
 
 Usa apenas a biblioteca padrão do Python, para rodar no Termux sem instalar nada.
 """
+import gzip
 import json
 import time
 import urllib.error
@@ -27,9 +28,13 @@ def get(path, params=None, timeout=15):
     for i in order:
         url = config.BASES[i] + path + qs
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "bots-e-cia/1.0"})
+            # pede a resposta comprimida: gasta bem menos internet (importante no 4G)
+            req = urllib.request.Request(url, headers={"User-Agent": "walker-jhol/1.0", "Accept-Encoding": "gzip"})
             with urllib.request.urlopen(req, timeout=timeout) as r:
-                data = json.loads(r.read().decode())
+                raw = r.read()
+                if r.headers.get("Content-Encoding") == "gzip":
+                    raw = gzip.decompress(raw)
+                data = json.loads(raw.decode())
             _last_good = i
             return data
         except urllib.error.HTTPError as e:
@@ -58,10 +63,11 @@ def tickers_24h():
     return get("/api/v3/ticker/24hr", {"type": "MINI"}, timeout=30)
 
 
-def book_tickers():
-    """Melhor compra/venda de todos os pares."""
+def book_tickers(symbols=None):
+    """Melhor compra/venda. Sem `symbols`, de todos os pares; com a lista, só desses (bem mais leve)."""
+    params = {"symbols": json.dumps(sorted(symbols), separators=(",", ":"))} if symbols else None
     return {d["symbol"]: (float(d["bidPrice"]), float(d["askPrice"]))
-            for d in get("/api/v3/ticker/bookTicker", timeout=30)}
+            for d in get("/api/v3/ticker/bookTicker", params, timeout=30)}
 
 
 def first_candle_time(symbol):

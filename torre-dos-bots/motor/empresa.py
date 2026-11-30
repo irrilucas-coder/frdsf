@@ -540,7 +540,10 @@ class Empresa:
             except binance.BinanceError as e:
                 self.err(e)
         try:
-            self.book = binance.book_tickers()
+            # só as moedas que a empresa usa (e as das operações abertas), não as 2.000 da Binance
+            usadas = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"]) | {"BTCUSDT"}
+            usadas |= {b["pos"]["s"] for b in self.bots() if b["pos"]}
+            self.book = binance.book_tickers(usadas)
             self.check_panic()
         except binance.BinanceError as e:
             self.err(e); return
