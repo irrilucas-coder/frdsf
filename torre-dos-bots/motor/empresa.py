@@ -12,6 +12,7 @@ import regime
 from dna import DEPT_NAME, TF_SEC, make_dna, mutate, stats  # noqa: F401
 from estrategias import saidas_antecipadas, sinais
 import entrevista
+import treino
 from simulador import preco_breakeven, resultado
 
 def now():
@@ -51,11 +52,13 @@ class Empresa:
                       "week": week_key(), "floor_hit": False, "climas": {},
                       "day": today_key(), "panic_until": 0, "company_stop": False,
                       "ages": {}, "majors": [], "novas": [], "memes": [], "radar": [], "started": now(), "versao": VERSAO,
-                      "vagas": [], "ent": {"rodadas": 0, "candidatos": 0, "contratados": 0}}
-            for dept, lado in VAGAS_INICIAIS:
-                self.s["vagas"].append({"dept": dept, "lado": lado, "parent": None, "next": 0, "tentativas": 0})
-            self.log(f"Empresa aberta com {config.N_BOTS} vagas. Só entra quem passar na entrevista de emprego", "hire")
-            self.news("Bots & Cia abre as portas e começa as entrevistas de emprego")
+                      "vagas": [], "ent": {"sessoes": 0, "formaturas": 0, "voltas": 0}}
+            for k, (dept, lado) in enumerate(VAGAS_INICIAIS):
+                b = self.new_bot(dept, make_dna(dept), lado=lado)
+                b["next_study"] = k * 20  # escalonado: começam a estudar um depois do outro
+                self.s["bots"].append(b)
+            self.log(f"Empresa aberta: {config.N_BOTS} estagiários contratados. Todos começam no centro de treinamento", "hire")
+            self.news("Bots & Cia abre as portas: 20 estagiários começam a estudar os gráficos")
 
     # ------------------------------------------------------------ util
     def log(self, text, cls=""):
@@ -77,8 +80,9 @@ class Empresa:
                 "pos": None, "last_bar": 0, "auth": None,
                 "limits": {"amt": 6.0, "goal": config.DEFAULT_GOAL, "loss": config.DEFAULT_LOSS},
                 "day": {"pnl": 0.0, "done": None}, "streak": 0, "pause_until": 0, "state": "novo",
-                "rest_until": 0, "trades_today": 0, "training": False, "review_fails": 0,
-                "review_at": now() + config.REVIEW_EVERY, "review": None, "learned": []}
+                "rest_until": 0, "trades_today": 0, "training": True, "review_fails": 0,
+                "review_at": now() + config.REVIEW_EVERY, "review": None, "learned": [],
+                "formado": False, "next_study": 0, "sessoes": 0, "curva": [], "estudo": None}
 
     def bots(self):
         return self.s["bots"]
@@ -107,7 +111,7 @@ class Empresa:
         return c
 
     def interview_universe(self, dept):
-        n = config.N_INTERVIEW_COINS
+        n = config.TRAIN_COINS
         if dept == "meme":
             return self.s["memes"][:n] if len(self.s["memes"]) >= 2 else []
         if dept == "hunt" and len(self.s["novas"]) >= 2:
@@ -126,43 +130,6 @@ class Empresa:
         return [s for s in bot["coins"] if s in ok]
 
     # ------------------------------------------------------------ entrevistas
-    def interviews(self):
-        feitas, contratados, cands = 0, [], 0
-        for v in sorted(self.s["vagas"], key=lambda v: v["next"]):
-            if feitas >= config.INTERVIEWS_PER_CYCLE or v["next"] > now():
-                continue
-            universo = self.interview_universe(v["dept"])
-            if not universo:
-                v["next"] = now() + config.INTERVIEW_RETRY
-                continue
-            feitas += 1
-            parent = next((b for b in self.bots() if b["name"] == v["parent"]), None) if v["parent"] else None
-            lado = v.get("lado", "long")
-            dna, rel = entrevista.entrevistar(v["dept"], universo, self.hist, parent, spreads=self.spreads(), lado=lado)
-            cands += rel["candidatos"]
-            self.s["ent"]["rodadas"] += 1
-            self.s["ent"]["candidatos"] += rel["candidatos"]
-            v["tentativas"] += 1
-            v["ultima"] = rel
-            if dna is None:
-                v["next"] = now() + config.INTERVIEW_RETRY
-                continue
-            self.s["vagas"].remove(v)
-            pai = parent["name"] if parent and dna != parent["dna"] else None
-            b = self.new_bot(v["dept"], dna, pai, rel, universo, lado)
-            self.s["bots"].append(b)
-            self.s["ent"]["contratados"] += 1
-            contratados.append(b)
-            t, p = rel["treino"], rel["prova"]
-            self.log(f"{b['name']} contratado em {DEPT_NAME[b['dept']]} ({LADO[lado]}) após entrevista: treino com PF {t['pf']:.2f} "
-                     f"em {t['n']} op., prova final com PF {p['pf']:.2f} em {p['n']} op.", "hire")
-        if feitas and not contratados:
-            prox = [v["next"] for v in self.s["vagas"] if v["next"] > now()]
-            quando = f" Essas vagas voltam a ser entrevistadas às {hora(min(prox))}" if prox else ""
-            self.log(f"Entrevistas: {cands} candidatos avaliados, nenhum aprovado.{quando}", "demo")
-        if contratados:
-            self.news(f"Bots & Cia contrata {len(contratados)} bot(s) após entrevista de emprego")
-
     def refresh_radar(self):
         majors, novas, memes, tabela = radar.atualizar(self.s["ages"])
         if majors:
@@ -215,7 +182,7 @@ class Empresa:
         if top and b["auth"] != "ok":
             return "auth"
         if b["training"]:
-            return "reciclagem"
+            return "treino"
         if b["floor"] >= config.TESTNET_FLOOR:
             if b["day"]["done"]:
                 return b["day"]["done"]
@@ -262,41 +229,52 @@ class Empresa:
                 self.s["clima_inicial"] = True
         self.clima_at = now()
 
-    def review(self):
-        """Reciclagem: reavalia um bot por ciclo no histórico recente."""
+    def training(self):
+        """Centro de treinamento: sessões de estudo para quem está em formação e aperfeiçoamento
+        diário para os formados. Ninguém é demitido: quem piora volta a estudar."""
+        devidos = []
         for b in self.bots():
-            if b["pos"] or b["review_at"] > now():
+            if b["pos"]:
                 continue
-            coins = self.universe(b) or b["coins"]
-            spr = self.spreads()
-            tr, pv = entrevista.avaliar(b["dept"], b["dna"], coins, self.hist, spr, b["lado"])
-            ok = pv["pnl"] >= 0 and tr["pnl"] + pv["pnl"] > 0
-            # curso de atualização: tenta aprender uma versão melhor da própria estratégia
-            novo, rel = entrevista.curso(b["dept"], b["dna"], coins, self.hist, spr, atual=(tr, pv), lado=b["lado"])
-            if novo:
-                d = rel["depois"]
-                if d["prova"]["pnl"] >= 0 and d["treino"]["pnl"] + d["prova"]["pnl"] > 0:
-                    b["dna"] = novo
-                    b.setdefault("learned", []).append(rel)
-                    b["learned"] = b["learned"][-10:]
-                    tr, pv, ok = d["treino"], d["prova"], True
-                    self.log(f"{b['name']} aprendeu no curso de atualização: {mudancas(rel['mudou'])}", "promo")
-            b["review"] = {"ts": now(), "treino": tr, "prova": pv, "ok": ok}
-            if ok:
-                if b["training"]:
-                    self.log(f"{b['name']} passou na reciclagem e voltou a operar", "promo")
-                b["training"], b["review_fails"] = False, 0
+            quando = b["next_study"] if b["training"] else b["review_at"]
+            if quando <= now():
+                devidos.append((quando, b))
+        for _, b in sorted(devidos, key=lambda x: x[0])[: config.TRAIN_PER_CYCLE]:
+            universo = self.interview_universe(b["dept"])
+            if not universo:
+                b["next_study"] = now() + config.TRAIN_EVERY
+                continue
+            dna, moedas, rel = treino.sessao(b, universo, self.hist, self.spreads())
+            b["dna"] = dna
+            b["sessoes"] = b.get("sessoes", 0) + 1
+            b["curva"] = (b.get("curva", []) + [rel["nota"]])[-40:]
+            b["estudo"] = rel
+            self.s["ent"]["sessoes"] += 1
+            if rel["mudou"]:
+                b.setdefault("learned", []).append({"ts": rel["ts"], "mudou": rel["mudou"]})
+                b["learned"] = b["learned"][-10:]
+            esp = ", ".join(rel["moedas"]) or "nenhuma ainda"
+            if rel["formado"]:
+                b["coins"] = moedas
                 b["review_at"] = now() + config.REVIEW_EVERY
+                if b["training"]:
+                    b["training"], b["formado"] = False, True
+                    self.s["ent"]["formaturas"] += 1
+                    self.log(f"{b['name']} se formou depois de {b['sessoes']} {'sessão' if b['sessoes'] == 1 else 'sessões'} de estudo e começa a operar. "
+                             f"Especialidade: {esp} ({LADO[b['lado']]}). Prova final: PF {rel['prova']['pf']:.2f} "
+                             f"em {rel['prova']['n']} op.", "promo")
+                    self.news(f"{b['name']} se forma no centro de treinamento e começa a operar")
+                elif rel["mudou"]:
+                    self.log(f"{b['name']} se aperfeiçoou no estudo diário: {mudancas(rel['mudou'])}", "promo")
             else:
-                b["review_fails"] += 1
-                if b["review_fails"] >= config.REVIEW_MAX_FAILS:
-                    self.fire(b, f"{b['name']} reprovou {config.REVIEW_MAX_FAILS} reciclagens seguidas e foi desligado. A vaga vai para entrevista")
-                    return
-                b["training"] = True
-                b["review_at"] = now() + config.REVIEW_RETRY
-                self.log(f"{b['name']} foi para a reciclagem: no histórico recente, a estratégia dele perderia dinheiro. "
-                         f"Fica estudando e tenta de novo em {config.REVIEW_RETRY // 3600} h", "demo")
-            return
+                b["next_study"] = now() + config.TRAIN_EVERY
+                if not b["training"]:
+                    b["training"] = True
+                    self.s["ent"]["voltas"] += 1
+                    self.log(f"{b['name']} não passou na prova do estudo diário e voltou ao treinamento para se aperfeiçoar", "demo")
+                elif b["sessoes"] % 6 == 0:
+                    self.log(f"{b['name']} segue estudando ({b['sessoes']} sessões, nota {rel['nota']:+.2f}). "
+                             f"Melhores moedas até agora: {esp}", "")
 
     def roll_day(self):
         k = today_key()
@@ -485,10 +463,13 @@ class Empresa:
                 return self.move(b, f + 1, True)
         if f > 0 and b["floor_trades"] >= config.DEMOTE_MIN and stats(b["hist"][-config.DEMOTE_LAST:])["pf"] < config.DEMOTE_PF:
             return self.move(b, f - 1, False)
-        if f == 0 and b["total"] >= config.FIRE_MIN_TRADES:
+        if f == 0 and b["floor_trades"] >= config.FIRE_MIN_TRADES:
             s14 = stats(b["hist"][-config.FIRE_MIN_TRADES:])
-            if s14["pf"] < config.FIRE_PF or b["pnl"] < config.FIRE_PNL:
-                self.fire(b)
+            if s14["pf"] < config.FIRE_PF:
+                # ninguém é demitido: volta a estudar e se aperfeiçoar
+                b["training"], b["next_study"], b["floor_trades"] = True, now(), 0
+                self.s["ent"]["voltas"] += 1
+                self.log(f"{b['name']} foi mal nas últimas operações (PF {s14['pf']:.2f}) e voltou ao centro de treinamento", "demo")
 
     def move(self, b, to, up):
         old = b["floor"]
@@ -582,11 +563,10 @@ class Empresa:
         self.save()
         if self.publish:
             self.publish()  # mostra o painel atualizado antes das tarefas demoradas
-        # 3) tarefas demoradas: reciclagem/curso de um bot e entrevistas das vagas abertas
+        # 3) tarefa demorada: sessões de estudo no centro de treinamento
         try:
-            self.review()
-            if self.s["vagas"] and self.s["majors"]:
-                self.interviews()
+            if self.s["majors"]:
+                self.training()
         except binance.BinanceError as e:
             self.err(e)
         self.save()
@@ -608,6 +588,8 @@ class Empresa:
                                            "pnl", "max_dd", "auth", "limits", "day", "entrevista", "coins", "lado")}
                         | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
                            "rest_until": b["rest_until"], "trades_today": b["trades_today"], "learned": b.get("learned", [])[-3:],
+                           "formado": b.get("formado", False), "sessoes": b.get("sessoes", 0), "curva": b.get("curva", []),
+                           "estudo": b.get("estudo"), "next_study": b.get("next_study", 0),
                            "paused_until": b["pause_until"]})
         panel = {}
         for s in self.panel_syms():
@@ -636,7 +618,7 @@ class Empresa:
                             "max_abertas": config.MAX_OPEN_REAL}}
 
 
-VERSAO = 5
+VERSAO = 6
 
 
 LADO = {"long": "compra", "short": "venda"}

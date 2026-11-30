@@ -126,3 +126,12 @@ LEARN_GAIN = 1.2                # só adota a variação se ela for 20% melhor n
 # sem alavancagem (1x, margem isolada). Nesta fase é tudo simulado com os preços do Spot.
 SHORT_FEE = 0.0005              # taxa de Futuros por lado (0,05%)
 FUNDING_8H = 0.0001             # custo médio de manter a posição aberta (0,01% a cada 8 horas)
+
+# ---------------------------------------------------------------- Centro de treinamento
+# Os bots são permanentes: ninguém é demitido, quem vai mal volta a estudar.
+TRAIN_MUTATIONS = 10            # variações da própria estratégia testadas em cada sessão
+TRAIN_FRESH = 4                 # ideias novas por sessão enquanto o bot ainda não se formou
+TRAIN_EVERY = 30 * 60           # intervalo entre sessões de estudo de um bot em treinamento
+TRAIN_PER_CYCLE = 2             # sessões por ciclo do motor (para o painel não travar)
+TRAIN_COINS = 8                 # moedas analisadas em cada sessão
+MAX_ESPEC = 4                   # moedas na especialidade de cada bot

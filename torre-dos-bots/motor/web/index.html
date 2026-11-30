@@ -166,13 +166,13 @@ th.r,td.r{text-align:right}
     <div class="kpi"><span>Resultado demo + testnet</span><b id="kPnl">$0.00</b></div>
     <div class="kpi"><span>Resultado real</span><b id="kReal">$0.00</b></div>
     <div class="kpi"><span>Operações abertas</span><b id="kOpen">0</b></div>
-    <div class="kpi"><span>Vagas abertas</span><b id="kVagas">0</b></div>
+    <div class="kpi"><span>Formados / em treino</span><b id="kVagas">0</b></div>
     <div class="kpi"><span>Promoções / demissões</span><b id="kPF">0 / 0</b></div>
   </section>
 
   <div class="ticker" id="ticker" aria-label="Preços das moedas do radar"></div>
 
-  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Os bots de compra ganham na alta (conta Spot) e os de venda ganham na queda (simulando Futuros sem alavancagem, com taxa de 0,05% por lado e funding). Só trabalha aqui quem passou na entrevista de emprego com o histórico real, e só no clima de mercado certo para a sua estratégia. Cada entrada e saída usa o preço real da Binance no momento, já descontando 0,1% de taxa em cada lado. Ainda nenhuma ordem é enviada: a Gerência e a Diretoria também operam no papel até ligarmos a Testnet e a sua conta.</p>
+  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Os bots só operam depois de se formar no centro de treinamento, estudando o histórico real dos gráficos. Os de compra ganham na alta (conta Spot) e os de venda ganham na queda (simulando Futuros sem alavancagem, com taxa de 0,05% por lado e funding). Só trabalha aqui quem passou na entrevista de emprego com o histórico real, e só no clima de mercado certo para a sua estratégia. Cada entrada e saída usa o preço real da Binance no momento, já descontando 0,1% de taxa em cada lado. Ainda nenhuma ordem é enviada: a Gerência e a Diretoria também operam no papel até ligarmos a Testnet e a sua conta.</p>
 
   <div class="main">
     <div class="stage">
@@ -247,9 +247,8 @@ th.r,td.r{text-align:right}
       </section>
 
       <section class="card">
-        <h2>Entrevistas de emprego</h2>
-        <p class="note" style="margin:0 0 10px">Todo dia cada bot faz a reciclagem e um curso de atualização: testa pequenas variações da própria estratégia e só adota uma se ela for bem melhor no histórico recente e não for pior na prova final. É assim que eles aprendem aos poucos.</p>
-        <p class="note" style="margin:0 0 10px">Cada vaga recebe 30 candidatos. Eles operam no histórico real da Binance: precisam dar lucro nos primeiros 70% e passar numa prova final com os últimos 30%, que não entram na escolha. Se ninguém passar, a vaga fica aberta e a empresa tenta de novo em 30 minutos.</p>
+        <h2>Centro de treinamento</h2>
+        <p class="note" style="margin:0 0 10px">Os bots são permanentes: ninguém é demitido. A cada 30 minutos, quem está em formação faz uma sessão de estudo, uma análise completa do histórico real de todas as moedas do departamento, com o clima do mercado, as taxas e o spread. Ele testa variações da própria estratégia, descobre em quais moedas é bom e só muda se a versão nova for melhor no treino e não pior na prova final, que usa dados que ele não viu. Passou na prova, se forma e começa a operar. Os formados estudam de novo todo dia; quem piorar volta ao treinamento.</p>
         <div class="stats" id="entStats"></div>
         <ul class="feed" id="vagas" style="max-height:200px"></ul>
       </section>
@@ -318,7 +317,7 @@ const DEPTS={
   hunt: {name:'Caçadores de moedas novas',color:'#ff7ac8', dark:'#b8417f'},
   meme: {name:'Memes',color:'#c6f432', dark:'#7c9a16'},
 };
-const BLOCK_TXT={clima:'Estudando: o clima do mercado não é o dele agora',reciclagem:'Em reciclagem: a estratégia não está funcionando no mercado recente',
+const BLOCK_TXT={clima:'Esperando o clima certo: o mercado agora não é o da especialidade dele',treino:'No centro de treinamento: estudando o histórico dos gráficos',
   descanso:'Descansando depois da última operação',cota:'Já fez as entradas permitidas hoje',fila:'Na fila: o limite de operações abertas ao mesmo tempo foi atingido',
   auth:'Aguardando sua autorização',meta:'Meta batida: expediente encerrado até amanhã',limite:'Perda máxima do dia atingida: parado até amanhã',
   pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda do capital atingido'};
@@ -329,8 +328,8 @@ const PERMITIDO_VENDA={trend:['queda'],rev:['queda','lateral'],brk:['queda','lat
 const BTC_BLOQUEIA={long:['queda','agitado'],short:['alta','agitado']};
 const LADO_TXT={long:'Compra',short:'Venda'};
 const pode=(dp,lado,cm,cb)=>(lado==='long'?PERMITIDO:PERMITIDO_VENDA)[dp].includes(cm)&&!BTC_BLOQUEIA[lado].includes(cb);
-const STUDY=new Set(['clima','reciclagem','cota']);
-const BLOCK_TAG={clima:'ESTUDANDO',reciclagem:'RECICLAGEM',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
+const STUDY=new Set(['clima','treino','cota']);
+const BLOCK_TAG={clima:'ESPERANDO',treino:'TREINANDO',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
 const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes'};
 const DNA_LBL={rsi_min:'RSI rápido mínimo para entrar',hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
   rsi:'RSI (período)',compra:'Compra quando o RSI volta acima de',venda:'Vende quando o RSI passa de',canal:'Canal de rompimento (candles)',
@@ -422,7 +421,8 @@ function step(v,dt){
     case 'walk':
       if(v.inTrade){ goTrade(v); break; }
       if(walkTo(v,v.tx,dt)){ v.wait-=dt; if(v.wait<=0){ const r=Math.random();
-        if(STUDY.has(v.d.block)) v.tx=rnd(600,850);
+        if(v.d.block==='treino'&&v.floor===0) v.tx=rnd(150,480);   // estagiários na sala de treinamento
+        else if(STUDY.has(v.d.block)) v.tx=rnd(600,850);
         else if(v.d.block==='descanso') v.tx=v.floor===0?rnd(800,860):rnd(905,925);
         else v.tx=r<.15?rnd(626,708):(r<.25&&v.floor>0)?rnd(900,920):randX();
         v.wait=rnd(2,6); } }
@@ -576,8 +576,8 @@ function drawFloorBack(f,t){
   if(f===0){
     ctx.fillStyle='#1a1e3a'; ctx.fillRect(744,y+20,104,48); ctx.strokeStyle='#ffcc4d'; ctx.lineWidth=1; ctx.strokeRect(746.5,y+22.5,99,43);
     txt('BOTS & CIA',796,y+40,13,'#ffcc4d','center',700);
-    const nv=S?S.vagas.length:0; txt(nv?`${nv} vaga${nv>1?'s':''} aberta${nv>1?'s':''}`:'quadro completo',796,y+54,8,nv?'#3ddc97':'#9aa1c8','center');
-    if(nv) txt('entrevistas em andamento',796,y+63,6,'#9aa1c8','center');
+    const nt=S?S.bots.filter(b=>b.training).length:0; txt(nt?`${nt} em treinamento`:'todos formados',796,y+54,8,nt?'#8fb6ff':'#3ddc97','center');
+    txt('estudando gráficos reais',796,y+63,6,'#9aa1c8','center');
     ctx.fillStyle='#0b0e1f'; ctx.fillRect(DOOR_X-15,by-48,30,48);
     ctx.fillStyle='rgba(120,170,255,.18)'; ctx.fillRect(DOOR_X-12,by-45,11,42); ctx.fillRect(DOOR_X+1,by-45,11,42);
     txt('ENTRADA',DOOR_X,by-52,7,'#3ddc97','center');
@@ -756,11 +756,19 @@ function renderCard(){
       <p style="font-family:var(--f-mono);font-size:12.5px">Entrada ${fmtP(p.entry)} · agora ${fmtP(p.now)}<br>Stop de lucro ${fmtP(p.tp)} · stop loss ${fmtP(p.sl)}</p>
       <p>Resultado parcial: <b class="${p.upnl>=0?'up':'down'}">${money(p.upnl)}</b> <small>(já descontando as taxas)</small></p></div>`;
   } else pb.innerHTML='';
-  const e=b.entrevista, eb=$('entBox');
-  if(e&&e.treino){ eb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Entrevista de emprego</b> · ${e.candidatos} candidatos, ${e.passaram_treino} passaram no treino</p>
-    <p style="font-family:var(--f-mono);font-size:12.5px">Treino: ${e.treino.n} op. · acerto ${pctTxt(e.treino.wr)} · PF ${e.treino.pf.toFixed(2)} · ${money(e.treino.pnl)}<br>Prova final: ${e.prova.n} op. · acerto ${pctTxt(e.prova.wr)} · PF ${e.prova.pf.toFixed(2)} · ${money(e.prova.pnl)}</p>
-    <small>Aprovado para operar: ${esc((b.coins||[]).map(base).join(', '))}</small>
-    ${(b.learned||[]).length?`<p style="margin-top:8px"><b>Aprendizados no curso de atualização</b></p>`+b.learned.slice().reverse().map(l=>`<small>${hhmm(l.ts)} · ${esc(Object.entries(l.mudou).slice(0,4).map(([k,[a,c]])=>`${DNA_LBL[k]||k}: ${a} → ${c}`).join(' · '))}</small>`).join('<br>'):''}</div>`; }
+  const es=b.estudo, eb=$('entBox');
+  if(es){
+    const pc=Object.entries(es.por_clima||{}).map(([k,r])=>`<span style="color:${CLIMA_COL[k]}">${CLIMA_TXT[k]}</span> ${r.n} op. ${money(r.pnl)}`).join(' · ');
+    const pm=Object.entries(es.por_moeda||{}).sort((a,b)=>b[1]-a[1]).map(([m,v])=>`${m} <span class="${v>=0?'up':'down'}">${money(v)}</span>`).join(' · ');
+    eb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)">
+      <p><b>${b.training?'Em formação':'Formado'}</b> · ${b.sessoes} sess${b.sessoes===1?'ão':'ões'} de estudo · nota da última: <b class="${es.nota>=0?'up':'down'}">${es.nota>=0?'+':''}${es.nota.toFixed(2)}</b></p>
+      ${sparkline(b.curva)}<small>Curva de aprendizado: a nota de cada sessão (lucro no treino, com a prova final negativa pesando em dobro)</small>
+      <p style="font-family:var(--f-mono);font-size:12.5px">Treino: ${es.treino.n} op. · acerto ${pctTxt(es.treino.wr)} · PF ${es.treino.pf.toFixed(2)} · ${money(es.treino.pnl)}<br>Prova final: ${es.prova.n} op. · acerto ${pctTxt(es.prova.wr)} · PF ${es.prova.pf.toFixed(2)} · ${money(es.prova.pnl)}</p>
+      <p><b>Especialidade:</b> ${esc(es.moedas.join(', ')||'ainda procurando')}</p>
+      <small>Análise por moeda: ${pm}</small><br><small>Por clima: ${pc||'sem operações no histórico'}</small>
+      ${(b.learned||[]).length?`<p style="margin-top:8px"><b>O que ele mudou ao estudar</b></p>`+b.learned.slice().reverse().map(l=>`<small>${hhmm(l.ts)} · ${esc(Object.entries(l.mudou).slice(0,4).map(([k,[a,c]])=>`${DNA_LBL[k]||k}: ${a} → ${c}`).join(' · '))}</small>`).join('<br>'):''}
+    </div>`; }
+  else if(b.training) eb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Em formação.</b> A primeira sessão de estudo começa ${b.next_study<=S.ts?'em instantes':'às '+hhmm(b.next_study)}.</p></div>`;
   else eb.innerHTML='';
   renderAuth(b);
   const req=$('bReq'); req.innerHTML='';
@@ -839,14 +847,26 @@ function renderCapital(){
 }
 function renderVagas(){
   const e=S.ent;
-  $('entStats').innerHTML=`<div><span>Candidatos avaliados</span><b>${e.candidatos}</b></div><div><span>Contratados</span><b>${e.contratados}</b></div><div><span>Taxa de aprovação</span><b>${e.candidatos?(e.contratados/e.candidatos*100).toFixed(1)+'%':'–'}</b></div>`;
+  $('entStats').innerHTML=`<div><span>Sessões de estudo</span><b>${e.sessoes}</b></div><div><span>Formaturas</span><b>${e.formaturas}</b></div><div><span>Voltaram a estudar</span><b>${e.voltas}</b></div>`;
   const ul=$('vagas'); ul.innerHTML='';
-  if(!S.vagas.length){ const li=document.createElement('li'); li.textContent='Nenhuma vaga aberta: o quadro está completo.'; ul.append(li); return; }
-  const now=S.ts;
-  for(const v of S.vagas.slice().sort((a,b)=>a.next-b.next)){ const li=document.createElement('li');
-    const tm=document.createElement('time'); tm.textContent=v.next<=now?'agora':hhmm(v.next);
-    const sp=document.createElement('span'); sp.textContent=`Vaga em ${DEPT_SHORT[v.dept]} · ${LADO_TXT[v.lado||'long'].toLowerCase()}`+(v.tentativas?` · ${v.tentativas} rodada${v.tentativas>1?'s':''} sem aprovado`:' · aguardando a primeira rodada');
-    li.append(tm,sp); ul.append(li); }
+  const em=S.bots.filter(b=>b.training).sort((a,b)=>(b.curva.at(-1)??-99)-(a.curva.at(-1)??-99));
+  if(!em.length){ const li=document.createElement('li'); li.textContent='Todos os bots estão formados.'; ul.append(li); return; }
+  for(const b of em){ const li=document.createElement('li');
+    const tm=document.createElement('time'); tm.textContent=b.next_study<=S.ts?'agora':hhmm(b.next_study);
+    const sp=document.createElement('span'); const nt=b.curva.at(-1);
+    sp.textContent=`${b.name} · ${DEPT_SHORT[b.dept]} ${b.lado==='short'?'▼':'▲'} · ${b.sessoes} sess${b.sessoes===1?'ão':'ões'}`+(nt!==undefined?` · nota ${nt>=0?'+':''}${nt.toFixed(2)}`:' · ainda não estudou');
+    li.append(tm,sp); li.style.cursor='pointer'; li.addEventListener('click',()=>{ selectedId=b.id; authKey=''; renderCard(); renderRank(); }); ul.append(li); }
+}
+function sparkline(vals){
+  if(!vals||vals.length<2) return '';
+  const w=260,h=46,lo=Math.min(0,...vals),hi=Math.max(0,...vals),r=(hi-lo)||1;
+  const X=i=>4+i*(w-8)/(vals.length-1), Y=v=>h-4-(v-lo)/r*(h-8);
+  const pts=vals.map((v,i)=>`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const last=vals[vals.length-1];
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" height="${h}" role="img" aria-label="Curva de aprendizado">
+    <line x1="4" x2="${w-4}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)" stroke-dasharray="3 3"/>
+    <polyline fill="none" stroke="${last>=0?'var(--up)':'var(--down)'}" stroke-width="2" points="${pts}"/>
+    <circle cx="${X(vals.length-1)}" cy="${Y(last)}" r="3" fill="${last>=0?'var(--up)':'var(--down)'}"/></svg>`;
 }
 function renderGuard(){
   const g=$('guard'), warn=S.panic||S.company_stop;
@@ -861,7 +881,7 @@ function renderGuard(){
     ['Mercado em pânico','Se o BTC cair mais de 1,2% em 5 minutos, ninguém abre operação nova por 10 minutos.',S.panic?'Entradas pausadas':'Normal',S.panic],
     ['Clima do mercado','Cada departamento só compra no clima em que sabe trabalhar. Em queda ou agitação, todos estudam.',CLIMA_TXT[S.clima]||'–',S.clima==='queda'||S.clima==='agitado'],
     ['Disciplina',`Descanso depois de cada operação, no máximo ${S.cfg.max_trades} entradas por bot por dia e até ${S.cfg.max_open_demo} operações abertas ao mesmo tempo.`,`${S.bots.filter(b=>b.block==='descanso').length} descansando`,false],
-    ['Reciclagem diária','Todo dia cada bot é testado de novo no mercado recente. Quem reprovar volta a estudar; 3 reprovações seguidas e ele é desligado.',`${S.bots.filter(b=>b.training).length} em reciclagem`,S.bots.some(b=>b.training)],
+    ['Estudo diário','Os bots formados estudam de novo todo dia. Quem não passar na prova volta ao centro de treinamento; ninguém é demitido.',`${S.bots.filter(b=>b.training).length} em treinamento`,false],
     ['Proteção do capital',`Perda real máxima de $${S.capital.lim_dia.toFixed(2)} por dia e $${S.capital.lim_semana.toFixed(2)} por semana. Abaixo de $${S.capital.piso.toFixed(2)}, tudo para.`,`Hoje ${money(S.capital.dia)}`,S.company_stop||S.capital.piso_atingido],
     ['Radar','Bloqueia moedas sem volume, com spread alto, listadas há pouco ou com movimento extremo.',`${S.radar.filter(r=>!r.ok).length} bloqueada(s)`,false],
   ];
@@ -884,7 +904,7 @@ function renderTop(){
   $('kReal').textContent=money(c.real); $('kReal').className=c.real>=0?'up':'down';
   $('kOpen').textContent=S.bots.filter(b=>b.pos).length;
   $('kPF').textContent=`${c.promo} / ${c.fire}`;
-  $('kVagas').textContent=S.vagas.length;
+  $('kVagas').textContent=`${S.bots.filter(b=>b.formado&&!b.training).length} / ${S.bots.filter(b=>b.training).length}`;
   const tk=$('ticker'); tk.innerHTML='';
   for(const r of S.radar.filter(r=>r.ok)){ const d=document.createElement('div'); d.className='tk';
     d.innerHTML=`<strong style="color:${colorOf(r.s)}">${esc(r.base)}</strong>${r.nova?'<em>nova</em>':''}${r.meme?'<em style="color:#c6f432">meme</em>':''}<span>$${fmtP(S.prices[r.s]||r.p)}</span><span class="${r.chg>=0?'up':'down'}">${r.chg>=0?'+':''}${r.chg.toFixed(2)}%</span>`; tk.append(d); }
