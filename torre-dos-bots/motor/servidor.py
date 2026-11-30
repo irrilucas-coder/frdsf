@@ -25,7 +25,10 @@ def make_handler(estado):
             self.send_header("Cache-Control", "no-store")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
-            self.wfile.write(body)
+            try:
+                self.wfile.write(body)
+            except (BrokenPipeError, ConnectionResetError):
+                pass  # o navegador fechou a conexão antes de terminar; não é erro do motor
 
         def do_GET(self):
             path = self.path.split("?")[0]
