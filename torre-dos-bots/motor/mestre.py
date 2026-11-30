@@ -39,6 +39,62 @@ def _genes_numericos(d):
     return {k: v for k, v in d.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and k not in ("ema_t",)}
 
 
+TROCA_A_CADA = 30 * 60   # cada bot recebe no máximo uma aula de colega a cada 30 minutos
+PESO_AULA = 0.3          # quanto da estratégia do melhor colega ele absorve em cada aula
+
+
+def resultado_bot(emp, b):
+    """Resultado recente do bot: as últimas 20 operações fechadas (oficiais + estágio)
+    mais o resultado em aberto das operações que ainda estão rodando."""
+    fechadas = sorted(b.get("hist", [])[-20:] + b.get("estagio", [])[-20:], key=lambda t: t.get("ts", 0))[-20:]
+    feito = sum(t["pnl"] for t in fechadas)
+    aberto = 0.0
+    try:
+        from simulador import resultado
+        for p in emp.posicoes(b):
+            lado = p.get("lado", "long")
+            bid, ask = emp.book.get(p["s"], (0, 0))
+            px = (bid if lado == "long" else ask) or p["entry"]
+            aberto += resultado(lado, p["entry"], px, p["amount"], (time.time() - p["ts"]) / 3600)
+    except Exception:
+        pass
+    return feito + aberto, len(fechadas), feito, aberto
+
+
+def troca_experiencia(emp, agora):
+    licoes = []
+    por_depto = {}
+    for b in emp.s["bots"]:
+        tot, n, feito, aberto = resultado_bot(emp, b)
+        b["placar"] = {"total": round(tot, 2), "n": n, "feito": round(feito, 2), "aberto": round(aberto, 2)}
+        por_depto.setdefault(b["dept"], []).append((tot, n, b))
+    for dept, lista in por_depto.items():
+        lista.sort(key=lambda x: -x[0])
+        professores = [x for x in lista if x[0] > 0 and x[1] >= 3]
+        if not professores:
+            continue
+        alunos = [x for x in lista if x[0] < 0 and (x[1] >= 3 or x[0] <= -1)]
+        for k, (tot, n, b) in enumerate(reversed(alunos)):  # o pior primeiro
+            if agora - b.get("aula_at", 0) < TROCA_A_CADA:
+                continue
+            ptot, pn, prof = professores[k % len(professores)]
+            if prof is b:
+                continue
+            d = b["dna"]
+            for g, v in _genes_numericos(prof["dna"]).items():
+                if g in d and isinstance(d[g], (int, float)) and not isinstance(d[g], bool):
+                    nv = d[g] + (v - d[g]) * PESO_AULA
+                    d[g] = round(nv) if isinstance(d[g], int) else round(nv, 3)
+            b["aula_at"] = agora
+            texto = (f"aula com {prof['name']} ({ptot:+.2f} nas últimas operações): estava em {tot:+.2f} "
+                     f"e ajustou {int(PESO_AULA * 100)}% da estratégia na direção da dele")
+            b.setdefault("mestre", {})["licao"] = texto
+            b.setdefault("aulas", []).append({"ts": agora, "com": prof["name"], "antes": round(tot, 2)})
+            b["aulas"] = b["aulas"][-10:]
+            licoes.append({"ts": agora, "bot": b["name"], "id": b["id"], "texto": texto})
+    return licoes
+
+
 def avalia(emp):
     """Roda uma rodada do Mestre. Devolve a lista de lições dadas."""
     agora = time.time()
@@ -107,6 +163,9 @@ def avalia(emp):
             b["mestre_lic_at"] = agora
             b["mestre"]["licao"] = texto
             licoes.append({"ts": agora, "bot": b["name"], "id": b["id"], "texto": texto})
+
+    # ---------- troca de experiência: em cada setor, os melhores ensinam os piores (formados e estagiários)
+    licoes += troca_experiencia(emp, agora)
 
     # ---------- leitura do mercado
     rows = [r for r in s.get("radar", []) if r.get("ok")]
