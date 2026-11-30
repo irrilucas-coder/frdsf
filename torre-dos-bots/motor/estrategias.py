@@ -86,13 +86,23 @@ def meme(c, dna):
 SINAL = {"trend": tendencia, "rev": reversao, "brk": rompimento, "hunt": cacador, "meme": meme}
 
 
-def sinais(dept, c, dna):
-    return SINAL[dept](c, dna)
+def espelho(c):
+    """Gráfico de cabeça para baixo (preço 1/p). Um sinal de compra no espelho é um sinal de venda
+    no gráfico real: rompimento de topo vira rompimento de fundo, RSI sobrevendido vira sobrecomprado,
+    tendência de alta vira tendência de queda."""
+    return [{"t": k["t"], "T": k["T"], "o": 1 / k["o"], "h": 1 / k["l"], "l": 1 / k["h"],
+             "c": 1 / k["c"], "v": k["v"]} for k in c]
 
 
-def saidas_antecipadas(dept, c, dna):
-    """Reversão sai antes do alvo se o RSI chega na zona de venda."""
+def sinais(dept, c, dna, lado="long"):
+    return SINAL[dept](espelho(c) if lado == "short" else c, dna)
+
+
+def saidas_antecipadas(dept, c, dna, lado="long"):
+    """Reversão sai antes do alvo se o RSI chega na zona oposta."""
     if dept != "rev":
         return [False] * len(c)
+    if lado == "short":
+        c = espelho(c)
     r = rsi([k["c"] for k in c], dna["rsi"])
     return [x is not None and x >= dna["venda"] for x in r]

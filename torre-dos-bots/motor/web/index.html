@@ -172,7 +172,7 @@ th.r,td.r{text-align:right}
 
   <div class="ticker" id="ticker" aria-label="Preços das moedas do radar"></div>
 
-  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Só trabalha aqui quem passou na entrevista de emprego com o histórico real, e só no clima de mercado certo para a sua estratégia. Cada entrada e saída usa o preço real da Binance no momento, já descontando 0,1% de taxa em cada lado. Ainda nenhuma ordem é enviada: a Gerência e a Diretoria também operam no papel até ligarmos a Testnet e a sua conta.</p>
+  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Os bots de compra ganham na alta (conta Spot) e os de venda ganham na queda (simulando Futuros sem alavancagem, com taxa de 0,05% por lado e funding). Só trabalha aqui quem passou na entrevista de emprego com o histórico real, e só no clima de mercado certo para a sua estratégia. Cada entrada e saída usa o preço real da Binance no momento, já descontando 0,1% de taxa em cada lado. Ainda nenhuma ordem é enviada: a Gerência e a Diretoria também operam no papel até ligarmos a Testnet e a sua conta.</p>
 
   <div class="main">
     <div class="stage">
@@ -183,6 +183,8 @@ th.r,td.r{text-align:right}
         <span><i style="background:#ff9f43"></i>Rompimento</span>
         <span><i style="background:#ff7ac8"></i>Caçadores de moedas novas</span>
         <span><i style="background:#c6f432"></i>Memes</span>
+        <span style="color:#3ddc97">▲ compra</span>
+        <span style="color:#ff6b7a">▼ venda</span>
         <span>Clique num bonequinho para ver o currículo dele.</span>
       </div>
     </div>
@@ -323,6 +325,10 @@ const BLOCK_TXT={clima:'Estudando: o clima do mercado não é o dele agora',reci
 const CLIMA_TXT={alta:'Alta',queda:'Queda',lateral:'Lateral',agitado:'Agitado'};
 const CLIMA_COL={alta:'#3ddc97',queda:'#ff6b7a',lateral:'#8fb6ff',agitado:'#ffb86b'};
 const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta'],meme:['alta','lateral']};
+const PERMITIDO_VENDA={trend:['queda'],rev:['queda','lateral'],brk:['queda','lateral'],hunt:[],meme:['queda']};
+const BTC_BLOQUEIA={long:['queda','agitado'],short:['alta','agitado']};
+const LADO_TXT={long:'Compra',short:'Venda'};
+const pode=(dp,lado,cm,cb)=>(lado==='long'?PERMITIDO:PERMITIDO_VENDA)[dp].includes(cm)&&!BTC_BLOQUEIA[lado].includes(cb);
 const STUDY=new Set(['clima','reciclagem','cota']);
 const BLOCK_TAG={clima:'ESTUDANDO',reciclagem:'RECICLAGEM',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
 const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes'};
@@ -669,10 +675,13 @@ function draw(t){
     ctx.font=`600 9px ${PX}`; ctx.textAlign='center';
     let tag=null, tagC='#b9bfdc', bg=null;
     const p=v.d.pos, blk=v.d.block;
-    if(v.state==='trade'&&p){ tag=base(p.s)+(p.mode==='real'?' · REAL':''); tagC=p.mode==='real'?'#ffcc4d':colorOf(p.s); bg='#0b0e1f'; }
+    if(v.state==='trade'&&p){ tag=(p.lado==='short'?'▼ ':'▲ ')+base(p.s)+(p.mode==='real'?' · REAL':''); tagC=p.mode==='real'?'#ffcc4d':p.lado==='short'?'#ff8f9c':'#7df0b8'; bg='#0b0e1f'; }
     else if(v.state==='walk'&&blk&&BLOCK_TAG[blk]){ tag=BLOCK_TAG[blk]; tagC=blk==='auth'?'#ffcc4d':blk==='meta'?'#3ddc97':STUDY.has(blk)?'#8fb6ff':'#ffb86b'; bg=blk==='auth'?'#2a210c':'#0b0e1f'; }
     if(tag){ const tw=ctx.measureText(tag).width+8; ctx.fillStyle=bg; ctx.fillRect(v.x-tw/2,y0-13,tw,11); ctx.fillStyle=tagC; ctx.fillText(tag,v.x,y0-4.5); }
-    else { ctx.fillStyle='rgba(185,191,220,.75)'; ctx.fillText(String(v.id).padStart(2,'0'),v.x,y0-3); }
+    else { ctx.fillStyle='rgba(185,191,220,.75)'; ctx.fillText(String(v.id).padStart(2,'0'),v.x+3,y0-3); }
+    if(!tag){ const up=(v.d.lado||'long')==='long'; ctx.fillStyle=up?'#3ddc97':'#ff6b7a'; ctx.beginPath();
+      if(up){ ctx.moveTo(v.x-11,y0-4); ctx.lineTo(v.x-5,y0-4); ctx.lineTo(v.x-8,y0-9); } else { ctx.moveTo(v.x-11,y0-9); ctx.lineTo(v.x-5,y0-9); ctx.lineTo(v.x-8,y0-4); }
+      ctx.closePath(); ctx.fill(); }
     if(v.id===selectedId){ ctx.fillStyle='#ffcc4d'; const ay=y0-(tag?17:13); ctx.beginPath(); ctx.moveTo(v.x-5,ay-6); ctx.lineTo(v.x+5,ay-6); ctx.lineTo(v.x,ay); ctx.closePath(); ctx.fill(); }
     if(v.bubble){ const q=v.bubble.t/3.5; ctx.globalAlpha=Math.max(0,1-q)*Math.max(0,v.alpha); ctx.font=`700 11px ${PX}`; ctx.fillStyle=v.bubble.color; ctx.fillText(v.bubble.text,v.x,y0-20-q*18); }
     ctx.globalAlpha=1;
@@ -733,7 +742,7 @@ function renderCard(){
   const fl=FLOORS[b.floor], s=b.stats;
   portrait(v);
   $('bName').textContent=b.name;
-  const role=$('bRole'); role.textContent=`${fl.cargo} · ${fl.label} andar · ${DEPTS[b.dept].name}`;
+  const role=$('bRole'); role.textContent=`${fl.cargo} · ${fl.label} andar · ${DEPTS[b.dept].name} · ${b.lado==='short'?'Venda ▼':'Compra ▲'}`;
   const pill=document.createElement('span'); pill.className='pill '+fl.mode; pill.textContent=MODE_TXT[fl.mode]; role.append(pill);
   $('bOps').textContent=b.total;
   $('bWr').textContent=s.n?pctTxt(s.wr):'–';
@@ -743,7 +752,7 @@ function renderCard(){
   $('bNow').textContent=b.pos?`Operando ${base(b.pos.s)}`:b.block?BLOCK_TAG[b.block].toLowerCase().replace(/^./,c=>c.toUpperCase()):'Analisando o mercado';
   const pb=$('posBox');
   if(b.pos){ const p=b.pos;
-    pb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Operação aberta em ${base(p.s)}</b> desde ${hhmm(p.ts)} · $${p.amount.toFixed(2)}</p>
+    pb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>${p.lado==='short'?'Venda (short)':'Compra'} aberta em ${base(p.s)}</b> desde ${hhmm(p.ts)} · $${p.amount.toFixed(2)}</p>
       <p style="font-family:var(--f-mono);font-size:12.5px">Entrada ${fmtP(p.entry)} · agora ${fmtP(p.now)}<br>Stop de lucro ${fmtP(p.tp)} · stop loss ${fmtP(p.sl)}</p>
       <p>Resultado parcial: <b class="${p.upnl>=0?'up':'down'}">${money(p.upnl)}</b> <small>(já descontando as taxas)</small></p></div>`;
   } else pb.innerHTML='';
@@ -779,7 +788,7 @@ function renderRank(){
   const list=S.bots.slice().sort((a,c)=>(c.floor-a.floor)||(c.pnl-a.pnl));
   for(const b of list){
     const s=b.stats, tr=document.createElement('tr'); if(b.id===selectedId) tr.className='sel';
-    const cargo=FLOORS[b.floor].cargo+(b.pos?' · operando':'');
+    const cargo=(b.lado==='short'?'▼ ':'▲ ')+FLOORS[b.floor].cargo+(b.pos?' · operando':'');
     tr.innerHTML=`<td class="n"><span class="dot" style="background:${DEPTS[b.dept].color}"></span>${esc(b.name)}</td><td class="b">${esc(cargo)}</td><td class="r">${b.total}</td><td class="r">${s.n?pctTxt(s.wr):'–'}</td><td class="r">${s.n?s.pf.toFixed(2):'–'}</td><td class="r ${b.pnl>=0?'up':'down'}">${money(b.pnl)}</td>`;
     tr.addEventListener('click',()=>{ selectedId=b.id; authKey=''; renderCard(); renderRank(); });
     body.append(tr);
@@ -802,12 +811,14 @@ function renderRadar(){
 function renderClima(){
   const c=S.clima, d=S.clima_det||{};
   const k=$('kClima'); k.textContent=CLIMA_TXT[c]||'–'; k.style.color=CLIMA_COL[c]||'';
-  const desc={alta:'BTC acima da média de 200 horas e subindo. Todos os departamentos podem trabalhar, sempre esperando o sinal certo.',
-    queda:'BTC abaixo da média de 200 horas e caindo. Na conta Spot só se ganha comprando, então ninguém compra: os bots estudam até o mercado virar.',
-    lateral:'BTC sem direção clara. Cada departamento só opera as moedas que estão no clima dele: Tendência e Caçadores nas que estão em alta, Reversão e Rompimento nas que estão em alta ou de lado.',
+  const desc={alta:'BTC acima da média de 200 horas e subindo. Os bots de compra trabalham, sempre esperando o sinal certo; os de venda estudam.',
+    queda:'BTC abaixo da média de 200 horas e caindo. Os bots de venda trabalham, ganhando com a queda; os de compra estudam até o mercado virar.',
+    lateral:'BTC sem direção clara. Cada bot só opera as moedas que estão no clima dele: quem compra nas que estão em alta (ou de lado, em Reversão, Rompimento e Memes) e quem vende nas que estão em queda (ou de lado, em Reversão e Rompimento).',
     agitado:'Volatilidade bem acima do normal. Ninguém abre operação até o mercado acalmar.'}[c]||'';
-  const lib=Object.keys(DEPTS).map(dp=>{ const ok=c!=='queda'&&c!=='agitado'&&S.radar.some(r=>r.ok&&PERMITIDO[dp].includes(S.climas[r.s]));
-    return `<div><span>${DEPT_SHORT[dp]}</span><b class="${ok?'up':'down'}" style="font-size:13px">${ok?'Pode operar':'Estudando'}</b></div>`; }).join('');
+  const lib=Object.keys(DEPTS).map(dp=>{
+    const st=lado=>S.radar.some(r=>r.ok&&pode(dp,lado,S.climas[r.s],c));
+    const l=st('long'), sh=PERMITIDO_VENDA[dp].length?st('short'):null;
+    return `<div><span>${DEPT_SHORT[dp]}</span><b style="font-size:12.5px"><span class="${l?'up':'down'}">▲ ${l?'compra':'estuda'}</span>${sh===null?'':` · <span class="${sh?'up':'down'}">▼ ${sh?'vende':'estuda'}</span>`}</b></div>`; }).join('');
   $('climaBox').innerHTML=`<p style="margin:0 0 8px"><b style="color:${CLIMA_COL[c]}">${CLIMA_TXT[c]||'Lendo o mercado…'}</b> · ${desc}</p>
     ${d.m200?`<p class="note" style="margin:0 0 10px">BTC ${fmtP(d.preco)} · média 50h ${fmtP(d.m50)} · média 200h ${fmtP(d.m200)} · volatilidade ${d.atr}% (normal ${d.atr_normal}%)</p>`:''}
     <div class="stats" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0">${lib}</div>`;
@@ -834,7 +845,7 @@ function renderVagas(){
   const now=S.ts;
   for(const v of S.vagas.slice().sort((a,b)=>a.next-b.next)){ const li=document.createElement('li');
     const tm=document.createElement('time'); tm.textContent=v.next<=now?'agora':hhmm(v.next);
-    const sp=document.createElement('span'); sp.textContent=`Vaga em ${DEPT_SHORT[v.dept]}`+(v.tentativas?` · ${v.tentativas} rodada${v.tentativas>1?'s':''} sem aprovado`:' · aguardando a primeira rodada');
+    const sp=document.createElement('span'); sp.textContent=`Vaga em ${DEPT_SHORT[v.dept]} · ${LADO_TXT[v.lado||'long'].toLowerCase()}`+(v.tentativas?` · ${v.tentativas} rodada${v.tentativas>1?'s':''} sem aprovado`:' · aguardando a primeira rodada');
     li.append(tm,sp); ul.append(li); }
 }
 function renderGuard(){

@@ -86,6 +86,37 @@ Nenhum bot entra na empresa sem passar na entrevista (`entrevista.py`):
 Na primeira vez que o motor liga, ele baixa o histórico e entrevista as 20 vagas. Isso leva alguns
 minutos. O painel já abre nesse meio tempo.
 
+## Compra e venda
+
+Cada bot nasce de um lado, definido na vaga:
+
+- **Compra (long), ▲ verde:** ganha quando o preço sobe. Opera na conta **Spot**.
+- **Venda (short), ▼ vermelho:** ganha quando o preço cai. Na Binance isso só existe em **Futuros**
+  (USDⓈ-M). Aqui ela é simulada como Futuros **sem alavancagem (1x, margem isolada)**, com taxa de
+  0,05% por lado e o custo de funding (0,01% a cada 8 horas). Os preços usados são os do Spot.
+
+As 20 vagas são 12 de compra e 8 de venda. A estratégia de venda é a mesma da compra aplicada ao
+gráfico "de cabeça para baixo": rompimento de topo vira rompimento de fundo, RSI sobrevendido vira
+sobrecomprado, tendência de alta vira tendência de queda.
+
+Cada lado só trabalha no clima certo:
+
+| Departamento | Compra trabalha com a moeda em | Venda trabalha com a moeda em |
+|---|---|---|
+| Tendência | alta | queda |
+| Reversão | alta ou lateral | queda ou lateral |
+| Rompimento | alta ou lateral | queda ou lateral |
+| Caçadores de moedas novas | alta | não vende (moeda nova pode disparar sem aviso) |
+| Memes | alta ou lateral | só queda clara (memes dão arrancadas violentas) |
+
+E o BTC manda em todos: com o BTC em queda ninguém compra, com o BTC em alta ninguém vende, e com o
+mercado agitado ninguém opera.
+
+**Antes de usar dinheiro real na venda:** confira se a sua conta Binance tem acesso a Futuros. Em
+alguns países a Binance limita derivativos, e as regras mudam. Alguns pares de Futuros também têm valor
+mínimo de ordem bem acima de $5 (o BTC, por exemplo), o que não cabe num capital de $40; os bots de
+venda ficariam com moedas de mínimo menor. Na conta real a venda continua sem alavancagem.
+
 ## Meme coins (departamento Memes)
 
 O radar separa as meme coins da Binance (DOGE, PEPE, SHIB, TRUMP, PENGU, PEOPLE, WIF, BONK, FLOKI e

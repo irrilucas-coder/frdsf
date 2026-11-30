@@ -10,7 +10,17 @@ from indicadores import ema
 
 NOMES = {"alta": "Alta", "queda": "Queda", "lateral": "Lateral", "agitado": "Agitado"}
 
-# Em que clima cada departamento pode trabalhar. Fora dele, o bot estuda.
+# Em que clima cada departamento pode trabalhar, em cada lado. Fora dele, o bot estuda.
+# Compra (long): ganha quando o preço sobe.  Venda (short): ganha quando o preço cai.
+PERMITIDO_VENDA = {
+    "trend": {"queda"},
+    "rev": {"queda", "lateral"},
+    "brk": {"queda", "lateral"},
+    "hunt": set(),          # moeda nova pode disparar sem aviso: Caçadores só compram
+    "meme": {"queda"},      # meme pode dar arrancadas violentas: só vende em queda clara
+}
+BTC_BLOQUEIA = {"long": {"queda", "agitado"}, "short": {"alta", "agitado"}}
+
 PERMITIDO = {
     "trend": {"alta"},
     "rev": {"alta", "lateral"},
@@ -92,9 +102,13 @@ def serie(c1h):
     return out
 
 
-def permitidos(dept, c, serie_moeda, serie_btc):
+def pode(dept, lado, clima_moeda, clima_btc):
+    ok = (PERMITIDO if lado == "long" else PERMITIDO_VENDA)[dept]
+    return clima_moeda in ok and clima_btc not in BTC_BLOQUEIA[lado]
+
+
+def permitidos(dept, c, serie_moeda, serie_btc, lado="long"):
     """Para cada candle de `c`, True se o clima (da moeda e do BTC) deixava o departamento operar."""
-    ok_dept = PERMITIDO[dept]
     out = [False] * len(c)
     jm = jb = -1
     for i, k in enumerate(c):
@@ -104,5 +118,5 @@ def permitidos(dept, c, serie_moeda, serie_btc):
             jb += 1
         if jm < 0 or jb < 0:
             continue
-        out[i] = serie_moeda[jm][1] in ok_dept and serie_btc[jb][1] not in ("queda", "agitado")
+        out[i] = pode(dept, lado, serie_moeda[jm][1], serie_btc[jb][1])
     return out

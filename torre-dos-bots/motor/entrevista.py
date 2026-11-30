@@ -67,7 +67,7 @@ def climas(hist, sym):
     return e[2]
 
 
-def avaliar(dept, dna, universo, hist, spreads=None):
+def avaliar(dept, dna, universo, hist, spreads=None, lado="long"):
     treino, prova = [], []
     btc = climas(hist, "BTCUSDT")
     for s in universo:
@@ -75,20 +75,20 @@ def avaliar(dept, dna, universo, hist, spreads=None):
         if len(c) < 260:
             continue
         corte = int(len(c) * config.INTERVIEW_SPLIT)
-        perm = regime.permitidos(dept, c, climas(hist, s), btc)
+        perm = regime.permitidos(dept, c, climas(hist, s), btc, lado)
         spr = (spreads or {}).get(s, 0.0)
-        for t in simular(dept, dna, c, permitido=perm, spread=spr):
+        for t in simular(dept, dna, c, permitido=perm, spread=spr, lado=lado):
             (treino if t["i"] < corte else prova).append(t)
     return _resumo(treino), _resumo(prova)
 
 
-def entrevistar(dept, universo, hist, parent=None, n=None, spreads=None):
+def entrevistar(dept, universo, hist, parent=None, n=None, spreads=None, lado="long"):
     """Devolve (dna, relatório) do contratado, ou (None, relatório) se ninguém passar."""
     n = n or config.INTERVIEW_CANDIDATES
     cands = [mutate(parent["dna"]) if parent and k < n // 2 else make_dna(dept) for k in range(n)]
     avaliados = []
     for dna in cands:
-        tr, pv = avaliar(dept, dna, universo, hist, spreads)
+        tr, pv = avaliar(dept, dna, universo, hist, spreads, lado)
         avaliados.append((dna, tr, pv))
     passou_treino = [a for a in avaliados if a[1]["n"] >= config.INTERVIEW_MIN_TRADES
                      and a[1]["pf"] >= config.INTERVIEW_PF and a[1]["pnl"] > 0]
@@ -105,18 +105,18 @@ def entrevistar(dept, universo, hist, parent=None, n=None, spreads=None):
     return None, rel
 
 
-def curso(dept, dna, universo, hist, spreads=None, atual=None):
+def curso(dept, dna, universo, hist, spreads=None, atual=None, lado="long"):
     """Curso de atualização: testa pequenas variações do DNA do bot no histórico recente.
     Devolve (novo_dna, relatório) se alguma variação for claramente melhor, ou (None, None).
 
     Só aceita a variação se ela ganhar pelo menos LEARN_GAIN vezes mais no treino, não for pior
     na prova final e cumprir as mesmas exigências da entrevista. Assim o bot aprende aos poucos,
     sem trocar de estratégia por causa de sorte."""
-    tr0, pv0 = atual or avaliar(dept, dna, universo, hist, spreads)
+    tr0, pv0 = atual or avaliar(dept, dna, universo, hist, spreads, lado)
     melhor = None
     for _ in range(config.LEARN_TRIES):
         cand = mutate(dna)
-        tr, pv = avaliar(dept, cand, universo, hist, spreads)
+        tr, pv = avaliar(dept, cand, universo, hist, spreads, lado)
         if (tr["n"] >= config.INTERVIEW_MIN_TRADES and tr["pf"] >= config.INTERVIEW_PF and tr["pnl"] > 0
                 and tr["pnl"] >= max(tr0["pnl"] * config.LEARN_GAIN, tr0["pnl"] + 0.05)
                 and pv["pnl"] >= pv0["pnl"] and pv["n"] >= config.INTERVIEW_TEST_MIN):

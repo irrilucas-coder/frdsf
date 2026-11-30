@@ -120,3 +120,9 @@ MEME_MIN_AGE_DAYS = 7           # meme recém-listada é perigosa demais: espera
 LEARN_TRIES = 8                 # variações testadas no "curso de atualização" de cada bot
 LEARN_GAIN = 1.2                # só adota a variação se ela for 20% melhor no treino...
                                 # ...e não pior na prova final
+
+# ---------------------------------------------------------------- Venda (short, em Futuros)
+# Na conta Spot só dá para ganhar comprando. Para ganhar na queda, a venda usa Futuros USDⓈ-M
+# sem alavancagem (1x, margem isolada). Nesta fase é tudo simulado com os preços do Spot.
+SHORT_FEE = 0.0005              # taxa de Futuros por lado (0,05%)
+FUNDING_8H = 0.0001             # custo médio de manter a posição aberta (0,01% a cada 8 horas)

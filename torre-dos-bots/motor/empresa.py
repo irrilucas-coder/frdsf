@@ -12,7 +12,7 @@ import regime
 from dna import DEPT_NAME, TF_SEC, make_dna, mutate, stats  # noqa: F401
 from estrategias import saidas_antecipadas, sinais
 import entrevista
-from simulador import preco_breakeven
+from simulador import preco_breakeven, resultado
 
 def now():
     return time.time()
@@ -52,8 +52,8 @@ class Empresa:
                       "day": today_key(), "panic_until": 0, "company_stop": False,
                       "ages": {}, "majors": [], "novas": [], "memes": [], "radar": [], "started": now(), "versao": VERSAO,
                       "vagas": [], "ent": {"rodadas": 0, "candidatos": 0, "contratados": 0}}
-            for dept in ["trend"] * 5 + ["rev"] * 4 + ["brk"] * 4 + ["hunt"] * 3 + ["meme"] * 4:
-                self.s["vagas"].append({"dept": dept, "parent": None, "next": 0, "tentativas": 0})
+            for dept, lado in VAGAS_INICIAIS:
+                self.s["vagas"].append({"dept": dept, "lado": lado, "parent": None, "next": 0, "tentativas": 0})
             self.log(f"Empresa aberta com {config.N_BOTS} vagas. Só entra quem passar na entrevista de emprego", "hire")
             self.news("Bots & Cia abre as portas e começa as entrevistas de emprego")
 
@@ -68,10 +68,10 @@ class Empresa:
         self.s["news"].insert(0, {"ts": now(), "text": text})
         self.s["news"] = self.s["news"][:15]
 
-    def new_bot(self, dept, dna, parent=None, rel=None, coins=None):
+    def new_bot(self, dept, dna, parent=None, rel=None, coins=None, lado="long"):
         i = self.s["next_id"]
         self.s["next_id"] += 1
-        return {"id": i, "name": f"Bot-{i:02d}", "dept": dept, "dna": dna,
+        return {"id": i, "name": f"Bot-{i:02d}", "dept": dept, "dna": dna, "lado": lado,
                 "parent": parent, "born": now(), "entrevista": rel, "coins": coins or [],
                 "floor": 0, "hist": [], "floor_trades": 0, "total": 0, "pnl": 0.0, "peak": 0.0, "max_dd": 0.0,
                 "pos": None, "last_bar": 0, "auth": None,
@@ -137,7 +137,8 @@ class Empresa:
                 continue
             feitas += 1
             parent = next((b for b in self.bots() if b["name"] == v["parent"]), None) if v["parent"] else None
-            dna, rel = entrevista.entrevistar(v["dept"], universo, self.hist, parent, spreads=self.spreads())
+            lado = v.get("lado", "long")
+            dna, rel = entrevista.entrevistar(v["dept"], universo, self.hist, parent, spreads=self.spreads(), lado=lado)
             cands += rel["candidatos"]
             self.s["ent"]["rodadas"] += 1
             self.s["ent"]["candidatos"] += rel["candidatos"]
@@ -148,12 +149,12 @@ class Empresa:
                 continue
             self.s["vagas"].remove(v)
             pai = parent["name"] if parent and dna != parent["dna"] else None
-            b = self.new_bot(v["dept"], dna, pai, rel, universo)
+            b = self.new_bot(v["dept"], dna, pai, rel, universo, lado)
             self.s["bots"].append(b)
             self.s["ent"]["contratados"] += 1
             contratados.append(b)
             t, p = rel["treino"], rel["prova"]
-            self.log(f"{b['name']} contratado em {DEPT_NAME[b['dept']]} após entrevista: treino com PF {t['pf']:.2f} "
+            self.log(f"{b['name']} contratado em {DEPT_NAME[b['dept']]} ({LADO[lado]}) após entrevista: treino com PF {t['pf']:.2f} "
                      f"em {t['n']} op., prova final com PF {p['pf']:.2f} em {p['n']} op.", "hire")
         if feitas and not contratados:
             prox = [v["next"] for v in self.s["vagas"] if v["next"] > now()]
@@ -206,7 +207,7 @@ class Empresa:
         return self.s["climas"].get("BTCUSDT", ["lateral", {}])[0]
 
     def clima_ok(self, b, sym):
-        return self.s["climas"].get(sym, ["lateral", {}])[0] in regime.PERMITIDO[b["dept"]]
+        return regime.pode(b["dept"], b["lado"], self.s["climas"].get(sym, ["lateral", {}])[0], self.global_clima())
 
     def block_reason(self, b):
         """Por que o bot não pode abrir operação agora (None = pode)."""
@@ -228,7 +229,7 @@ class Empresa:
             return "descanso"
         if b["trades_today"] >= config.MAX_TRADES_DAY:
             return "cota"
-        if self.global_clima() in ("queda", "agitado") or not any(self.clima_ok(b, x) for x in self.universe(b)):
+        if not any(self.clima_ok(b, x) for x in self.universe(b)):
             return "clima"
         if top:
             if self.open_count(True) >= config.MAX_OPEN_REAL:
@@ -251,9 +252,9 @@ class Empresa:
         depois = self.global_clima()
         if self.s.get("clima_avisado") != depois:
             self.s["clima_avisado"] = depois
-            txt = {"alta": "Mercado em alta: os departamentos voltam a operar com cuidado",
-                   "queda": "Mercado em queda: os bots param de comprar e vão estudar",
-                   "lateral": "Mercado de lado: cada departamento só opera as moedas que estão no clima dele",
+            txt = {"alta": "Mercado em alta: os bots de compra trabalham e os de venda vão estudar",
+                   "queda": "Mercado em queda: os bots de venda trabalham e os de compra vão estudar",
+                   "lateral": "Mercado de lado: cada bot só opera as moedas que estão no clima dele",
                    "agitado": "Mercado agitado demais: ninguém abre operação até acalmar"}[depois]
             if antes != depois or not self.s.get("clima_inicial"):
                 self.log(txt, "auth" if depois in ("queda", "agitado") else "hire")
@@ -268,10 +269,10 @@ class Empresa:
                 continue
             coins = self.universe(b) or b["coins"]
             spr = self.spreads()
-            tr, pv = entrevista.avaliar(b["dept"], b["dna"], coins, self.hist, spr)
+            tr, pv = entrevista.avaliar(b["dept"], b["dna"], coins, self.hist, spr, b["lado"])
             ok = pv["pnl"] >= 0 and tr["pnl"] + pv["pnl"] > 0
             # curso de atualização: tenta aprender uma versão melhor da própria estratégia
-            novo, rel = entrevista.curso(b["dept"], b["dna"], coins, self.hist, spr, atual=(tr, pv))
+            novo, rel = entrevista.curso(b["dept"], b["dna"], coins, self.hist, spr, atual=(tr, pv), lado=b["lado"])
             if novo:
                 d = rel["depois"]
                 if d["prova"]["pnl"] >= 0 and d["treino"]["pnl"] + d["prova"]["pnl"] > 0:
@@ -338,14 +339,17 @@ class Empresa:
                 self.err(e); continue
             if len(c) < 220:
                 continue
-            if sinais(b["dept"], c, b["dna"])[-1]:
+            if sinais(b["dept"], c, b["dna"], b["lado"])[-1]:
                 self.enter(b, s)
                 return
 
     def enter(self, b, s):
         bid, ask = self.book.get(s, (0, 0))
-        if not ask:
+        if not ask or not bid:
             return
+        lado = b["lado"]
+        v = 1 if lado == "long" else -1
+        px = ask if lado == "long" else bid  # compra pelo preço de venda; venda pelo preço de compra
         real = b["floor"] == config.TOP
         d = b["dna"]
         if real:
@@ -357,50 +361,55 @@ class Empresa:
                 return
         else:
             amount = round(random.uniform(config.ENTRY_MIN, config.ENTRY_MAX), 2)
-        b["pos"] = {"s": s, "entry": ask, "qty": amount / ask, "amount": amount,
-                    "tp": ask * (1 + d["alvo"] / 100), "sl": ask * (1 - d["stop"] / 100),
-                    "be": ask * (1 + d["be"] / 100) if d.get("be") else None, "be_ok": False,
+        b["pos"] = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado,
+                    "tp": px * (1 + v * d["alvo"] / 100), "sl": px * (1 - v * d["stop"] / 100),
+                    "be": px * (1 + v * d["be"] / 100) if d.get("be") else None, "be_ok": False,
                     "ts": now(), "checked": now() * 1000, "mode": self.mode(b["floor"]), "tf": d["tf"]}
         b["state"] = "operando"
         b["trades_today"] += 1
-        self.log(f"{b['name']} comprou {s[:-4]} a {fmt(ask)} (${amount:.2f}) · alvo {fmt(b['pos']['tp'])} · stop {fmt(b['pos']['sl'])}", "")
+        verbo = "comprou" if lado == "long" else "vendeu (short)"
+        self.log(f"{b['name']} {verbo} {s[:-4]} a {fmt(px)} (${amount:.2f}) · alvo {fmt(b['pos']['tp'])} · stop {fmt(b['pos']['sl'])}", "")
 
     def manage(self, b):
         p = b["pos"]
         s = p["s"]
+        lado = p.get("lado", "long")
+        v = 1 if lado == "long" else -1
         exit_px, why = None, None
         try:
             m1 = binance.klines(s, "1m", 15)
         except binance.BinanceError as e:
             self.err(e); return
         for k in m1:
-            # ignora o minuto da entrada (a máxima/mínima pode ser de antes da compra)
+            # ignora o minuto da entrada (a máxima/mínima pode ser de antes da operação)
             if k["t"] < p["ts"] * 1000 or k["T"] < p["checked"]:
                 continue
-            hit_sl, hit_tp = k["l"] <= p["sl"], k["h"] >= p["tp"]
-            if hit_sl:  # se os dois foram tocados no mesmo minuto, assume o pior
-                exit_px, why = p["sl"] * (1 - config.SLIPPAGE), "stop loss"
+            pior, melhor = (k["l"], k["h"]) if lado == "long" else (k["h"], k["l"])
+            if (pior - p["sl"]) * v <= 0:  # se stop e alvo foram tocados no mesmo minuto, assume o pior
+                exit_px, why = p["sl"] * (1 - v * config.SLIPPAGE), "stop loss"
                 break
-            if hit_tp:
+            if (melhor - p["tp"]) * v >= 0:
                 exit_px, why = p["tp"], "stop de lucro"
                 break
-            if p.get("be") and not p["be_ok"] and k["h"] >= p["be"]:
-                p["sl"] = max(p["sl"], preco_breakeven(p["entry"]))
+            if p.get("be") and not p["be_ok"] and (melhor - p["be"]) * v >= 0:
+                be = preco_breakeven(p["entry"], lado)
+                p["sl"] = max(p["sl"], be) if lado == "long" else min(p["sl"], be)
                 p["be_ok"] = True
-                self.log(f"{b['name']} subiu o stop de {s[:-4]} para o empate: essa operação não dá mais prejuízo", "")
+                self.log(f"{b['name']} levou o stop de {s[:-4]} para o empate: essa operação não dá mais prejuízo", "")
         p["checked"] = m1[-1]["t"] if m1 else p["checked"]
-        bid = self.book.get(s, (0, 0))[0]
-        if exit_px is None and bid:
-            if bid <= p["sl"]:
-                exit_px, why = bid * (1 - config.SLIPPAGE), "stop loss"
-            elif bid >= p["tp"]:
+        bid, ask = self.book.get(s, (0, 0))
+        sair = bid if lado == "long" else ask  # preço para encerrar agora
+        if exit_px is None and sair:
+            if (sair - p["sl"]) * v <= 0:
+                exit_px, why = sair * (1 - v * config.SLIPPAGE), "stop loss"
+            elif (sair - p["tp"]) * v >= 0:
                 exit_px, why = p["tp"], "stop de lucro"
             elif now() - p["ts"] > b["dna"]["hold"] * TF_SEC[p["tf"]]:
-                exit_px, why = bid * (1 - config.SLIPPAGE), "tempo"
+                exit_px, why = sair * (1 - v * config.SLIPPAGE), "tempo"
             else:
                 try:
-                    if saidas_antecipadas(b["dept"], self.candles(s, p["tf"]), b["dna"])[-1]:
-                        exit_px, why = bid * (1 - config.SLIPPAGE), "sinal de saída"
+                    if saidas_antecipadas(b["dept"], self.candles(s, p["tf"]), b["dna"], lado)[-1]:
+                        exit_px, why = sair * (1 - v * config.SLIPPAGE), "sinal de saída"
                 except binance.BinanceError:
                     pass
         if exit_px:
@@ -410,13 +419,14 @@ class Empresa:
         p = b["pos"]
         b["pos"] = None
         b["state"] = "analisando"
-        net = p["qty"] * px * (1 - config.FEE) - p["amount"] * (1 + config.FEE)
+        lado = p.get("lado", "long")
+        net = resultado(lado, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
         velas = config.REST_CANDLES if net > 0 else config.REST_CANDLES_LOSS
         b["rest_until"] = now() + velas * TF_SEC[p["tf"]]
         c = self.s["c"]
         b["total"] += 1; b["floor_trades"] += 1
         b["pnl"] += net; b["peak"] = max(b["peak"], b["pnl"]); b["max_dd"] = max(b["max_dd"], b["peak"] - b["pnl"])
-        rec = {"s": p["s"], "entry": p["entry"], "exit": px, "pnl": net, "amount": p["amount"], "mode": p["mode"],
+        rec = {"s": p["s"], "entry": p["entry"], "exit": px, "pnl": net, "amount": p["amount"], "mode": p["mode"], "lado": lado,
                "why": why, "ts": now(), "dur": now() - p["ts"]}
         b["hist"].append(rec); b["hist"] = b["hist"][-60:]
         c["ops"] += 1; c["wins"] += net > 0
@@ -426,7 +436,8 @@ class Empresa:
             c["pnl"] += net
         with open(os.path.join(self.data_dir, "operacoes.jsonl"), "a") as f:
             f.write(json.dumps({"bot": b["name"], "floor": b["floor"], **rec}) + "\n")
-        self.log(f"{b['name']} vendeu {p['s'][:-4]} por {why}: {money(net)}", "promo" if net > 0 else "fire")
+        verbo = "vendeu" if lado == "long" else "recomprou (fechou a venda de)"
+        self.log(f"{b['name']} {verbo} {p['s'][:-4]} por {why}: {money(net)}", "promo" if net > 0 else "fire")
         if b["floor"] >= config.TESTNET_FLOOR:
             self.risk(b, net, p["mode"] == "real")
         self.evaluate(b)
@@ -505,6 +516,7 @@ class Empresa:
         rank = sorted(self.bots(), key=lambda x: -(x["floor"] * 10 + stats(x["hist"][-20:])["pf"] + x["pnl"]))[:3]
         parent = random.choice(rank) if rank else None
         self.s["vagas"].append({"dept": parent["dept"] if parent else b["dept"],
+                                "lado": parent["lado"] if parent else b["lado"],
                                 "parent": parent["name"] if parent else None, "next": 0, "tentativas": 0})
 
     # ------------------------------------------------------------ ações do painel
@@ -587,11 +599,13 @@ class Empresa:
             pos = None
             if b["pos"]:
                 p = b["pos"]
-                bid = self.book.get(p["s"], (0, 0))[0] or p["entry"]
-                pos = {**{k: p[k] for k in ("s", "entry", "amount", "tp", "sl", "ts", "mode", "tf")},
-                       "now": bid, "upnl": p["qty"] * bid * (1 - config.FEE) - p["amount"] * (1 + config.FEE)}
+                lado = p.get("lado", "long")
+                bid, ask = self.book.get(p["s"], (0, 0))
+                agora = (bid if lado == "long" else ask) or p["entry"]
+                pos = {**{k: p[k] for k in ("s", "entry", "amount", "tp", "sl", "ts", "mode", "tf")}, "lado": lado,
+                       "now": agora, "upnl": resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)}
             bots.append({k: b[k] for k in ("id", "name", "dept", "dna", "parent", "floor", "floor_trades", "total",
-                                           "pnl", "max_dd", "auth", "limits", "day", "entrevista", "coins")}
+                                           "pnl", "max_dd", "auth", "limits", "day", "entrevista", "coins", "lado")}
                         | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
                            "rest_until": b["rest_until"], "trades_today": b["trades_today"], "learned": b.get("learned", [])[-3:],
                            "paused_until": b["pause_until"]})
@@ -607,7 +621,7 @@ class Empresa:
                 "memes": self.s["memes"],
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
                 "errors": self.errors[-3:],
-                "vagas": [{"dept": v["dept"], "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],
+                "vagas": [{"dept": v["dept"], "lado": v.get("lado", "long"), "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],
                 "ent": self.s["ent"], "cfg": {"floors": config.FLOORS, "req": config.REQ, "max_trades": config.MAX_TRADES_DAY,
                                                     "max_open_demo": config.MAX_OPEN_DEMO},
                 "climas": {k: v[0] for k, v in self.s["climas"].items()},
@@ -622,8 +636,13 @@ class Empresa:
                             "max_abertas": config.MAX_OPEN_REAL}}
 
 
-VERSAO = 4
+VERSAO = 5
 
+
+LADO = {"long": "compra", "short": "venda"}
+VAGAS_INICIAIS = ([("trend", "long")] * 3 + [("rev", "long")] * 3 + [("brk", "long")] * 2 + [("hunt", "long")] * 2
+                  + [("meme", "long")] * 2 + [("trend", "short")] * 3 + [("rev", "short")] * 2
+                  + [("brk", "short")] * 2 + [("meme", "short")] * 1)
 
 GENE_NOME = {"alvo": "stop de lucro", "stop": "stop loss", "be": "breakeven", "hold": "saída por tempo",
              "ema_t": "média de tendência", "emaR": "EMA rápida", "emaL": "EMA lenta", "rsi": "RSI",
