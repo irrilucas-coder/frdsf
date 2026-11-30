@@ -268,7 +268,29 @@ class Empresa:
             cart["saldo"] = round(cart["saldo"] + delta, 6)
         uso = sum(b["pos"]["amount"] for b in self.bots() if b["pos"] and b["pos"]["mode"] in ("demo", "testnet"))
         return {"inicial": cart["inicial"], "saldo": cart["saldo"], "em_uso": round(uso, 2),
-                "livre": round(cart["saldo"] - uso, 2)}
+                "livre": round(cart["saldo"] - uso, 2), "rodada": cart.get("rodada", 1),
+                "inicio_rodada": cart.get("inicio_rodada", self.s.get("started", now())),
+                "ops_rodada": cart.get("ops_rodada", 0), "pico_rodada": cart.get("pico_rodada", cart["inicial"]),
+                "reinicios": cart.get("reinicios", [])[-20:]}
+
+    def confere_banca(self):
+        """Banca demo zerada: registra a rodada e reinicia com o saldo inicial. Com lucro, nunca reinicia."""
+        cart = self.s["carteira"]
+        cart["pico_rodada"] = max(cart.get("pico_rodada", cart["inicial"]), cart["saldo"])
+        if cart["saldo"] >= config.DEMO_ZERA_ABAIXO:
+            return
+        inicio = cart.get("inicio_rodada", self.s.get("started", now()))
+        reg = {"rodada": cart.get("rodada", 1), "inicio": inicio, "fim": now(), "horas": round((now() - inicio) / 3600, 1),
+               "ops": cart.get("ops_rodada", 0), "saldo_final": round(cart["saldo"], 2),
+               "pico": round(cart.get("pico_rodada", cart["inicial"]), 2)}
+        cart.setdefault("reinicios", []).append(reg)
+        cart["reinicios"] = cart["reinicios"][-50:]
+        cart["rodada"] = reg["rodada"] + 1
+        cart["saldo"] = cart["inicial"]
+        cart["inicio_rodada"], cart["ops_rodada"], cart["pico_rodada"] = now(), 0, cart["inicial"]
+        self.log(f"Banca demo zerou na rodada {reg['rodada']} (durou {reg['horas']} h, {reg['ops']} operações, "
+                 f"maior saldo ${reg['pico']:.2f}). Reiniciada com ${cart['inicial']:.2f}: começa a rodada {cart['rodada']}", "fire")
+        self.news(f"Banca demo zerou e foi reiniciada: começa a rodada {cart['rodada']}")
 
     def open_count(self, real):
         return sum(1 for b in self.bots() if b["pos"] and (b["pos"]["mode"] == "real") == real)
@@ -637,6 +659,8 @@ class Empresa:
         if p["mode"] in ("demo", "testnet"):
             self.carteira()  # garante que existe
             self.s["carteira"]["saldo"] = round(self.s["carteira"]["saldo"] + net, 6)
+            self.s["carteira"]["ops_rodada"] = self.s["carteira"].get("ops_rodada", 0) + 1
+            self.confere_banca()
         if p["mode"] == "real":
             c["real"] += net; c["real_day"] += net; c["real_week"] += net
         else:

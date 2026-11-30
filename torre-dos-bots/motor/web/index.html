@@ -654,7 +654,11 @@ function renderPerf(){
       <div><span>Saldo demo</span><b class="${k.saldo>=k.inicial?'up':'down'}">$${k.saldo.toFixed(2)}</b><small style="color:var(--muted);font-size:11px">${brl(k.saldo)}</small></div>
       <div><span>Em operações</span><b>$${k.em_uso.toFixed(2)}</b></div>
       <div><span>Saldo livre</span><b>$${k.livre.toFixed(2)}</b><small style="color:var(--muted);font-size:11px"> inicial $${k.inicial.toFixed(2)}${brl(k.inicial)}</small></div>
-    </div><div class="stats">
+    </div>
+    <p class="note" style="margin:0 0 10px">Banca demo: <b>rodada ${k.rodada||1}</b>, desde ${k.inicio_rodada?new Date(k.inicio_rodada*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'–'} · ${k.ops_rodada||0} operações nesta rodada · maior saldo $${(k.pico_rodada||k.inicial).toFixed(2)}.
+      Com lucro ela nunca reinicia; se zerar (menos de $10), volta sozinha para $${k.inicial.toFixed(2)} e começa uma rodada nova.
+      ${(k.reinicios||[]).length?`<br><b>Reinícios:</b> `+k.reinicios.slice().reverse().map(r=>`rodada ${r.rodada}: ${r.horas} h, ${r.ops} op., maior saldo $${r.pico.toFixed(2)}`).join(' · '):'<br>Nenhum reinício até agora.'}</p>
+    <div class="stats">
       <div><span>Resultado total (formados + estágio)</span><b class="${(S.c.pnl+(S.c.estagio||0))>=0?'up':'down'}">${money(S.c.pnl+(S.c.estagio||0))}</b></div>
       <div><span>Hoje</span><b class="${ph>=0?'up':'down'}">${money(ph)}</b><small style="color:var(--muted);font-size:11px"> ${th.length} op.</small></div>
       <div><span>Acerto</span><b>${tr.length?pctTxt(wins.length/tr.length):'–'}</b></div>

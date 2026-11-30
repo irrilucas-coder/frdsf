@@ -158,3 +158,6 @@ NOTICIAS_A_CADA = 5 * 60        # notícias do mercado na TV a cada 5 minutos
 TODAS_MOEDAS_DEPTO = True       # formados analisam todas as moedas do departamento (especialidade primeiro)
 MAX_MOEDAS_BOT = 30             # limite de moedas analisadas por bot a cada candle
 APRENDE_MIN_OPS = 5             # operações ao vivo numa moeda para o bot tirar conclusão sobre ela
+
+# ---------------- Banca demo: reinício automático só se zerar
+DEMO_ZERA_ABAIXO = 10.0         # se o saldo cair abaixo disso (US$), a banca demo reinicia com o saldo inicial
