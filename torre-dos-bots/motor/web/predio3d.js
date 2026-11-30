@@ -669,7 +669,7 @@ function placeTags(){
     // só o nome e o lucro/perda (verde ou vermelho); com operação aberta, o resultado parcial dela
     const tot=p?p.upnl:(b.pnl+(b.estagio_pnl||0));
     const cls=tot>0?'up':tot<0?'down':'';
-    const val=(p?(p.lado==='short'?'▼ ':'▲ '):'')+br(tot);
+    const val=(p?(p.n>1?p.n+' op. ':(p.lado==='short'?'▼ ':'▲ ')):'')+br(tot);
     const html=`<b>${b.name}</b> <span class="${cls}">${val}</span>`;
     if(o.tag._h!==html){ o.tag.innerHTML=html; o.tag._h=html; }
     o.tag.classList.toggle('sel',o.id===selId);

@@ -208,7 +208,7 @@ th.r,td.r{text-align:right}
   </section>
 
   <section class="card agora">
-    <h2>Bots agora <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· verde = lucro, vermelho = perda (▲▼ = operação aberta)</small> <small id="agoraResumo" style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)"></small></h2>
+    <h2>Bots agora <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· verde = lucro, vermelho = perda · ▲▼ = 1 operação aberta · "3 op." = soma das 3 operações abertas do bot (cada uma fecha sozinha ao chegar em +US$ 0,02)</small> <small id="agoraResumo" style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)"></small></h2>
     <div class="agora-grid" id="agoraGrid"></div>
   </section>
 
@@ -713,7 +713,7 @@ function renderAgora(){
     return `<button type="button" class="ag${p?' op'+(p.lado==='short'?' short':''):''}${b.id===selectedId?' sel':''}" data-id="${b.id}" title="${esc(DEPTS[b.dept].name)}">
       <span class="dot" style="background:${DEPTS[b.dept].color}"></span>
       <b>${esc(b.name)}</b>
-      <span class="res ${cls}">${p?(p.lado==='short'?'▼ ':'▲ '):''}${money(v)}</span></button>`; }).join('');
+      <span class="res ${cls}">${p?(p.n>1?p.n+' op. ':(p.lado==='short'?'▼ ':'▲ ')):''}${money(v)}</span></button>`; }).join('');
   g.querySelectorAll('.ag').forEach(el=>el.addEventListener('click',()=>selectBot(+el.dataset.id)));
 }
 function renderMestre(){
