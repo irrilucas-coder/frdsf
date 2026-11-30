@@ -41,6 +41,7 @@ class Empresa:
         self.hist = entrevista.Historico()
         self.publish = None
         self.lock = threading.RLock()   # o estudo roda em paralelo; o lock protege o estado da empresa
+        self._fecha_lock = threading.RLock()  # fechamento de operações (ciclo + checagem de 1 em 1 s)
         self.estudando = None
         self.s = None
         if os.path.exists(self.path):
@@ -647,6 +648,8 @@ class Empresa:
 
     def manage(self, b, p=None):
         p = p or b["pos"]
+        if p is None or p.get("fechada"):
+            return
         s = p["s"]
         lado = p.get("lado", "long")
         v = 1 if lado == "long" else -1
@@ -716,7 +719,17 @@ class Empresa:
             self.close(b, exit_px, why, p)
 
     def close(self, b, px, why, p=None):
+        """Fecha uma operação (pode ser chamado pelo ciclo ou pela checagem de 1 em 1 segundo)."""
         p = p or b["pos"]
+        if p is None:
+            return
+        with self._fecha_lock:
+            if p.get("fechada"):
+                return  # já foi fechada pela outra checagem
+            p["fechada"] = True
+            self._close(b, px, why, p)
+
+    def _close(self, b, px, why, p):
         self.tira_pos(b, p)
         b["state"] = "operando" if b["pos"] else "analisando"
         lado = p.get("lado", "long")
@@ -942,8 +955,8 @@ class Empresa:
         elif syms:  # várias moedas: pede todas ao mesmo tempo
             with ThreadPoolExecutor(len(syms)) as ex:
                 list(ex.map(pega, syms))
-        upnl, px, ops = 0.0, {}, {}
-        for b in self.bots():
+        upnl, px, ops, fechar = 0.0, {}, {}, []
+        for b in list(self.bots()):
             for p in self.posicoes(b):
                 lado = p.get("lado", "long")
                 bid, ask = self.book.get(p["s"], (0, 0))
@@ -951,8 +964,19 @@ class Empresa:
                 px[p["s"]] = agora
                 u = resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)
                 ops.setdefault(str(b["id"]), []).append(round(u, 5))
+                # só no lucro: fecha no segundo em que chega ao lucro mínimo (ou se perder a margem inteira)
+                if getattr(config, "SO_LUCRO", False) and p["mode"] != "real" and (bid if lado == "long" else ask):
+                    if u >= config.LUCRO_MIN_USD:
+                        fechar.append((b, p, agora, "lucro"))
+                    elif p.get("alav", 1) > 1 and u <= -p.get("margem", p["amount"]):
+                        fechar.append((b, p, agora, "liquidação"))
                 if p["mode"] in ("demo", "testnet"):
                     upnl += u
+        for b, p, preco, why in fechar:
+            try:
+                self.close(b, preco, why, p)
+            except Exception as e:
+                self.err(f"{b['name']}: {e}")
         cart = self.carteira()
         return {"ts": now(), "saldo": round(cart["saldo"], 4), "upnl": round(upnl, 4), "vivo": round(cart["saldo"] + upnl, 4),
                 "inicial": cart["inicial"], "px": px, "ops": ops, "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]}
