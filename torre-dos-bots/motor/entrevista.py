@@ -1,0 +1,90 @@
+"""Entrevista de emprego: só contrata bot que provou resultado no histórico real.
+
+Como funciona, para cada vaga:
+1. Gera vários candidatos (DNAs). Se a vaga for de reposição, metade são "filhos"
+   de um dos melhores bots da empresa, com pequenas mutações.
+2. Cada candidato opera no histórico real da Binance das moedas do seu departamento.
+3. O histórico é dividido em duas partes:
+   - TREINO (os primeiros 70%): o candidato precisa de operações suficientes,
+     profit factor mínimo e resultado positivo;
+   - PROVA FINAL (os últimos 30%, que não entram na escolha): o escolhido também
+     precisa ficar positivo aqui. Isso evita contratar quem só "decorou" o passado.
+4. Se ninguém passar, a vaga continua aberta e a empresa tenta de novo mais tarde.
+"""
+import time
+
+import binance
+import config
+from dna import TF_SEC, make_dna, mutate, stats
+from simulador import simular
+
+
+def baixar(sym, tf, dias, fim_ms=None):
+    fim = fim_ms or int(time.time() * 1000)
+    ini = fim - dias * 86400 * 1000
+    out = []
+    while ini < fim:
+        rows = binance.klines(sym, tf, 1000, start=ini)
+        if not rows:
+            break
+        out += rows
+        ini = rows[-1]["t"] + TF_SEC[tf] * 1000
+        if len(rows) < 1000:
+            break
+    return [k for k in out if k["T"] < fim]
+
+
+class Historico:
+    """Guarda o histórico baixado para não repetir downloads a cada entrevista."""
+
+    def __init__(self, fim_ms=None):
+        self.c = {}
+        self.fim_ms = fim_ms  # para testes: histórico só até essa data
+
+    def get(self, sym, tf):
+        e = self.c.get((sym, tf))
+        if not e or (self.fim_ms is None and time.time() - e[0] > config.HIST_REFRESH):
+            e = (time.time(), baixar(sym, tf, config.HIST_DAYS[tf], self.fim_ms))
+            self.c[(sym, tf)] = e
+        return e[1]
+
+
+def _resumo(trades):
+    st = stats(trades)
+    return {"n": st["n"], "wr": round(st["wr"], 3), "pf": round(st["pf"], 2),
+            "pnl": round(sum(t["pnl"] for t in trades), 3)}
+
+
+def avaliar(dept, dna, universo, hist):
+    treino, prova = [], []
+    for s in universo:
+        c = hist.get(s, dna["tf"])
+        if len(c) < 260:
+            continue
+        corte = int(len(c) * config.INTERVIEW_SPLIT)
+        for t in simular(dept, dna, c):
+            (treino if t["i"] < corte else prova).append(t)
+    return _resumo(treino), _resumo(prova)
+
+
+def entrevistar(dept, universo, hist, parent=None, n=None):
+    """Devolve (dna, relatório) do contratado, ou (None, relatório) se ninguém passar."""
+    n = n or config.INTERVIEW_CANDIDATES
+    cands = [mutate(parent["dna"]) if parent and k < n // 2 else make_dna(dept) for k in range(n)]
+    avaliados = []
+    for dna in cands:
+        tr, pv = avaliar(dept, dna, universo, hist)
+        avaliados.append((dna, tr, pv))
+    passou_treino = [a for a in avaliados if a[1]["n"] >= config.INTERVIEW_MIN_TRADES
+                     and a[1]["pf"] >= config.INTERVIEW_PF and a[1]["pnl"] > 0]
+    passou_treino.sort(key=lambda a: -a[1]["pnl"])
+    rel = {"candidatos": n, "passaram_treino": len(passou_treino), "moedas": [s[:-4] for s in universo],
+           "ts": time.time()}
+    for dna, tr, pv in passou_treino[:5]:
+        if pv["n"] >= config.INTERVIEW_TEST_MIN and pv["pnl"] > 0 and pv["pf"] >= 1.0:
+            rel.update(treino=tr, prova=pv)
+            return dna, rel
+    if avaliados:
+        melhor = max(avaliados, key=lambda a: a[1]["pnl"])
+        rel.update(treino=melhor[1], prova=melhor[2])
+    return None, rel

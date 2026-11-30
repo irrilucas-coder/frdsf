@@ -164,12 +164,13 @@ th.r,td.r{text-align:right}
     <div class="kpi"><span>Resultado demo + testnet</span><b id="kPnl">$0.00</b></div>
     <div class="kpi"><span>Resultado real</span><b id="kReal">$0.00</b></div>
     <div class="kpi"><span>Operações abertas</span><b id="kOpen">0</b></div>
+    <div class="kpi"><span>Vagas abertas</span><b id="kVagas">0</b></div>
     <div class="kpi"><span>Promoções / demissões</span><b id="kPF">0 / 0</b></div>
   </section>
 
   <div class="ticker" id="ticker" aria-label="Preços das moedas do radar"></div>
 
-  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Cada entrada e saída usa o preço real da Binance no momento, já descontando 0,1% de taxa em cada lado. Ainda nenhuma ordem é enviada: a Gerência e a Diretoria também operam no papel até ligarmos a Testnet e a sua conta.</p>
+  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Só trabalha aqui quem passou na entrevista de emprego com o histórico real. Cada entrada e saída usa o preço real da Binance no momento, já descontando 0,1% de taxa em cada lado. Ainda nenhuma ordem é enviada: a Gerência e a Diretoria também operam no papel até ligarmos a Testnet e a sua conta.</p>
 
   <div class="main">
     <div class="stage">
@@ -202,6 +203,7 @@ th.r,td.r{text-align:right}
           <div><span>Agora</span><b id="bNow" style="font-size:13px">–</b></div>
         </div>
         <div id="posBox"></div>
+        <div id="entBox"></div>
         <div id="authBox"></div>
         <div class="progress">
           <div class="lbl" id="bNextLbl">Para subir de andar</div>
@@ -227,6 +229,13 @@ th.r,td.r{text-align:right}
       <section class="card">
         <h2>Acontecendo agora</h2>
         <ul class="feed" id="feed"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Entrevistas de emprego</h2>
+        <p class="note" style="margin:0 0 10px">Cada vaga recebe 30 candidatos. Eles operam no histórico real da Binance: precisam dar lucro nos primeiros 70% e passar numa prova final com os últimos 30%, que não entram na escolha. Se ninguém passar, a vaga fica aberta e a empresa tenta de novo em 30 minutos.</p>
+        <div class="stats" id="entStats"></div>
+        <ul class="feed" id="vagas" style="max-height:200px"></ul>
       </section>
 
       <section class="card">
@@ -295,7 +304,8 @@ const DEPTS={
 const BLOCK_TXT={auth:'Aguardando sua autorização',meta:'Meta batida: expediente encerrado até amanhã',limite:'Perda máxima do dia atingida: parado até amanhã',
   pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda da empresa atingido'};
 const BLOCK_TAG={auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO HOJE'};
-const DNA_LBL={tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
+const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores'};
+const DNA_LBL={hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
   rsi:'RSI (período)',compra:'Compra quando o RSI volta acima de',venda:'Vende quando o RSI passa de',canal:'Canal de rompimento (candles)',
   vol:'Volume mínimo (× média)',volx:'Volume mínimo (× média)',idade:'Idade mínima da moeda (h)'};
 
@@ -535,7 +545,9 @@ function drawFloorBack(f,t){
   drawTV(600,y+20,132,48,t,f);
   if(f===0){
     ctx.fillStyle='#1a1e3a'; ctx.fillRect(744,y+20,104,48); ctx.strokeStyle='#ffcc4d'; ctx.lineWidth=1; ctx.strokeRect(746.5,y+22.5,99,43);
-    txt('BOTS & CIA',796,y+44,13,'#ffcc4d','center',700); txt('preços reais · Binance',796,y+57,7,'#9aa1c8','center');
+    txt('BOTS & CIA',796,y+40,13,'#ffcc4d','center',700);
+    const nv=S?S.vagas.length:0; txt(nv?`${nv} vaga${nv>1?'s':''} aberta${nv>1?'s':''}`:'quadro completo',796,y+54,8,nv?'#3ddc97':'#9aa1c8','center');
+    if(nv) txt('entrevistas em andamento',796,y+63,6,'#9aa1c8','center');
     ctx.fillStyle='#0b0e1f'; ctx.fillRect(DOOR_X-15,by-48,30,48);
     ctx.fillStyle='rgba(120,170,255,.18)'; ctx.fillRect(DOOR_X-12,by-45,11,42); ctx.fillRect(DOOR_X+1,by-45,11,42);
     txt('ENTRADA',DOOR_X,by-52,7,'#3ddc97','center');
@@ -711,6 +723,11 @@ function renderCard(){
       <p style="font-family:var(--f-mono);font-size:12.5px">Entrada ${fmtP(p.entry)} · agora ${fmtP(p.now)}<br>Stop de lucro ${fmtP(p.tp)} · stop loss ${fmtP(p.sl)}</p>
       <p>Resultado parcial: <b class="${p.upnl>=0?'up':'down'}">${money(p.upnl)}</b> <small>(já descontando as taxas)</small></p></div>`;
   } else pb.innerHTML='';
+  const e=b.entrevista, eb=$('entBox');
+  if(e&&e.treino){ eb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Entrevista de emprego</b> · ${e.candidatos} candidatos, ${e.passaram_treino} passaram no treino</p>
+    <p style="font-family:var(--f-mono);font-size:12.5px">Treino: ${e.treino.n} op. · acerto ${pctTxt(e.treino.wr)} · PF ${e.treino.pf.toFixed(2)} · ${money(e.treino.pnl)}<br>Prova final: ${e.prova.n} op. · acerto ${pctTxt(e.prova.wr)} · PF ${e.prova.pf.toFixed(2)} · ${money(e.prova.pnl)}</p>
+    <small>Aprovado para operar: ${esc((b.coins||[]).map(base).join(', '))}</small></div>`; }
+  else eb.innerHTML='';
   renderAuth(b);
   const req=$('bReq'); req.innerHTML='';
   if(b.floor<TOP&&REQ[b.floor]){
@@ -757,6 +774,17 @@ function renderRadar(){
     body.append(tr);
   }
 }
+function renderVagas(){
+  const e=S.ent;
+  $('entStats').innerHTML=`<div><span>Candidatos avaliados</span><b>${e.candidatos}</b></div><div><span>Contratados</span><b>${e.contratados}</b></div><div><span>Taxa de aprovação</span><b>${e.candidatos?(e.contratados/e.candidatos*100).toFixed(1)+'%':'–'}</b></div>`;
+  const ul=$('vagas'); ul.innerHTML='';
+  if(!S.vagas.length){ const li=document.createElement('li'); li.textContent='Nenhuma vaga aberta: o quadro está completo.'; ul.append(li); return; }
+  const now=S.ts;
+  for(const v of S.vagas.slice().sort((a,b)=>a.next-b.next)){ const li=document.createElement('li');
+    const tm=document.createElement('time'); tm.textContent=v.next<=now?'agora':hhmm(v.next);
+    const sp=document.createElement('span'); sp.textContent=`Vaga em ${DEPT_SHORT[v.dept]}`+(v.tentativas?` · ${v.tentativas} rodada${v.tentativas>1?'s':''} sem aprovado`:' · aguardando a primeira rodada');
+    li.append(tm,sp); ul.append(li); }
+}
 function renderGuard(){
   const g=$('guard'), warn=S.panic||S.company_stop;
   g.textContent=S.panic?'Mercado em pânico: entradas pausadas':S.company_stop?'Limite da empresa atingido: Diretoria parada hoje':'Proteção automática ativa';
@@ -790,13 +818,14 @@ function renderTop(){
   $('kReal').textContent=money(c.real); $('kReal').className=c.real>=0?'up':'down';
   $('kOpen').textContent=S.bots.filter(b=>b.pos).length;
   $('kPF').textContent=`${c.promo} / ${c.fire}`;
+  $('kVagas').textContent=S.vagas.length;
   const tk=$('ticker'); tk.innerHTML='';
   for(const r of S.radar.filter(r=>r.ok)){ const d=document.createElement('div'); d.className='tk';
     d.innerHTML=`<strong style="color:${colorOf(r.s)}">${esc(r.base)}</strong>${r.nova?'<em>nova</em>':''}<span>$${fmtP(S.prices[r.s]||r.p)}</span><span class="${r.chg>=0?'up':'down'}">${r.chg>=0?'+':''}${r.chg.toFixed(2)}%</span>`; tk.append(d); }
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderLive(){

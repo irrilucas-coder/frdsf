@@ -5,7 +5,8 @@ o preço real do momento e desconta 0,1% de taxa em cada lado. **Nenhuma ordem �
 nesta fase** e não há chave de API nenhuma no código.
 
 - `main.py`: inicia o motor e o painel (o prédio) em `http://localhost:8080`
-- `backtest.py`: testa as estratégias no histórico real da Binance
+- `backtest.py`: testa a entrevista e as estratégias no histórico real da Binance
+- `entrevista.py`: a entrevista de emprego que decide quem é contratado
 - `config.py`: todos os números ajustáveis (taxas, regras de promoção, travas, filtros do radar)
 - `data/`: estado da empresa e histórico de operações (criado ao rodar, fica fora do Git)
 
@@ -66,24 +67,61 @@ Por enquanto o painel não tem senha: qualquer pessoa na sua rede Wi-Fi que abri
 ver e clicar em "Autorizar". Ainda não há dinheiro real envolvido. Uma senha entra antes da etapa
 com dinheiro real.
 
+## Entrevista de emprego
+
+Nenhum bot entra na empresa sem passar na entrevista (`entrevista.py`):
+
+1. Cada vaga recebe **30 candidatos** com DNAs diferentes. Numa vaga de reposição, metade são
+   "filhos" de um dos melhores bots da casa.
+2. Cada candidato opera no **histórico real** da Binance das moedas do seu departamento
+   (12 dias em 5m, 30 dias em 15m, 75 dias em 1h).
+3. O histórico é dividido em **treino** (70%) e **prova final** (30%). Para ser contratado, o candidato
+   precisa de pelo menos 10 operações, profit factor de 1,2 e lucro no treino, e também precisa ficar
+   positivo na prova final, que não entra na escolha. Assim a empresa não contrata quem só decorou o passado.
+4. Se ninguém passar, a **vaga fica aberta** e a empresa tenta de novo em 30 minutos. Melhor uma mesa
+   vazia do que um bot que perde dinheiro.
+
+Na primeira vez que o motor liga, ele baixa o histórico e entrevista as 20 vagas. Isso leva alguns
+minutos. O painel já abre nesse meio tempo.
+
+## Estratégias
+
+Todos os departamentos só compram **a favor da tendência** (preço acima de uma média longa) e cada
+operação tem stop de lucro, stop loss, **breakeven** (quando o preço sobe o suficiente, o stop vai para
+o preço de entrada mais as taxas e a operação não dá mais prejuízo) e saída por tempo.
+
+- **Tendência:** cruzamento de médias com a média lenta subindo.
+- **Reversão:** RSI voltando da zona de sobrevenda, só em tendência de alta.
+- **Rompimento:** fechamento acima do topo do canal com volume acima da média.
+- **Caçadores de moedas novas:** rompimento com volume forte nas moedas novas aprovadas pelo radar.
+
 ## Backtest
 
 ```sh
-python backtest.py --dias 14 --dnas 10
+python backtest.py              # teste completo da entrevista (7 dias de trabalho)
+python backtest.py --aleatorio  # mesma coisa, mas contratando ao acaso, para comparar
 ```
 
-Testa 10 DNAs aleatórios de cada departamento nos últimos 14 dias de candles reais de 6 moedas
-principais, com as mesmas regras e taxas do motor.
+O teste completo volta 7 dias no tempo, contrata a empresa inteira pela entrevista usando só o
+histórico até ali, e depois mede o trabalho dos contratados nos 7 dias seguintes, que nenhum deles viu.
 
-**Primeiro resultado (14 dias até 30/11/2026):** com as faixas de DNA iniciais, todos os departamentos
-perderam dinheiro (acerto de 38% e profit factor de 0,44 no geral). Os alvos de lucro são pequenos
-perto dos 0,2% de taxa por operação. É exatamente para isso que existem os andares de demo e o
-backtest: descobrir o que não funciona antes de arriscar dinheiro.
+**Resultados em 30/11/2026** (entradas de $8, taxa de 0,1% em cada lado):
+
+| | Operações | Acerto | Profit factor | Resultado |
+|---|---|---|---|---|
+| Estratégias antigas, sem entrevista (14 dias) | 5.206 | 38% | 0,44 | −$85,85 |
+| Estratégias novas, sem entrevista (7 dias) | 411 | 43% | 0,89 | −$1,73 |
+| Estratégias novas com entrevista (7 dias) | 11 | 73% | 2,55 | +$0,60 |
+
+Com a entrevista, só 2 das 20 vagas foram preenchidas e foram poucas operações: é um começo
+promissor, mas ainda é uma amostra pequena. O mercado estava em queda (BTC perto de $60 mil), e
+estratégias que só compram têm pouco espaço nesse cenário. A empresa preferiu ficar quase vazia a
+operar perdendo.
 
 ## O que vem depois
 
-1. Melhorar as estratégias até o backtest ficar positivo de forma consistente
-   (e testar em períodos diferentes para não "decorar" o passado).
+1. Deixar o motor rodando no celular por algumas semanas e acompanhar se os contratados
+   continuam positivos ao vivo.
 2. Gerência operando na **Testnet** da Binance, com ordens de verdade e dinheiro fictício.
 3. Senha no painel, chave de API **sem permissão de saque** e a Diretoria operando na sua conta,
    com os limites que você autorizar.

@@ -8,11 +8,10 @@ from datetime import datetime, timedelta, timezone
 import binance
 import config
 import radar
-from estrategias import SINAL, saida_antecipada
-
-TF_SEC = {"5m": 300, "15m": 900}
-DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas"}
-
+from dna import DEPT_NAME, TF_SEC, make_dna, mutate, stats  # noqa: F401
+from estrategias import saidas_antecipadas, sinais
+import entrevista
+from simulador import preco_breakeven
 
 def now():
     return time.time()
@@ -21,47 +20,6 @@ def now():
 def today_key(ts=None):
     tz = timezone(timedelta(hours=config.TZ_OFFSET_HOURS))
     return datetime.fromtimestamp(ts or now(), tz).strftime("%Y-%m-%d")
-
-
-def stats(hist):
-    sw = sl = w = 0.0
-    for t in hist:
-        if t["pnl"] > 0:
-            sw += t["pnl"]; w += 1
-        else:
-            sl += -t["pnl"]
-    n = len(hist)
-    return {"n": n, "wr": w / n if n else 0.0, "pf": (sw / sl) if sl > 0 else (9.99 if sw > 0 else 0.0)}
-
-
-def make_dna(dept):
-    r, ri = random.uniform, random.randint
-    d = {"tf": random.choice(["5m", "15m"])}
-    if dept == "hunt":
-        d.update(alvo=round(r(0.8, 1.8), 2), stop=round(r(0.5, 1.1), 2), volx=round(r(2, 4), 1), idade=ri(24, 72))
-    else:
-        d.update(alvo=round(r(0.45, 1.2), 2), stop=round(r(0.3, 0.8), 2))
-    if dept == "trend":
-        d.update(emaR=ri(7, 12), emaL=ri(21, 55))
-    elif dept == "rev":
-        d.update(rsi=ri(9, 21), compra=ri(22, 35), venda=ri(65, 78))
-    elif dept == "brk":
-        d.update(canal=ri(20, 50), vol=round(r(1.5, 3), 1))
-    return d
-
-
-def mutate(dna):
-    d = dict(dna)
-    for k, v in d.items():
-        if isinstance(v, bool) or not isinstance(v, (int, float)):
-            continue
-        nv = v * (1 + random.gauss(0, 0.1))
-        d[k] = max(2, round(nv)) if isinstance(v, int) else round(nv, 2)
-    if "emaR" in d and d["emaR"] >= d["emaL"]:
-        d["emaL"] = d["emaR"] + 10
-    if random.random() < 0.1:
-        d["tf"] = "15m" if d["tf"] == "5m" else "5m"
-    return d
 
 
 class Empresa:
@@ -75,19 +33,27 @@ class Empresa:
         self.errors = []
         self.radar_at = 0
         self.news_at = 0
+        self.hist = entrevista.Historico()
+        self.publish = None
+        self.s = None
         if os.path.exists(self.path):
             with open(self.path) as f:
-                self.s = json.load(f)
-            self.log("Motor reiniciado: estado anterior carregado", "hire")
-        else:
+                s = json.load(f)
+            if s.get("versao") == VERSAO:
+                self.s = s
+                self.log("Motor reiniciado: estado anterior carregado", "hire")
+            else:
+                os.replace(self.path, self.path + ".antigo")
+        if self.s is None:
             self.s = {"bots": [], "next_id": 1, "feed": [], "feed_id": 0, "news": [],
                       "c": {"ops": 0, "wins": 0, "pnl": 0.0, "real": 0.0, "real_day": 0.0, "promo": 0, "fire": 0},
                       "day": today_key(), "panic_until": 0, "company_stop": False,
-                      "ages": {}, "majors": [], "novas": [], "radar": [], "started": now()}
+                      "ages": {}, "majors": [], "novas": [], "radar": [], "started": now(), "versao": VERSAO,
+                      "vagas": [], "ent": {"rodadas": 0, "candidatos": 0, "contratados": 0}}
             for dept in ["trend"] * 6 + ["rev"] * 5 + ["brk"] * 5 + ["hunt"] * 4:
-                self.s["bots"].append(self.new_bot(dept))
-            self.log("Expediente aberto: 20 estagiários começam no térreo, operando com preços reais", "hire")
-            self.news("Bots & Cia abre as portas: 20 bots começam a operar em demo com preços reais da Binance")
+                self.s["vagas"].append({"dept": dept, "parent": None, "next": 0, "tentativas": 0})
+            self.log(f"Empresa aberta com {config.N_BOTS} vagas. Só entra quem passar na entrevista de emprego", "hire")
+            self.news("Bots & Cia abre as portas e começa as entrevistas de emprego")
 
     # ------------------------------------------------------------ util
     def log(self, text, cls=""):
@@ -100,12 +66,11 @@ class Empresa:
         self.s["news"].insert(0, {"ts": now(), "text": text})
         self.s["news"] = self.s["news"][:15]
 
-    def new_bot(self, dept, parent=None):
+    def new_bot(self, dept, dna, parent=None, rel=None, coins=None):
         i = self.s["next_id"]
         self.s["next_id"] += 1
-        return {"id": i, "name": f"Bot-{i:02d}", "dept": dept,
-                "dna": mutate(parent["dna"]) if parent else make_dna(dept),
-                "parent": parent["name"] if parent else None, "born": now(),
+        return {"id": i, "name": f"Bot-{i:02d}", "dept": dept, "dna": dna,
+                "parent": parent, "born": now(), "entrevista": rel, "coins": coins or [],
                 "floor": 0, "hist": [], "floor_trades": 0, "total": 0, "pnl": 0.0, "peak": 0.0, "max_dd": 0.0,
                 "pos": None, "last_bar": 0, "auth": None,
                 "limits": {"amt": 6.0, "goal": config.DEFAULT_GOAL, "loss": config.DEFAULT_LOSS},
@@ -132,15 +97,57 @@ class Empresa:
         c = self.cache.get(key)
         t = now() * 1000
         if not c or c[-1]["T"] + TF_SEC[tf] * 1000 < t:
-            rows = binance.klines(sym, tf, 130)
+            rows = binance.klines(sym, tf, 300)
             c = [k for k in rows if k["T"] < t]  # só fechados
             self.cache[key] = c
         return c
 
+    def interview_universe(self, dept):
+        n = config.N_INTERVIEW_COINS
+        if dept == "hunt" and len(self.s["novas"]) >= 2:
+            return self.s["novas"][:n]
+        return self.s["majors"][:n]
+
     def universe(self, bot):
-        if bot["dept"] == "hunt":
-            return list(self.s["novas"]) or list(self.s["majors"])
-        return list(self.s["majors"]) + list(self.s["novas"][:3])
+        """Moedas em que o bot foi aprovado na entrevista e que o radar ainda aprova."""
+        ok = set(self.s["majors"]) | set(self.s["novas"])
+        return [s for s in bot["coins"] if s in ok]
+
+    # ------------------------------------------------------------ entrevistas
+    def interviews(self):
+        feitas, contratados, cands = 0, [], 0
+        for v in sorted(self.s["vagas"], key=lambda v: v["next"]):
+            if feitas >= config.INTERVIEWS_PER_CYCLE or v["next"] > now():
+                continue
+            universo = self.interview_universe(v["dept"])
+            if not universo:
+                return
+            feitas += 1
+            parent = next((b for b in self.bots() if b["name"] == v["parent"]), None) if v["parent"] else None
+            dna, rel = entrevista.entrevistar(v["dept"], universo, self.hist, parent)
+            cands += rel["candidatos"]
+            self.s["ent"]["rodadas"] += 1
+            self.s["ent"]["candidatos"] += rel["candidatos"]
+            v["tentativas"] += 1
+            v["ultima"] = rel
+            if dna is None:
+                v["next"] = now() + config.INTERVIEW_RETRY
+                continue
+            self.s["vagas"].remove(v)
+            pai = parent["name"] if parent and dna != parent["dna"] else None
+            b = self.new_bot(v["dept"], dna, pai, rel, universo)
+            self.s["bots"].append(b)
+            self.s["ent"]["contratados"] += 1
+            contratados.append(b)
+            t, p = rel["treino"], rel["prova"]
+            self.log(f"{b['name']} contratado em {DEPT_NAME[b['dept']]} após entrevista: treino com PF {t['pf']:.2f} "
+                     f"em {t['n']} op., prova final com PF {p['pf']:.2f} em {p['n']} op.", "hire")
+        if feitas and not contratados:
+            prox = [v["next"] for v in self.s["vagas"] if v["next"] > now()]
+            quando = f" Essas vagas voltam a ser entrevistadas às {hora(min(prox))}" if prox else ""
+            self.log(f"Entrevistas: {cands} candidatos avaliados, nenhum aprovado.{quando}", "demo")
+        if contratados:
+            self.news(f"Bots & Cia contrata {len(contratados)} bot(s) após entrevista de emprego")
 
     def refresh_radar(self):
         majors, novas, tabela = radar.atualizar(self.s["ages"])
@@ -229,9 +236,9 @@ class Empresa:
                 c = self.candles(s, tf)
             except binance.BinanceError as e:
                 self.err(e); continue
-            if len(c) < 60:
+            if len(c) < 220:
                 continue
-            if SINAL[b["dept"]](c, b["dna"]):
+            if sinais(b["dept"], c, b["dna"])[-1]:
                 self.enter(b, s)
                 return
 
@@ -244,6 +251,7 @@ class Empresa:
         d = b["dna"]
         b["pos"] = {"s": s, "entry": ask, "qty": amount / ask, "amount": amount,
                     "tp": ask * (1 + d["alvo"] / 100), "sl": ask * (1 - d["stop"] / 100),
+                    "be": ask * (1 + d["be"] / 100) if d.get("be") else None, "be_ok": False,
                     "ts": now(), "checked": now() * 1000, "mode": self.mode(b["floor"]), "tf": d["tf"]}
         b["state"] = "operando"
         self.log(f"{b['name']} comprou {s[:-4]} a {fmt(ask)} (${amount:.2f}) · alvo {fmt(b['pos']['tp'])} · stop {fmt(b['pos']['sl'])}", "")
@@ -267,6 +275,10 @@ class Empresa:
             if hit_tp:
                 exit_px, why = p["tp"], "stop de lucro"
                 break
+            if p.get("be") and not p["be_ok"] and k["h"] >= p["be"]:
+                p["sl"] = max(p["sl"], preco_breakeven(p["entry"]))
+                p["be_ok"] = True
+                self.log(f"{b['name']} subiu o stop de {s[:-4]} para o empate: essa operação não dá mais prejuízo", "")
         p["checked"] = m1[-1]["t"] if m1 else p["checked"]
         bid = self.book.get(s, (0, 0))[0]
         if exit_px is None and bid:
@@ -274,11 +286,11 @@ class Empresa:
                 exit_px, why = bid * (1 - config.SLIPPAGE), "stop loss"
             elif bid >= p["tp"]:
                 exit_px, why = p["tp"], "stop de lucro"
-            elif now() - p["ts"] > config.MAX_HOLD_CANDLES * TF_SEC[p["tf"]]:
+            elif now() - p["ts"] > b["dna"]["hold"] * TF_SEC[p["tf"]]:
                 exit_px, why = bid * (1 - config.SLIPPAGE), "tempo"
             else:
                 try:
-                    if saida_antecipada(b["dept"], self.candles(s, p["tf"]), b["dna"]):
+                    if saidas_antecipadas(b["dept"], self.candles(s, p["tf"]), b["dna"])[-1]:
                         exit_px, why = bid * (1 - config.SLIPPAGE), "sinal de saída"
                 except binance.BinanceError:
                     pass
@@ -361,13 +373,12 @@ class Empresa:
 
     def fire(self, b):
         self.s["c"]["fire"] += 1
-        self.log(f"{b['name']} foi demitido (resultado {money(b['pnl'])})", "fire")
+        self.log(f"{b['name']} foi demitido (resultado {money(b['pnl'])}). A vaga vai para entrevista", "fire")
         self.s["bots"].remove(b)
         rank = sorted(self.bots(), key=lambda x: -(x["floor"] * 10 + stats(x["hist"][-20:])["pf"] + x["pnl"]))[:3]
         parent = random.choice(rank) if rank else None
-        nb = self.new_bot(parent["dept"] if parent else b["dept"], parent)
-        self.s["bots"].append(nb)
-        self.log(f"{nb['name']} foi contratado no térreo" + (f" (filho de {parent['name']})" if parent else ""), "hire")
+        self.s["vagas"].append({"dept": parent["dept"] if parent else b["dept"],
+                                "parent": parent["name"] if parent else None, "next": 0, "tentativas": 0})
 
     # ------------------------------------------------------------ ações do painel
     def authorize(self, bot_id, amt, goal, loss):
@@ -405,6 +416,13 @@ class Empresa:
             self.err(e); return
         if now() - self.news_at > 600:
             self.market_news()
+        if self.s["vagas"] and self.s["majors"]:
+            if self.publish:
+                self.publish()  # mostra o painel atualizado antes das entrevistas, que podem demorar
+            try:
+                self.interviews()
+            except binance.BinanceError as e:
+                self.err(e)
         for b in list(self.bots()):
             try:
                 if b["pos"]:
@@ -427,7 +445,7 @@ class Empresa:
                 pos = {**{k: p[k] for k in ("s", "entry", "amount", "tp", "sl", "ts", "mode", "tf")},
                        "now": bid, "upnl": p["qty"] * bid * (1 - config.FEE) - p["amount"] * (1 + config.FEE)}
             bots.append({k: b[k] for k in ("id", "name", "dept", "dna", "parent", "floor", "floor_trades", "total",
-                                           "pnl", "max_dd", "auth", "limits", "day")}
+                                           "pnl", "max_dd", "auth", "limits", "day", "entrevista", "coins")}
                         | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b),
                            "paused_until": b["pause_until"]})
         panel = {}
@@ -440,8 +458,18 @@ class Empresa:
                 "majors": self.s["majors"], "novas": self.s["novas"], "panel": panel,
                 "prices": {s: self.book.get(s, (0, 0))[0] for s in set(self.s["majors"]) | set(self.s["novas"])},
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
-                "errors": self.errors[-3:], "cfg": {"floors": config.FLOORS, "req": config.REQ,
+                "errors": self.errors[-3:],
+                "vagas": [{"dept": v["dept"], "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],
+                "ent": self.s["ent"], "cfg": {"floors": config.FLOORS, "req": config.REQ,
                                                     "company_loss": config.COMPANY_DAILY_LOSS}}
+
+
+VERSAO = 2
+
+
+def hora(ts):
+    tz = timezone(timedelta(hours=config.TZ_OFFSET_HOURS))
+    return datetime.fromtimestamp(ts, tz).strftime("%H:%M")
 
 
 def fmt(p):

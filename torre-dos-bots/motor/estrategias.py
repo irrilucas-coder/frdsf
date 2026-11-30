@@ -1,57 +1,80 @@
 """Sinais de compra de cada departamento (só compra, operação Spot).
 
-Cada função recebe apenas candles FECHADOS e o DNA do bot, e devolve True
-quando há sinal de entrada no último candle fechado.
+`sinais(dept, candles, dna)` devolve uma lista de True/False, uma posição por
+candle FECHADO: True quando há sinal de entrada no fechamento daquele candle.
+O motor olha só a última posição; o backtest e a entrevista usam a lista toda.
+
+Todos os departamentos só compram a favor da tendência: o preço precisa estar
+acima da média longa (gene ema_t), para não comprar faca caindo.
 """
-from indicadores import ema, rsi, sma
+from indicadores import ema, rolling_max, rsi, sma
+
+
+def _base(c, dna):
+    closes = [k["c"] for k in c]
+    trend = ema(closes, dna["ema_t"])
+    return closes, trend
 
 
 def tendencia(c, dna):
-    closes = [k["c"] for k in c]
-    ef, es, e100 = ema(closes, dna["emaR"]), ema(closes, dna["emaL"]), ema(closes, 100)
+    closes, trend = _base(c, dna)
+    ef, es = ema(closes, dna["emaR"]), ema(closes, dna["emaL"])
     r = rsi(closes, 14)
-    if len(ef) < 2 or len(es) < 2 or not e100 or not r:
-        return False
-    cruzou = ef[-2] <= es[-2] and ef[-1] > es[-1]
-    return cruzou and closes[-1] > e100[-1] and r[-1] < 70
+    out = [False] * len(c)
+    for i in range(4, len(c)):
+        if None in (ef[i - 1], es[i - 3], trend[i], r[i]):
+            continue
+        cruzou = ef[i - 1] <= es[i - 1] and ef[i] > es[i]
+        subindo = es[i] > es[i - 3]
+        out[i] = cruzou and subindo and closes[i] > trend[i] and r[i] < 70
+    return out
 
 
 def reversao(c, dna):
-    closes = [k["c"] for k in c]
+    closes, trend = _base(c, dna)
     r = rsi(closes, dna["rsi"])
-    if len(r) < 2:
-        return False
-    voltou = r[-2] < dna["compra"] <= r[-1]
-    return voltou and c[-1]["c"] > c[-1]["o"]
+    out = [False] * len(c)
+    for i in range(1, len(c)):
+        if r[i - 1] is None or trend[i] is None:
+            continue
+        voltou = r[i - 1] < dna["compra"] <= r[i]
+        out[i] = voltou and closes[i] > trend[i] and c[i]["c"] > c[i]["o"]
+    return out
+
+
+def _rompe(c, dna, canal, volx):
+    closes, trend = _base(c, dna)
+    topo = rolling_max([k["h"] for k in c], canal)
+    vols = [k["v"] for k in c]
+    vm = sma(vols, 20)
+    out = [False] * len(c)
+    for i in range(1, len(c)):
+        if topo[i] is None or vm[i - 1] is None or trend[i] is None:
+            continue
+        corpo = (c[i]["c"] - c[i]["o"]) / c[i]["o"] * 100
+        out[i] = (closes[i] > topo[i] and vols[i] > volx * vm[i - 1] and closes[i] > trend[i]
+                  and 0 < corpo < dna["alvo"] * 1.5)  # não persegue vela gigante
+    return out
 
 
 def rompimento(c, dna):
-    n = dna["canal"]
-    if len(c) < n + 21:
-        return False
-    topo = max(k["h"] for k in c[-n - 1:-1])
-    vol_med = sma([k["v"] for k in c[-21:-1]], 20)
-    ultimo = c[-1]
-    return ultimo["c"] > topo and vol_med and ultimo["v"] > dna["vol"] * vol_med
+    return _rompe(c, dna, dna["canal"], dna["vol"])
 
 
 def cacador(c, dna):
-    if len(c) < 41:
-        return False
-    topo = max(k["h"] for k in c[-21:-1])
-    vol_med = sma([k["v"] for k in c[-21:-1]], 20)
-    u = c[-1]
-    corpo = (u["c"] - u["o"]) / u["o"] * 100
-    return (u["c"] > topo and vol_med and u["v"] > dna["volx"] * vol_med
-            and 0 < corpo < dna["alvo"] * 2)  # evita entrar depois de uma vela gigante
+    return _rompe(c, dna, 20, dna["volx"])
 
 
 SINAL = {"trend": tendencia, "rev": reversao, "brk": rompimento, "hunt": cacador}
 
 
-def saida_antecipada(dept, c, dna):
-    """Reversão sai antes do alvo se o RSI já chegou na zona de venda."""
-    if dept == "rev":
-        r = rsi([k["c"] for k in c], dna["rsi"])
-        return bool(r) and r[-1] >= dna["venda"]
-    return False
+def sinais(dept, c, dna):
+    return SINAL[dept](c, dna)
+
+
+def saidas_antecipadas(dept, c, dna):
+    """Reversão sai antes do alvo se o RSI chega na zona de venda."""
+    if dept != "rev":
+        return [False] * len(c)
+    r = rsi([k["c"] for k in c], dna["rsi"])
+    return [x is not None and x >= dna["venda"] for x in r]

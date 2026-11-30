@@ -27,6 +27,7 @@ def main():
     emp = Empresa()
     estado = servidor.Estado()
     servidor.iniciar(estado, config.HOST, args.porta)
+    emp.publish = lambda: setattr(estado, "json", json.dumps(emp.snapshot()).encode())
     print(f"Painel em http://localhost:{args.porta}  (Ctrl+C para parar)", flush=True)
 
     while True:

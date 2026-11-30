@@ -17,7 +17,6 @@ N_BOTS = 20
 FEE = 0.001            # taxa por lado (0,1%). Com BNB cai para 0,075%.
 SLIPPAGE = 0.0002      # derrapagem extra no stop loss e na saída a mercado
 ENTRY_MIN, ENTRY_MAX = 6.0, 10.0   # valor de cada entrada em demo (US$)
-MAX_HOLD_CANDLES = 12  # saída por tempo: fecha depois de N candles do tempo gráfico do bot
 
 FLOORS = [
     # (rótulo, cargo, modo)
@@ -76,3 +75,15 @@ RADAR_REFRESH = 10 * 60
 CYCLE_SECONDS = 15
 HOST, PORT = "0.0.0.0", 8080
 DATA_DIR = "data"
+
+# ---------------------------------------------------------------- Entrevista de emprego
+HIST_DAYS = {"5m": 12, "15m": 30, "1h": 75}   # histórico usado em cada tempo gráfico
+HIST_REFRESH = 6 * 3600          # baixa o histórico de novo a cada 6 horas
+INTERVIEW_CANDIDATES = 30        # candidatos por vaga
+INTERVIEW_SPLIT = 0.7            # 70% treino, 30% prova final
+INTERVIEW_MIN_TRADES = 10        # operações mínimas no treino
+INTERVIEW_PF = 1.2               # profit factor mínimo no treino
+INTERVIEW_TEST_MIN = 3           # operações mínimas na prova final
+INTERVIEW_RETRY = 30 * 60        # vaga sem aprovado: tenta de novo depois disso
+INTERVIEWS_PER_CYCLE = 2         # entrevistas por ciclo (para o painel não travar)
+N_INTERVIEW_COINS = 6            # moedas usadas na entrevista
