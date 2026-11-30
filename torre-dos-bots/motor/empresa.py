@@ -11,7 +11,7 @@ import config
 import radar
 import regime
 from dna import DEPT_NAME, TF_SEC, make_dna, mutate, stats  # noqa: F401
-from estrategias import descreve, saidas_antecipadas, sinais
+from estrategias import descreve, saidas_antecipadas, sinais, leitura_rapida
 import entrevista
 import mestre
 import treino
@@ -512,6 +512,8 @@ class Empresa:
         random.shuffle(resto)
         syms = esp + resto
         olhadas = []
+        rapida = None  # melhor leitura do gráfico, caso a estratégia não dê sinal em nenhuma moeda
+        pode_rapida = (config.LEITURA_RAPIDA and b["floor"] < config.TESTNET_FLOOR and not self.posicoes(b))
         for s in syms:
             try:
                 c = self.candles(s, tf)
@@ -528,6 +530,10 @@ class Empresa:
                     continue
                 if any(p["s"] == s for p in self.posicoes(b)):  # não repete moeda que ele já opera
                     continue
+                if pode_rapida:
+                    nt = leitura_rapida(c, ld)
+                    if nt >= config.LEITURA_RAPIDA_NOTA and (rapida is None or nt > rapida[0]):
+                        rapida = (nt, s, ld, c)
                 if sinais(b["dept"], c, b["dna"], ld)[-1]:
                     porque = descreve(c, ld)
                     if b["dept"] == "leitura":
@@ -543,6 +549,11 @@ class Empresa:
                     self.registra_analise(b, tf, olhadas, s[:-4] + (" long" if ld == "long" else " short"))
                     self.enter(b, s, ld, porque)
                     return
+        if rapida:
+            nt, s, ld, c = rapida
+            self.registra_analise(b, tf, olhadas, s[:-4] + (" long" if ld == "long" else " short") + " (leitura)")
+            self.enter(b, s, ld, f"leitura rápida do gráfico (nota {nt:.0f}) · " + descreve(c, ld))
+            return
         self.registra_analise(b, tf, olhadas, None)
 
     def aprende_ao_vivo(self, b, sym, net):

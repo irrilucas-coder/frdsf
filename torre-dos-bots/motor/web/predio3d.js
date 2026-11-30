@@ -106,23 +106,34 @@ function plant(x,y,z,parent){
   box(0.6,0.6,0.6,lambert('#7a4a2a'),x,y+0.3,z,parent);
   const m=new T.Mesh(new T.SphereGeometry(0.55,10,8),lambert('#2f9b5b')); m.position.set(x,y+1.05,z); m.scale.y=1.3; (parent||scene).add(m);
 }
-function addDesk(andar,x,z,y,gold){
-  const top=gold?'#6b4325':'#9a6a42', leg='#2a2a30';
-  box(2.15,0.1,1.1,lambert(top),x,y+0.78,z);
-  box(2.05,0.7,0.06,lambert(gold?'#4e301a':'#71492c'),x,y+0.4,z+0.54);   // frente da mesa (esconde as pernas)
-  box(0.08,0.75,1.0,lambert(leg),x-1.0,y+0.38,z); box(0.08,0.75,1.0,lambert(leg),x+1.0,y+0.38,z);
+// materiais das mesas compartilhados (mais leve para o celular)
+let DM=null;
+function deskMats(){ return DM||(DM={top:lambert('#9a6a42'),topG:lambert('#6b4325'),fr:lambert('#71492c'),frG:lambert('#4e301a'),leg:lambert('#2a2a30'),
+  st:lambert('#30343e'),mon:lambert('#1b1e26'),kb:lambert('#d9dbe2')}); }
+function addDesk(andar,x,z,y,gold,sc){
+  sc=sc||1; const k=deskMats(), g=new T.Group(); g.position.set(x,y,z); g.scale.setScalar(sc); scene.add(g);
+  box(2.15,0.1,1.1,gold?k.topG:k.top,0,0.78,0,g);
+  box(2.05,0.7,0.06,gold?k.frG:k.fr,0,0.4,0.54,g);   // frente da mesa (esconde as pernas)
+  box(0.08,0.75,1.0,k.leg,-1.0,0.38,0,g); box(0.08,0.75,1.0,k.leg,1.0,0.38,0,g);
   // computador do bot, ao lado dele, com a tela virada para fora
-  box(0.07,0.42,0.07,lambert('#30343e'),x+0.5,y+1.02,z+0.12);
-  box(1.02,0.64,0.05,lambert('#1b1e26'),x+0.5,y+1.42,z+0.15);
+  box(0.07,0.42,0.07,k.st,0.5,1.02,0.12,g);
+  box(1.02,0.64,0.05,k.mon,0.5,1.42,0.15,g);
   const mon=canvasTex(256,160); mon.ctx.fillStyle='#0a0d1c'; mon.ctx.fillRect(0,0,256,160); mon.tex.needsUpdate=true;
   const mat=new T.MeshBasicMaterial({map:mon.tex});
-  plane(0.94,0.58,mat,x+0.5,y+1.42,z+0.18);
-  box(0.5,0.03,0.2,lambert('#d9dbe2'),x-0.35,y+0.85,z+0.25);   // teclado
-  box(0.12,0.03,0.18,lambert('#d9dbe2'),x+0.05,y+0.85,z+0.25);  // mouse
+  plane(0.94,0.58,mat,0.5,1.42,0.18,0,g);
+  box(0.5,0.03,0.2,k.kb,-0.35,0.85,0.25,g);   // teclado
+  box(0.12,0.03,0.18,k.kb,0.05,0.85,0.25,g);  // mouse
   // plaquinha com o nome do bot na frente da mesa
   const pl=canvasTex(512,96); pl.ctx.fillStyle=gold?'#3b2615':'#5c3a22'; pl.ctx.fillRect(0,0,512,96); pl.tex.needsUpdate=true;
-  plane(1.3,0.24,new T.MeshBasicMaterial({map:pl.tex}),x,y+0.52,z+0.58);
-  (desks[andar]=desks[andar]||[]).push({x:x-0.42,z:z-0.82,mon:Object.assign(mon,{mat}),plate:pl,gold,occ:null});
+  plane(1.3,0.24,new T.MeshBasicMaterial({map:pl.tex}),0,0.52,0.58,0,g);
+  (desks[andar]=desks[andar]||[]).push({x:x-0.42*sc,z:z-0.82*sc,mon:Object.assign(mon,{mat}),plate:pl,gold,occ:null});
+}
+// andares que recebem mais gente (laboratório e primeiros cargos): 3 fileiras de 14 mesas = 42 lugares
+const DENSO_X=Array.from({length:14},(_,k)=>-13.3+k*1.75), DENSO_Z=[-3.7,-0.9,1.9];
+function mesas(i,y,gold){
+  const a=ANDARES[i], denso=a.tipo==='lab'||(a.tipo==='cargo'&&a.cargo<=2);
+  if(denso){ for(const z of DENSO_Z) DENSO_X.forEach(x=>addDesk(i,x,z,y,gold,0.78)); }
+  else for(const z of DESK_Z) DESK_X.forEach(x=>addDesk(i,x,z,y,gold));
 }
 function bebedouro(x,y,z){
   box(0.55,1.0,0.55,lambert('#e6e8ee'),x,y+0.65,z);
@@ -177,12 +188,12 @@ function buildFloor(i){
 
   if(a.tipo==='cargo'){
     chartScreen(i,-4.5,y+2.95,4.6,1.45,0); chartScreen(i,1.6,y+2.95,4.0,1.45,1); chartScreen(i,7.4,y+2.95,4.0,1.45,2);
-    for(const z of DESK_Z) DESK_X.forEach(x=>addDesk(i,x,z,y,dir));
+    mesas(i,y,dir);
     plant(X0+1.2,y+0.15,3.8); bebedouro(10.9,y,4.1);
     if(dir){ box(W-1.2,0.06,0.06,basic('#d4a94a'),0,y+FH-0.6,-D/2+0.2); for(let k=0;k<4;k++) box(1.2,2.6,0.6,lambert('#3b2615'),-12+k*1.4,y+1.45,-D/2+0.5); }
   }
   if(a.tipo==='lab'){
-    for(const z of DESK_Z) DESK_X.forEach(x=>addDesk(i,x,z,y,false));
+    mesas(i,y,false);
     bebedouro(10.9,y,4.1);
     chartScreen(i,-5,y+2.95,4.2,1.45,3); chartScreen(i,0.5,y+2.95,4.2,1.45,4);
     const wb=canvasTex(512,256); const c=wb.ctx; c.fillStyle='#fbfbfd'; c.fillRect(0,0,512,256);

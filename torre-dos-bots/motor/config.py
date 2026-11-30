@@ -169,3 +169,7 @@ TF_FIXO = "1m"                  # todos os bots trabalham no gráfico de 1 minut
 OPS_POR_BOT = 3                 # cada bot pode ter até 3 operações abertas ao mesmo tempo (no real continua 1)
 MAX_POR_MOEDA_LADO = 3          # no máximo 3 operações no mesmo lado da mesma moeda, somando todos os bots
 DEMO_MIN_ORDER = 1.5            # menor entrada em demo (margem, como nos futuros)
+
+# ---------------- Sempre operando: quem está sem operação e sem sinal da estratégia entra pela leitura do gráfico de 1 minuto
+LEITURA_RAPIDA = True           # vale para estágio e demo (nunca para testnet/real)
+LEITURA_RAPIDA_NOTA = 30       # nota mínima da leitura (de 0 a 100) a favor da operação

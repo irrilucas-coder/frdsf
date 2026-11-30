@@ -167,6 +167,15 @@ def leitura(c, dna):
     return out
 
 
+def leitura_rapida(c, lado, janela=10):
+    """Nota da leitura do último candle a favor do lado (0 se o último candle não confirma)."""
+    cc = c if lado == "long" else espelho(c)
+    nota, d = nota_leitura(cc, len(cc) - 1, janela)
+    if not d or cc[-1]["c"] <= cc[-1]["o"]:
+        return 0.0
+    return nota
+
+
 def descreve(c, lado, janela=10):
     """Texto com a análise do momento da entrada (para o painel)."""
     cc = c if lado == "long" else espelho(c)
