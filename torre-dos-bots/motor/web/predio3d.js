@@ -278,7 +278,7 @@ function releaseDesk(o){ if(o.desk){ o.desk.occ=null; drawMonitor(o.desk,null); 
 function chooseSpot(o){
   const i=o.andar, b=o.d;
   const wantsDesk=(b.pos&&ANDARES[i].tipo==='cargo')||(b.training&&i===2&&Math.random()<.75);
-  if(wantsDesk){ const dk=o.desk||freeDesk(i,o); if(dk){ dk.occ=o; o.desk=dk; o.tx=dk.x; o.tz=-1.85; o.seatGoal=true; return; } }
+  if(wantsDesk){ const dk=o.desk||freeDesk(i,o); if(dk){ dk.occ=o; o.desk=dk; o.tx=dk.x; o.tz=-1.85; o.seatGoal=true; drawMonitor(dk,b); return; } }
   releaseDesk(o); o.seatGoal=false; [o.tx,o.tz]=areaPonto(i);
 }
 function goTo(o,target){
@@ -302,11 +302,13 @@ function sync(st){
     if(!fresh&&old){
       if(old.floor!==b.floor) bubble(o,b.floor>old.floor?'PROMOVIDO!':'REBAIXADO',b.floor>old.floor?'#ffcc4d':'#ffb86b');
       if(old.pos&&!b.pos){ const h=b.hist[b.hist.length-1]; if(h){ bubble(o,H.money(h.pnl),h.pnl>0?'#3ddc97':'#ff6b7a'); o.mood=h.pnl>0?'win':'loss'; o.moodT=4; } }
+      if((b.sessoes||0)>(old.sessoes||0)&&b.curva&&b.curva.length){ const n=b.curva[b.curva.length-1];
+        bubble(o,`Sessão ${b.sessoes}: nota ${n>=0?'+':''}${n.toFixed(2)}`,n>=0?'#3ddc97':'#8fb6ff'); }
       if(old.training&&!b.training) bubble(o,'FORMADO!','#3ddc97');
     }
     const alvo=andarDe(b);
     if(alvo!==o.target||(b.pos&&!o.seatGoal&&o.state==='idle')||(!b.pos&&o.seatGoal&&ANDARES[o.andar].tipo==='cargo')) goTo(o,alvo);
-    if(o.desk&&b.pos) drawMonitor(o.desk,b);
+    if(o.desk&&(b.pos||b.training)) drawMonitor(o.desk,b);
   }
   for(const [id,o] of robots) if(!seen.has(id)){ releaseDesk(o); scene.remove(o.m.g); o.tag.remove(); robots.delete(id); }
   drawScreens(); updateList();
@@ -320,7 +322,16 @@ function drawMonitor(dk,b){
     c.textAlign='right'; c.fillStyle=pc>=0?'#3ddc97':'#ff6b7a'; c.fillText(`${pc>=0?'+':''}${pc.toFixed(2)}%`,246,24);
     c.font=`600 18px ${M}`; c.fillStyle=p.upnl>=0?'#3ddc97':'#ff6b7a'; c.fillText(H.money(p.upnl),246,140);
   } else if(b&&b.training){
-    c.font=`600 18px ${F}`; c.fillStyle='#8fb6ff'; c.textAlign='center'; c.fillText('estudando histórico',128,75);
+    // tela de estudo: sessão atual e a curva de aprendizado do bot
+    c.font=`700 18px ${F}`; c.fillStyle='#8fb6ff'; c.textAlign='left'; c.fillText(`ESTUDANDO · sessão ${b.sessoes||0}`,10,24);
+    const cv=b.curva||[];
+    if(cv.length){
+      const lo=Math.min(0,...cv), hi=Math.max(0,...cv), r=(hi-lo)||1, X=k=>14+k*(228/Math.max(1,cv.length-1)), Y=v=>128-(v-lo)/r*80;
+      c.strokeStyle='rgba(255,255,255,.18)'; c.setLineDash([4,4]); c.beginPath(); c.moveTo(10,Y(0)); c.lineTo(246,Y(0)); c.stroke(); c.setLineDash([]);
+      const last=cv[cv.length-1]; c.strokeStyle=last>=0?'#3ddc97':'#ff6b7a'; c.lineWidth=3; c.beginPath();
+      cv.forEach((v,k)=>k?c.lineTo(X(k),Y(v)):c.moveTo(X(k),Y(v))); if(cv.length===1){ c.arc(X(0),Y(cv[0]),3,0,7); } c.stroke(); c.lineWidth=1;
+      c.font=`600 16px ${M}`; c.textAlign='right'; c.fillStyle=last>=0?'#3ddc97':'#ff6b7a'; c.fillText(`nota ${last>=0?'+':''}${last.toFixed(2)}`,246,24);
+    } else { c.font=`500 16px ${F}`; c.fillStyle='#9097bb'; c.fillText('lendo os gráficos antigos…',10,80); }
   }
   dk.mon.tex.needsUpdate=true;
 }
