@@ -150,7 +150,7 @@ th.r,td.r{text-align:right}
 .tag3d{position:absolute;left:0;top:0;pointer-events:auto;cursor:pointer;white-space:nowrap;font:600 11.5px var(--f-body);
   padding:3px 8px;border-radius:999px;background:rgba(16,19,40,.82);border:1px solid rgba(255,255,255,.12);color:var(--ink)}
 .tag3d b{font-weight:700}
-.tag3d .study{color:#8fb6ff}.tag3d .up{color:var(--up)}.tag3d .down{color:var(--down)}.tag3d .bub{color:var(--bc);font-weight:800}
+.tag3d .study{color:#8fb6ff}.tag3d i{display:block;font-style:normal;font-weight:500;font-size:10.5px;color:#cfd6ff;opacity:.9}.tag3d .up{color:var(--up)}.tag3d .down{color:var(--down)}.tag3d .bub{color:var(--bc);font-weight:800}
 .tag3d.sel{border-color:var(--neon);box-shadow:0 0 0 1px var(--neon)}
 .floors{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:3px;max-height:calc(100% - 20px);overflow:auto}
 .fl{display:grid;grid-template-columns:28px 1fr 22px;gap:6px;align-items:center;text-align:left;font:600 12px var(--f-body);color:var(--ink);
@@ -180,6 +180,7 @@ th.r,td.r{text-align:right}
     <div class="kpi"><span>Clima do mercado</span><b id="kClima">–</b></div>
     <div class="kpi"><span>Saldo demo</span><b id="kSaldo">–</b><small id="kSaldoBrl" style="color:var(--muted);font-size:12px"></small></div>
     <div class="kpi"><span>Seu capital</span><b id="kCap">–</b></div>
+    <div class="kpi"><span>Análises feitas</span><b id="kAna">0</b></div>
     <div class="kpi"><span>Operações</span><b id="kOps">0</b></div>
     <div class="kpi"><span>Acerto geral</span><b id="kWr">–</b></div>
     <div class="kpi"><span>Resultado demo + testnet</span><b id="kPnl">$0.00</b></div>
@@ -516,6 +517,9 @@ function renderCard(){
     pb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>${p.lado==='short'?'Venda (short)':'Compra'} aberta em ${base(p.s)}</b> desde ${hhmm(p.ts)} · $${p.amount.toFixed(2)}</p>
       <p style="font-family:var(--f-mono);font-size:12.5px">Entrada ${fmtP(p.entry)} · agora ${fmtP(p.now)}<br>Stop de lucro ${fmtP(p.tp)} · stop loss ${fmtP(p.sl)}</p>
       <p>Resultado parcial: <b class="${p.upnl>=0?'up':'down'}">${money(p.upnl)}</b> <small>(já descontando as taxas)</small></p></div>`;
+  } else if(b.analise&&b.analise.moedas&&b.analise.moedas.length){ const a=b.analise;
+    pb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Última análise às ${hhmm(a.ts)}</b> · gráfico de ${a.tf}</p>
+      <p style="font-size:12.5px">Olhou ${esc(a.moedas.join(', '))}: ${a.sinal?`<b class="up">sinal em ${esc(a.sinal)}</b>`:'nenhum sinal da estratégia dele, então não entrou.'}</p></div>`;
   } else pb.innerHTML='';
   const es=b.estudo, eb=$('entBox');
   if(es){
@@ -728,7 +732,8 @@ function renderRules(){
 }
 function renderTop(){
   const c=S.c;
-  $('kOps').textContent=c.ops; $('kWr').textContent=c.ops?pctTxt(c.wins/c.ops):'–';
+  $('kOps').textContent=c.ops+(c.estagio_ops?` + ${c.estagio_ops} estágio`:'');
+  $('kAna').textContent=(c.analises||0).toLocaleString('pt-BR'); $('kWr').textContent=c.ops?pctTxt(c.wins/c.ops):'–';
   $('kPnl').textContent=money(c.pnl); $('kPnl').className=c.pnl>=0?'up':'down';
   $('kReal').textContent=money(c.real); $('kReal').className=c.real>=0?'up':'down';
   $('kOpen').textContent=S.bots.filter(b=>b.pos).length;

@@ -1,7 +1,7 @@
 """Genes (DNA) das estratégias e estatísticas comuns."""
 import random
 
-TF_SEC = {"5m": 300, "15m": 900, "1h": 3600}
+TF_SEC = {"1m": 60, "3m": 180, "5m": 300, "15m": 900, "1h": 3600}
 DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas", "meme": "Memes"}
 
 
@@ -20,12 +20,12 @@ def make_dna(dept):
     r, ri = random.uniform, random.randint
     if dept == "meme":
         # entradas e saídas rápidas: gráfico curto, alvo e stop proporcionais à volatilidade das memes
-        d = {"tf": random.choice(["5m", "5m", "15m"]), "hold": ri(3, 12), "ema_t": ri(30, 100),
+        d = {"tf": random.choice(["1m", "3m", "3m", "5m", "5m", "15m"]), "hold": ri(3, 12), "ema_t": ri(30, 100),
              "alvo": round(r(1.5, 4.5), 2), "stop": round(r(1.0, 2.5), 2),
              "canal": ri(10, 30), "volx": round(r(2, 5), 1), "rsi_min": ri(55, 70)}
         d["be"] = 0 if random.random() < 0.3 else round(r(0.35, 0.7) * d["alvo"], 2)
         return d
-    d = {"tf": random.choice(["5m", "15m", "15m", "1h", "1h"]),
+    d = {"tf": random.choice(["1m", "3m", "3m", "5m", "5m", "15m", "15m", "1h"]),
          "hold": ri(8, 40), "ema_t": ri(50, 200)}
     if dept == "hunt":
         d.update(alvo=round(r(1.2, 4.0), 2), stop=round(r(0.6, 2.0), 2), volx=round(r(1.5, 4), 1), idade=ri(24, 72))
@@ -54,5 +54,5 @@ def mutate(dna):
     if d.get("be") and d["be"] >= d["alvo"]:
         d["be"] = round(d["alvo"] * 0.6, 2)
     if random.random() < 0.1:
-        d["tf"] = random.choice(["5m", "15m", "1h"])
+        d["tf"] = random.choice(["1m", "3m", "5m", "15m", "1h"])
     return d

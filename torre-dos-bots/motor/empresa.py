@@ -212,7 +212,7 @@ class Empresa:
         limite = config.MAX_TRADES_DAY if b["floor"] >= config.TESTNET_FLOOR else config.MAX_TRADES_DAY_DEMO
         if b["trades_today"] >= limite:
             return "cota"
-        if not any(self.clima_ok(b, x) for x in self.universe(b)):
+        if not b["training"] and not any(self.clima_ok(b, x) for x in self.universe(b)):
             return "clima"
         if not b["training"] and not top and self.carteira()["livre"] < config.MIN_ORDER:
             return "saldo"
@@ -327,8 +327,10 @@ class Empresa:
         b["state"] = "analisando"
         if self.block_reason(b):
             return
-        syms = [x for x in syms if self.clima_ok(b, x)]
+        if not b["training"]:
+            syms = [x for x in syms if self.clima_ok(b, x)]
         random.shuffle(syms)
+        olhadas = []
         for s in syms:
             try:
                 c = self.candles(s, tf)
@@ -336,9 +338,18 @@ class Empresa:
                 self.err(e); continue
             if len(c) < 220:
                 continue
+            olhadas.append(s[:-4])
             if sinais(b["dept"], c, b["dna"], b["lado"])[-1]:
+                self.registra_analise(b, tf, olhadas, s[:-4])
                 self.enter(b, s)
                 return
+        self.registra_analise(b, tf, olhadas, None)
+
+    def registra_analise(self, b, tf, moedas, sinal):
+        """Guarda a última análise do bot (para o painel) e conta as análises da empresa."""
+        b["analise"] = {"ts": now(), "tf": tf, "moedas": moedas[:6], "sinal": sinal}
+        c = self.s["c"]
+        c["analises"] = c.get("analises", 0) + len(moedas)
 
     def enter(self, b, s):
         bid, ask = self.book.get(s, (0, 0))
@@ -643,7 +654,7 @@ class Empresa:
                         | {"estagio": b.get("estagio", [])[-8:], "estagio_pnl": round(sum(t["pnl"] for t in b.get("estagio", [])), 4),
                            "estagio_n": len(b.get("estagio", []))}
                         | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
-                           "rest_until": b["rest_until"], "trades_today": b["trades_today"], "learned": b.get("learned", [])[-3:],
+                           "rest_until": b["rest_until"], "trades_today": b["trades_today"], "analise": b.get("analise"), "learned": b.get("learned", [])[-3:],
                            "formado": b.get("formado", False), "sessoes": b.get("sessoes", 0), "curva": b.get("curva", []),
                            "estudo": b.get("estudo"), "next_study": b.get("next_study", 0),
                            "paused_until": b["pause_until"]})

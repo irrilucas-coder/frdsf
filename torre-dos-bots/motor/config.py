@@ -76,7 +76,7 @@ HOST, PORT = "0.0.0.0", 8080
 DATA_DIR = "data"
 
 # ---------------------------------------------------------------- Entrevista de emprego
-HIST_DAYS = {"5m": 20, "15m": 60, "1h": 150}  # histórico usado em cada tempo gráfico
+HIST_DAYS = {"1m": 4, "3m": 10, "5m": 20, "15m": 60, "1h": 150}  # histórico usado em cada tempo gráfico
 HIST_REFRESH = 6 * 3600          # baixa o histórico de novo a cada 6 horas
 INTERVIEW_CANDIDATES = 30        # candidatos por vaga
 INTERVIEW_SPLIT = 0.7            # 70% treino, 30% prova final
