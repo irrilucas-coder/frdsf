@@ -1,0 +1,61 @@
+"""Bots & Cia: motor com preços reais da Binance.
+
+Uso:
+    python main.py            # roda o motor e o painel em http://<ip-do-celular>:8080
+    python main.py --porta 9000
+"""
+import argparse
+import json
+import os
+import queue
+import sys
+import time
+
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.getcwd())
+
+import config  # noqa: E402
+import servidor  # noqa: E402
+from empresa import Empresa  # noqa: E402
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--porta", type=int, default=config.PORT)
+    args = ap.parse_args()
+
+    emp = Empresa()
+    estado = servidor.Estado()
+    servidor.iniciar(estado, config.HOST, args.porta)
+    print(f"Painel em http://localhost:{args.porta}  (Ctrl+C para parar)", flush=True)
+
+    while True:
+        t0 = time.time()
+        try:
+            emp.cycle()
+        except Exception as e:  # nunca deixa o motor cair
+            emp.err(f"ciclo: {e}")
+        estado.json = json.dumps(emp.snapshot()).encode()
+        # espera o próximo ciclo atendendo as ações do painel nesse meio tempo
+        while time.time() - t0 < config.CYCLE_SECONDS:
+            try:
+                acao, body, resp = estado.acoes.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            try:
+                if acao == "autorizar":
+                    ok = emp.authorize(int(body["id"]), float(body["amt"]), float(body["goal"]), float(body["loss"]))
+                else:
+                    ok = emp.suspend(int(body["id"]))
+            except (KeyError, ValueError, TypeError):
+                ok = False
+            resp.put(ok)
+            emp.save()
+            estado.json = json.dumps(emp.snapshot()).encode()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except KeyboardInterrupt:
+        print("\nMotor parado. O estado fica salvo em data/estado.json.")
