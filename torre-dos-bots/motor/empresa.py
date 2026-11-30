@@ -74,7 +74,7 @@ class Empresa:
     def new_bot(self, dept, dna, parent=None, rel=None, coins=None, lado="long"):
         i = self.s["next_id"]
         self.s["next_id"] += 1
-        return {"id": i, "name": f"Bot-{i:02d}", "dept": dept, "dna": dna, "lado": lado,
+        return {"id": i, "name": nome_bot(i), "dept": dept, "dna": dna, "lado": lado,
                 "parent": parent, "born": now(), "entrevista": rel, "coins": coins or [],
                 "floor": 0, "hist": [], "floor_trades": 0, "total": 0, "pnl": 0.0, "peak": 0.0, "max_dd": 0.0,
                 "pos": None, "last_bar": 0, "auth": None,
@@ -119,7 +119,14 @@ class Empresa:
         return self.s["majors"][:n]
 
     def panel_syms(self):
-        return self.s["majors"][:5] + self.s["memes"][:3] + self.s["novas"][:2]
+        """Moedas dos telões: as principais primeiro (BTC, ETH, SOL, BNB, XRP, DOGE), depois memes e novas."""
+        principais = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT"]
+        ok = set(self.s["majors"]) | set(self.s["memes"]) | set(self.s["novas"])
+        lista = [s for s in principais if s in ok or s == "BTCUSDT"]
+        for s in self.s["majors"][:6] + self.s["memes"][:3] + self.s["novas"][:2]:
+            if s not in lista:
+                lista.append(s)
+        return lista[:10]
 
     def spreads(self):
         return {r["s"]: r["spr"] for r in self.s["radar"]}
@@ -622,6 +629,15 @@ VERSAO = 6
 
 
 LADO = {"long": "compra", "short": "venda"}
+NOMES = ["Diana", "Jano", "Apolo", "Vega", "Órion", "Ceres", "Vesta", "Atlas", "Lyra", "Febo", "Juno", "Marte",
+         "Netuno", "Aurora", "Sírius", "Hera", "Plutão", "Mercúrio", "Saturno", "Vênus", "Electra", "Castor",
+         "Pólux", "Altair"]
+
+
+def nome_bot(i):
+    """Nome do bot pelo número de contratação: Diana, Jano, Apolo… (depois da lista, Diana II, Jano II…)."""
+    n, volta = NOMES[(i - 1) % len(NOMES)], (i - 1) // len(NOMES)
+    return n + ("" if volta == 0 else " " + "I" * (volta + 1))
 VAGAS_INICIAIS = ([("trend", "long")] * 3 + [("rev", "long")] * 3 + [("brk", "long")] * 2 + [("hunt", "long")] * 2
                   + [("meme", "long")] * 2 + [("trend", "short")] * 3 + [("rev", "short")] * 2
                   + [("brk", "short")] * 2 + [("meme", "short")] * 1)

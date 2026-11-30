@@ -21,9 +21,10 @@ const ANDARES=[
 ];
 const DESC={terreo:'Recepção e entrada',dados:'Telões de mercado: quem espera o clima certo fica aqui',lab:'Centro de treinamento: os bots estudam o histórico',
   terraco:'Descanso entre operações',cargo:'Mesa de operações'};
-const DESK_X=[-11.2,-7.2,-3.2,0.8,4.8,8.6];
-const REST=new Set(['descanso','cota','meta','limite','pausa']);
-const WAIT=new Set(['clima','panico','empresa']);
+const DESK_X=[-12.6,-10.2,-7.8,-5.4,-3.0,-0.6,1.8,4.2,6.6,9.0];
+const DESK_Z=[-2.3,1.2];   // fileira de trás e da frente
+const AISLE_Z=3.4;          // corredor por onde andam até o elevador
+const MAINS=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT'];
 
 let T, scene, camera, renderer, controls, el, overlay, listEl, opts, H;
 let S=null, selId=null, hoverFloor=-1, built=false;
@@ -103,19 +104,30 @@ function plant(x,y,z,parent){
   box(0.6,0.6,0.6,lambert('#7a4a2a'),x,y+0.3,z,parent);
   const m=new T.Mesh(new T.SphereGeometry(0.55,10,8),lambert('#2f9b5b')); m.position.set(x,y+1.05,z); m.scale.y=1.3; (parent||scene).add(m);
 }
-function addDesk(andar,x,y,gold){
-  const top=gold?'#6b4325':'#8a5a35', leg='#2a2a30';
-  box(3.0,0.12,1.3,lambert(top),x,y+0.78,-1.0);
-  box(2.9,0.7,0.08,lambert(gold?'#4e301a':'#6a4428'),x,y+0.4,-0.38);    // frente da mesa (esconde as pernas do robô)
-  box(0.1,0.75,1.2,lambert(leg),x-1.4,y+0.38,-1.0); box(0.1,0.75,1.2,lambert(leg),x+1.4,y+0.38,-1.0);
-  // monitor virado para fora (para a câmera ver a tela)
-  box(0.08,0.5,0.08,lambert('#30343e'),x+0.5,y+1.1,-0.85);
-  box(1.35,0.8,0.06,lambert('#1b1e26'),x+0.5,y+1.55,-0.82);
-  const mon=canvasTex(256,150); mon.ctx.fillStyle='#0a0d1c'; mon.ctx.fillRect(0,0,256,150); mon.tex.needsUpdate=true;
+function addDesk(andar,x,z,y,gold){
+  const top=gold?'#6b4325':'#9a6a42', leg='#2a2a30';
+  box(2.15,0.1,1.1,lambert(top),x,y+0.78,z);
+  box(2.05,0.7,0.06,lambert(gold?'#4e301a':'#71492c'),x,y+0.4,z+0.54);   // frente da mesa (esconde as pernas)
+  box(0.08,0.75,1.0,lambert(leg),x-1.0,y+0.38,z); box(0.08,0.75,1.0,lambert(leg),x+1.0,y+0.38,z);
+  // computador do bot, ao lado dele, com a tela virada para fora
+  box(0.07,0.42,0.07,lambert('#30343e'),x+0.5,y+1.02,z+0.12);
+  box(1.02,0.64,0.05,lambert('#1b1e26'),x+0.5,y+1.42,z+0.15);
+  const mon=canvasTex(256,160); mon.ctx.fillStyle='#0a0d1c'; mon.ctx.fillRect(0,0,256,160); mon.tex.needsUpdate=true;
   const mat=new T.MeshBasicMaterial({map:mon.tex});
-  plane(1.25,0.7,mat,x+0.5,y+1.55,-0.785);
-  box(0.6,0.03,0.25,lambert('#d9dbe2'),x-0.5,y+0.85,-0.75);      // teclado
-  (desks[andar]=desks[andar]||[]).push({x:x-0.6,mon:Object.assign(mon,{mat}),occ:null,sym:null});
+  plane(0.94,0.58,mat,x+0.5,y+1.42,z+0.18);
+  box(0.5,0.03,0.2,lambert('#d9dbe2'),x-0.35,y+0.85,z+0.25);   // teclado
+  box(0.12,0.03,0.18,lambert('#d9dbe2'),x+0.05,y+0.85,z+0.25);  // mouse
+  // plaquinha com o nome do bot na frente da mesa
+  const pl=canvasTex(512,96); pl.ctx.fillStyle=gold?'#3b2615':'#5c3a22'; pl.ctx.fillRect(0,0,512,96); pl.tex.needsUpdate=true;
+  plane(1.3,0.24,new T.MeshBasicMaterial({map:pl.tex}),x,y+0.52,z+0.58);
+  (desks[andar]=desks[andar]||[]).push({x:x-0.42,z:z-0.82,mon:Object.assign(mon,{mat}),plate:pl,gold,occ:null});
+}
+function deskPlate(dk,b){
+  const c=dk.plate.ctx; c.fillStyle=dk.gold?'#3b2615':'#5c3a22'; c.fillRect(0,0,512,96);
+  c.strokeStyle='#e8bd62'; c.lineWidth=4; c.strokeRect(4,4,504,88);
+  if(b){ c.fillStyle='#f3e2b8'; c.font=`700 46px ${F}`; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText(`${b.name} · ${H.DEPTS[b.dept]?H.DEPTS[b.dept].name.split(' ')[0]:''}`,256,50); }
+  dk.plate.tex.needsUpdate=true;
 }
 function chartScreen(andar,x,y,w,h,slot){
   box(w+0.2,h+0.2,0.1,lambert('#1b1e26'),x,y,-D/2+0.18);
@@ -156,18 +168,18 @@ function buildFloor(i){
   if(!terr) plane(4.2,0.5,textPlane([{t:a.nome.toUpperCase(),f:`700 150px ${F}`,c:dir?'#e9c77a':a.tipo==='dados'?'#9fd8ff':'#3a3550',y:.55}],4.2,0.5,{cw:1024,ch:122,bg:parede}),X0+3,y+FH-0.55,-D/2+0.17);
 
   if(a.tipo==='cargo'){
-    chartScreen(i,-4.5,y+2.45,5.2,1.9,0); chartScreen(i,2.4,y+2.45,3.6,1.9,1); chartScreen(i,7.6,y+2.45,3.6,1.9,2);
-    DESK_X.forEach(x=>addDesk(i,x,y,dir));
+    chartScreen(i,-4.5,y+2.95,4.6,1.45,0); chartScreen(i,1.6,y+2.95,4.0,1.45,1); chartScreen(i,7.4,y+2.95,4.0,1.45,2);
+    for(const z of DESK_Z) DESK_X.forEach(x=>addDesk(i,x,z,y,dir));
     plant(X0+1.2,y+0.15,3.8); plant(9.8,y+0.15,3.8);
     if(dir){ box(W-1.2,0.06,0.06,basic('#d4a94a'),0,y+FH-0.6,-D/2+0.2); for(let k=0;k<4;k++) box(1.2,2.6,0.6,lambert('#3b2615'),-12+k*1.4,y+1.45,-D/2+0.5); }
   }
   if(a.tipo==='lab'){
-    DESK_X.forEach(x=>addDesk(i,x,y,false));
-    chartScreen(i,-5,y+2.45,4.5,1.8,3); chartScreen(i,0.5,y+2.45,4.5,1.8,4);
+    for(const z of DESK_Z) DESK_X.forEach(x=>addDesk(i,x,z,y,false));
+    chartScreen(i,-5,y+2.95,4.2,1.45,3); chartScreen(i,0.5,y+2.95,4.2,1.45,4);
     const wb=canvasTex(512,256); const c=wb.ctx; c.fillStyle='#fbfbfd'; c.fillRect(0,0,512,256);
     c.strokeStyle='#2f69b8'; c.lineWidth=4; c.beginPath(); for(let x=20;x<490;x+=10){ const yy=150-Math.sin(x/40)*50-x/8; x===20?c.moveTo(x,yy):c.lineTo(x,yy);} c.stroke();
     c.fillStyle='#c0392b'; c.font=`700 30px ${F}`; c.fillText('TREINO 70% | PROVA 30%',30,40); c.fillStyle='#333'; c.font=`24px ${F}`; c.fillText('PF ≥ 1,2 · lucro na prova final',30,230); wb.tex.needsUpdate=true;
-    box(3.9,2.0,0.08,lambert('#c9ccd4'),7.3,y+2.4,-D/2+0.17); plane(3.7,1.8,new T.MeshBasicMaterial({map:wb.tex}),7.3,y+2.4,-D/2+0.22);
+    box(3.9,1.6,0.08,lambert('#c9ccd4'),7.3,y+2.95,-D/2+0.17); plane(3.7,1.45,new T.MeshBasicMaterial({map:wb.tex}),7.3,y+2.95,-D/2+0.22);
   }
   if(a.tipo==='dados'){
     radarScr=chartScreen(i,-9.5,y+2.2,5.2,2.6,-1); climaScr=chartScreen(i,-3.6,y+2.2,5.2,2.6,-2);
@@ -224,39 +236,46 @@ function build(){
   scene.add(new T.HemisphereLight(0xaab4ff,0x1a1a28,0.55));
   scene.add(new T.AmbientLight(0xffffff,0.55));
   const moon=new T.DirectionalLight(0xdfe6ff,0.55); moon.position.set(-30,80,60); scene.add(moon);
+  const key=new T.DirectionalLight(0xfff1dc,0.55); key.position.set(20,40,80); scene.add(key);
   ANDARES.forEach((_,i)=>buildFloor(i));
   buildShell();
   built=true;
 }
 
 // ------------------------------------------------------------------ robôs
+function glossy(c){ return new T.MeshPhongMaterial({color:c,shininess:90,specular:0x666666}); }
 function robotMesh(color,dark){
-  const g=new T.Group(), mc=lambert(color), md=lambert(dark), mk=lambert('#14161d');
-  const legs=[], arms=[];
-  for(const sx of [-0.16,0.16]){ const p=new T.Group(); p.position.set(sx,0.55,0); const l=new T.Mesh(new T.CylinderGeometry(0.11,0.12,0.55,8),md); l.position.y=-0.27; p.add(l);
-    const f=new T.Mesh(new T.BoxGeometry(0.22,0.1,0.32),mk); f.position.set(0,-0.55,0.05); p.add(f); g.add(p); legs.push(p); }
-  const body=new T.Mesh(new T.CylinderGeometry(0.34,0.3,0.65,12),mc); body.position.y=0.9; g.add(body);
-  const chest=new T.Mesh(new T.BoxGeometry(0.28,0.16,0.05),basic('#5ee1ff')); chest.position.set(0,0.98,0.32); g.add(chest);
-  for(const sx of [-0.45,0.45]){ const p=new T.Group(); p.position.set(sx,1.15,0); const a=new T.Mesh(new T.CylinderGeometry(0.08,0.08,0.5,8),md); a.position.y=-0.25; p.add(a); g.add(p); arms.push(p); }
-  const head=new T.Mesh(new T.SphereGeometry(0.36,16,12),mc); head.position.y=1.5; g.add(head);
-  const visor=new T.Mesh(new T.SphereGeometry(0.3,16,10,Math.PI/2-Math.PI/2.6,Math.PI/1.3,Math.PI/3.2,Math.PI/2.6),mk); visor.position.set(0,1.5,0.08); g.add(visor);
-  const eyeMat=basic('#a6ecff');
-  for(const sx of [-0.1,0.1]){ const e=new T.Mesh(new T.SphereGeometry(0.05,8,6),eyeMat); e.position.set(sx,1.53,0.355); g.add(e); }
-  const ant=new T.Mesh(new T.CylinderGeometry(0.02,0.02,0.25,6),mk); ant.position.y=1.95; g.add(ant);
-  const tipMat=basic('#ffcc4d'); const tip=new T.Mesh(new T.SphereGeometry(0.06,8,6),tipMat); tip.position.y=2.1; g.add(tip);
-  const crown=new T.Mesh(new T.CylinderGeometry(0.22,0.26,0.16,8,1,true),basic('#ffcc4d')); crown.position.y=1.86; crown.visible=false; g.add(crown);
-  const ring=new T.Mesh(new T.RingGeometry(0.45,0.6,24),basic('#ffcc4d',{side:T.DoubleSide})); ring.rotation.x=-Math.PI/2; ring.position.y=0.03; ring.visible=false; g.add(ring);
+  const g=new T.Group(), mc=glossy(color), md=glossy(dark), mk=new T.MeshPhongMaterial({color:'#0d0f16',shininess:120,specular:0x8899bb});
+  const white=glossy('#f2f3f7'), legs=[], arms=[];
+  const shadow=new T.Mesh(new T.CircleGeometry(0.42,20),new T.MeshBasicMaterial({color:'#000',transparent:true,opacity:0.25,depthWrite:false}));
+  shadow.rotation.x=-Math.PI/2; shadow.position.y=0.02; g.add(shadow);
+  for(const sx of [-0.15,0.15]){ const p=new T.Group(); p.position.set(sx,0.42,0);
+    const l=new T.Mesh(new T.CylinderGeometry(0.075,0.085,0.32,10),md); l.position.y=-0.16; p.add(l);
+    const f=new T.Mesh(new T.SphereGeometry(0.13,12,8),mc); f.scale.set(1,0.55,1.35); f.position.set(0,-0.36,0.04); p.add(f);
+    g.add(p); legs.push(p); }
+  const body=new T.Mesh(new T.SphereGeometry(0.36,24,16),mc); body.scale.set(1,1.12,0.92); body.position.y=0.8; g.add(body);
+  const belly=new T.Mesh(new T.SphereGeometry(0.24,20,14),white); belly.scale.set(1,1.05,0.5); belly.position.set(0,0.76,0.22); g.add(belly);
+  const chest=new T.Mesh(new T.CircleGeometry(0.06,16),basic('#5ee1ff')); chest.position.set(0,0.88,0.345); g.add(chest);
+  for(const sx of [-0.4,0.4]){ const p=new T.Group(); p.position.set(sx,1.0,0);
+    const a=new T.Mesh(new T.CylinderGeometry(0.06,0.065,0.36,10),md); a.position.y=-0.18; p.add(a);
+    const h=new T.Mesh(new T.SphereGeometry(0.09,12,8),white); h.position.y=-0.39; p.add(h);
+    p.rotation.z=sx>0?-0.18:0.18; g.add(p); arms.push(p); }
+  const neck=new T.Mesh(new T.CylinderGeometry(0.1,0.12,0.12,10),md); neck.position.y=1.17; g.add(neck);
+  const head=new T.Group(); head.position.y=1.55; g.add(head);
+  const skull=new T.Mesh(new T.SphereGeometry(0.47,28,20),mc); skull.scale.set(1.12,0.95,1); head.add(skull);
+  const face=new T.Mesh(new T.SphereGeometry(0.455,28,18,Math.PI/2-1.0,2.0,Math.PI/2-0.62,1.18),mk); face.scale.set(1.12,0.95,1.02); face.position.z=0.02; head.add(face);
+  const eyeMat=basic('#7ff3ff');
+  for(const sx of [-0.17,0.17]){ const e=new T.Mesh(new T.SphereGeometry(0.085,16,12),eyeMat); e.scale.set(0.9,1.35,0.45); e.position.set(sx,0.03,0.445); head.add(e);
+    const sh=new T.Mesh(new T.SphereGeometry(0.025,8,6),basic('#ffffff')); sh.position.set(sx+0.03,0.09,0.48); head.add(sh); }
+  for(const sx of [-0.54,0.54]){ const ear=new T.Mesh(new T.CylinderGeometry(0.12,0.12,0.1,16),md); ear.rotation.z=Math.PI/2; ear.position.set(sx,0,0); head.add(ear); }
+  const ant=new T.Mesh(new T.CylinderGeometry(0.018,0.018,0.26,6),mk); ant.position.y=0.55; head.add(ant);
+  const tipMat=basic('#3ddc97'); const tip=new T.Mesh(new T.SphereGeometry(0.07,12,8),tipMat); tip.position.y=0.7; head.add(tip);
+  const crown=new T.Mesh(new T.CylinderGeometry(0.2,0.25,0.18,8,1,true),new T.MeshPhongMaterial({color:'#ffcc4d',shininess:120,side:T.DoubleSide})); crown.position.y=0.52; crown.visible=false; head.add(crown);
+  const ring=new T.Mesh(new T.RingGeometry(0.5,0.64,28),basic('#ffcc4d',{side:T.DoubleSide})); ring.rotation.x=-Math.PI/2; ring.position.y=0.03; ring.visible=false; g.add(ring);
   g.traverse(o=>{ if(o.isMesh) o.userData.robot=g; });
-  g.scale.setScalar(0.95);
-  return {g,legs,arms,eyeMat,chest,crown,ring,tipMat};
+  return {g,legs,arms,eyeMat,chest,crown,ring,tipMat,head,body};
 }
-function andarDe(b){
-  if(b.training) return 2;
-  if(b.pos) return 3+b.floor;
-  if(b.block&&REST.has(b.block)) return 11;
-  if(b.block&&WAIT.has(b.block)) return 1;
-  return 3+b.floor;
-}
+function andarDe(b){ return b.training?2:3+b.floor; }
 function areaPonto(i){
   const t=ANDARES[i].tipo;
   if(t==='terraco') return [rnd(-6,10),rnd(-0.2,4.3)];
@@ -267,23 +286,29 @@ function areaPonto(i){
 function newRobot(b){
   const dp=H.DEPTS[b.dept]||H.DEPTS.trend, r=robotMesh(dp.color,dp.dark);
   const i=andarDe(b), [x,z]=areaPonto(i);
-  r.g.position.set(x,yOf(i)+0.17,z); scene.add(r.g);
+  r.g.position.set(x,yOf(i)+0.17,z); scene.add(r.g); r.g.rotation.y=0;
   const tag=document.createElement('button'); tag.type='button'; tag.className='tag3d'; tag.addEventListener('click',()=>opts.onSelect&&opts.onSelect(b.id));
   overlay.appendChild(tag);
-  const o={id:b.id,d:b,floor:b.floor,m:r,andar:i,target:i,x,z,tx:x,tz:z,wait:rnd(0,3),state:'walk',desk:null,phase:Math.random()*6,bubble:null,bubbleT:0,tag,mood:'idle',moodT:0};
-  robots.set(b.id,o); return o;
+  const o={id:b.id,d:b,floor:b.floor,m:r,andar:i,target:i,x,z,tx:x,tz:z,wait:0,state:'walk',desk:null,phase:Math.random()*6,bubble:null,bubbleT:0,tag,mood:'idle',moodT:0};
+  robots.set(b.id,o); chooseSpot(o);
+  const dk=o.desk; if(dk){ o.x=dk.x; o.z=dk.z; o.state='idle'; }   // começa já sentado na sua mesa
+  return o;
 }
-function freeDesk(i,o){ const ds=desks[i]; if(!ds) return null; const free=ds.filter(d=>!d.occ||d.occ===o); return free.length?free[Math.floor(Math.random()*free.length)]:null; }
-function releaseDesk(o){ if(o.desk){ o.desk.occ=null; drawMonitor(o.desk,null); o.desk=null; } }
+function freeDesk(i,o){
+  const ds=desks[i]; if(!ds) return null;
+  const pref=ds[(o.id-1)%ds.length];           // cada bot tem a sua mesa preferida (sempre a mesma)
+  if(!pref.occ||pref.occ===o) return pref;
+  return ds.find(d=>!d.occ)||null;
+}
+function releaseDesk(o){ if(o.desk){ o.desk.occ=null; drawMonitor(o.desk,null); deskPlate(o.desk,null); o.desk=null; } }
 function chooseSpot(o){
-  const i=o.andar, b=o.d;
-  const wantsDesk=(b.pos&&ANDARES[i].tipo==='cargo')||(b.training&&i===2&&Math.random()<.75);
-  if(wantsDesk){ const dk=o.desk||freeDesk(i,o); if(dk){ dk.occ=o; o.desk=dk; o.tx=dk.x; o.tz=-1.85; o.seatGoal=true; drawMonitor(dk,b); return; } }
+  const i=o.andar, dk=o.desk&&desks[i]&&desks[i].includes(o.desk)?o.desk:freeDesk(i,o);
+  if(dk){ dk.occ=o; o.desk=dk; o.tx=dk.x; o.tz=dk.z; o.seatGoal=true; drawMonitor(dk,o.d); deskPlate(dk,o.d); return; }
   releaseDesk(o); o.seatGoal=false; [o.tx,o.tz]=areaPonto(i);
 }
 function goTo(o,target){
-  if(target===o.andar||o.state==='lift'||o.state==='toLift'){ o.target=target; if(o.state!=='lift'&&o.state!=='toLift') chooseSpot(o); return; }
-  releaseDesk(o); o.target=target; o.state='toLift'; o.tx=DOOR_X; o.tz=0;
+  if(target===o.andar||o.state==='lift'||o.state==='toLift'){ o.target=target; if(o.state!=='lift'&&o.state!=='toLift'){ chooseSpot(o); o.state='walk'; } return; }
+  releaseDesk(o); o.target=target; o.state='toAisle'; o.tx=o.x; o.tz=AISLE_Z;
 }
 function bubble(o,text,color){ o.bubble={text,color}; o.bubbleT=3.5; }
 
@@ -307,8 +332,8 @@ function sync(st){
       if(old.training&&!b.training) bubble(o,'FORMADO!','#3ddc97');
     }
     const alvo=andarDe(b);
-    if(alvo!==o.target||(b.pos&&!o.seatGoal&&o.state==='idle')||(!b.pos&&o.seatGoal&&ANDARES[o.andar].tipo==='cargo')) goTo(o,alvo);
-    if(o.desk&&(b.pos||b.training)) drawMonitor(o.desk,b);
+    if(alvo!==o.target) goTo(o,alvo);
+    if(o.desk){ drawMonitor(o.desk,b); if(!old||old.name!==b.name) deskPlate(o.desk,b); }
   }
   for(const [id,o] of robots) if(!seen.has(id)){ releaseDesk(o); scene.remove(o.m.g); o.tag.remove(); robots.delete(id); }
   drawScreens(); updateList();
@@ -332,10 +357,15 @@ function drawMonitor(dk,b){
       cv.forEach((v,k)=>k?c.lineTo(X(k),Y(v)):c.moveTo(X(k),Y(v))); if(cv.length===1){ c.arc(X(0),Y(cv[0]),3,0,7); } c.stroke(); c.lineWidth=1;
       c.font=`600 16px ${M}`; c.textAlign='right'; c.fillStyle=last>=0?'#3ddc97':'#ff6b7a'; c.fillText(`nota ${last>=0?'+':''}${last.toFixed(2)}`,246,24);
     } else { c.font=`500 16px ${F}`; c.fillStyle='#9097bb'; c.fillText('lendo os gráficos antigos…',10,80); }
+  } else if(b){
+    const sym=(b.coins&&b.coins.find(s=>S.panel&&S.panel[s]))||MAINS.find(s=>S.panel&&S.panel[s]);
+    if(sym){ const arr=S.panel[sym]; drawCandles(c,8,34,240,100,arr.slice(-24));
+      c.font=`700 20px ${F}`; c.fillStyle='#e8eaf6'; c.textAlign='left'; c.fillText(`${H.base(sym)}/USDT`,10,24);
+      c.textAlign='right'; c.fillStyle='#9097bb'; c.font=`600 16px ${F}`; c.fillText(b.block?'aguardando':'analisando',246,24); }
   }
   dk.mon.tex.needsUpdate=true;
 }
-function panelSym(slot){ const ks=S&&S.panel?Object.keys(S.panel):[]; return ks.length?ks[(slot*3+panelRot)%ks.length]:null; }
+function panelSym(slot,andar){ if(!S||!S.panel) return null; const ks=MAINS.filter(m=>S.panel[m]); const all=ks.length?ks:Object.keys(S.panel); return all.length?all[((andar||0)*3+slot)%all.length]:null; }
 function drawScreens(){
   if(!S) return;
   for(const s of chartScreens){
@@ -360,7 +390,7 @@ function drawScreens(){
       c.fillStyle='#9097bb'; c.fillText(`formados: ▲ ${comp} compra · ▼ ${vend} venda`,18,h-20);
       s.tex.needsUpdate=true; continue;
     }
-    const sym=panelSym(s.slot); if(!sym) continue;
+    const sym=panelSym(s.slot,s.andar); if(!sym) continue;
     const arr=S.panel[sym], last=arr[arr.length-1][3], r=S.radar.find(x=>x.s===sym), ch=r?r.chg:0;
     c.font=`700 ${Math.round(h*0.1)}px ${F}`; c.fillStyle='#e8eaf6'; c.textAlign='left'; c.fillText(`${H.base(sym)}/USDT · 5m`,16,h*0.13);
     c.textAlign='right'; c.fillStyle=ch>=0?'#3ddc97':'#ff6b7a'; c.fillText(`$${H.fmtP(last)}  ${ch>=0?'+':''}${ch.toFixed(2)}%`,w-16,h*0.13);
@@ -425,30 +455,38 @@ function step(o,dt){
   if(o.moodT>0){ o.moodT-=dt; if(o.moodT<=0) o.mood='idle'; }
   let moving=false;
   const walk=(tx,tz)=>{ const dx=tx-o.x, dz=tz-o.z, d=Math.hypot(dx,dz); if(d<0.05) return true;
-    const s=Math.min(d,2.6*dt); o.x+=dx/d*s; o.z+=dz/d*s; r.g.rotation.y=Math.atan2(dx,dz); moving=true; return false; };
-  if(o.state==='walk'){ if(walk(o.tx,o.tz)){ o.state='idle'; o.wait=rnd(2,6); } }
-  else if(o.state==='idle'){
-    if(o.seatGoal){ r.g.rotation.y=0; }
-    else { o.wait-=dt; if(o.wait<=0){ chooseSpot(o); o.state='walk'; } }
+    const s=Math.min(d,2.4*dt); o.x+=dx/d*s; o.z+=dz/d*s; r.g.rotation.y=Math.atan2(dx,dz); moving=true; return false; };
+  if(o.state==='walk'){
+    // vai pelo corredor e entra na sua mesa por trás
+    if(o.seatGoal&&Math.abs(o.x-o.tx)>0.1&&o.z>o.tz+0.5&&o.z<AISLE_Z-0.05){ walk(o.x,AISLE_Z); }
+    else if(o.seatGoal&&Math.abs(o.x-o.tx)>0.1){ walk(o.tx,AISLE_Z); }
+    else if(walk(o.tx,o.tz)){ o.state='idle'; }
   }
+  else if(o.state==='idle'){ r.g.rotation.y+=(0-r.g.rotation.y)*Math.min(1,dt*6); }
+  else if(o.state==='toAisle'){ if(walk(o.x,AISLE_Z)){ o.state='toLift'; o.tx=DOOR_X; o.tz=AISLE_Z; } }
   else if(o.state==='toLift'){ if(walk(o.tx,o.tz)){ o.state='lift'; o.x=LIFT_X; o.z=0; r.g.rotation.y=0; } }
   else if(o.state==='lift'){
     const ty=yOf(o.target)+0.17, cy=r.g.position.y, d=ty-cy;
-    if(Math.abs(d)<0.05){ r.g.position.y=ty; o.andar=o.target; o.x=DOOR_X; chooseSpot(o); o.state='walk'; }
+    if(Math.abs(d)<0.05){ r.g.position.y=ty; o.andar=o.target; o.x=DOOR_X; o.z=AISLE_Z; chooseSpot(o); o.state='walk'; }
     else r.g.position.y=cy+Math.sign(d)*Math.min(Math.abs(d),7*dt);
   }
   if(o.state!=='lift') r.g.position.y=yOf(o.andar)+0.17;
   r.g.position.x=o.x; r.g.position.z=o.z;
-  const sw=moving?Math.sin(o.phase)*0.55:0;
+  const sw=moving?Math.sin(o.phase)*0.6:0;
   r.legs[0].rotation.x=sw; r.legs[1].rotation.x=-sw;
-  const typing=o.state==='idle'&&o.seatGoal&&o.d.pos;
-  r.arms[0].rotation.x=moving?-sw:typing?-1.1+Math.sin(o.phase*1.7)*0.12:0;
-  r.arms[1].rotation.x=moving?sw:typing?-1.1+Math.cos(o.phase*1.9)*0.12:0;
-  r.g.children[2].position.y=0.9+(moving?Math.abs(Math.sin(o.phase))*0.04:0);
-  r.eyeMat.color.set(o.d.pos?'#ffcc4d':o.mood==='win'?'#3ddc97':o.mood==='loss'?'#ff6b7a':o.d.training?'#8fb6ff':'#a6ecff');
+  const seated=o.state==='idle'&&o.seatGoal, busy=seated&&(o.d.pos||o.d.training);
+  r.arms[0].rotation.x=moving?-sw:busy?-1.0+Math.sin(o.phase*1.7)*0.12:seated?-0.5:0;
+  r.arms[1].rotation.x=moving?sw:busy?-1.0+Math.cos(o.phase*1.9)*0.12:seated?-0.5:0;
+  // respiração e cabeça viva, estilo animação
+  r.body.scale.y=1.12+Math.sin(o.phase*0.35)*0.015;
+  r.head.rotation.y=moving?0:Math.sin(o.phase*0.18+o.id)*0.25;
+  r.head.rotation.x=busy?0.18:0;
+  r.head.position.y=1.55+(moving?Math.abs(Math.sin(o.phase))*0.05:0);
+  r.eyeMat.color.set(o.d.pos?'#ffcc4d':o.mood==='win'?'#3ddc97':o.mood==='loss'?'#ff6b7a':o.d.training?'#8fb6ff':'#7ff3ff');
   r.tipMat.color.set((o.d.lado||'long')==='short'?'#ff6b7a':'#3ddc97');
   r.ring.visible=o.id===selId;
 }
+const br=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2).replace('.',',');
 let tmp=null;  // vetor reaproveitado (criado no init, quando o three.js já carregou)
 function placeTags(){
   const w=el.clientWidth, h=el.clientHeight, cam=camera.position;
@@ -462,8 +500,9 @@ function placeTags(){
     const b=o.d, p=b.pos;
     let val, cls;
     if(o.bubbleT>0){ val=o.bubble.text; cls='bub'; o.tag.style.setProperty('--bc',o.bubble.color); }
-    else if(p){ val=`${p.lado==='short'?'▼':'▲'} ${H.base(p.s)} ${H.money(p.upnl)}`; cls=p.upnl>=0?'up':'down'; }
-    else { val=H.money(b.pnl).replace('$',''); cls=b.pnl>0?'up':b.pnl<0?'down':''; }
+    else if(p){ val=`${p.lado==='short'?'▼':'▲'} ${H.base(p.s)} ${br(p.upnl)}`; cls=p.upnl>=0?'up':'down'; }
+    else if(b.training){ val=`estudando · ${b.sessoes||0}`; cls='study'; }
+    else { val=br(b.pnl); cls=b.pnl>0?'up':b.pnl<0?'down':''; }
     const html=`<b>${b.name}</b> <span class="${cls}">${val}</span>`;
     if(o.tag._h!==html){ o.tag.innerHTML=html; o.tag._h=html; }
     o.tag.classList.toggle('sel',o.id===selId);
