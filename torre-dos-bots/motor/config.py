@@ -153,3 +153,8 @@ DEMO_MAX_ENTRADA_PCT = 5.0      # nenhuma entrada usa mais que 5% do saldo (cerc
 # ---------------- Operações no formato de Futuros (long e short, para todos os bots)
 FEE_FUT = 0.0005                # taxa de Futuros por lado (0,05%), usada em todas as operações
 NOTICIAS_A_CADA = 5 * 60        # notícias do mercado na TV a cada 5 minutos
+
+# ---------------- Operar e aprender ao vivo
+TODAS_MOEDAS_DEPTO = True       # formados analisam todas as moedas do departamento (especialidade primeiro)
+MAX_MOEDAS_BOT = 30             # limite de moedas analisadas por bot a cada candle
+APRENDE_MIN_OPS = 5             # operações ao vivo numa moeda para o bot tirar conclusão sobre ela

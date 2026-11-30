@@ -149,11 +149,25 @@ class Empresa:
     def spreads(self):
         return {r["s"]: r["spr"] for r in self.s["radar"]}
 
+    def pool_depto(self, dept):
+        if dept == "meme":
+            return list(self.s["memes"])
+        if dept == "hunt":
+            return list(self.s["novas"]) or list(self.s["majors"])
+        return list(self.s["majors"])
+
     def universe(self, bot):
-        """Moedas em que o bot foi aprovado na entrevista e que o radar ainda aprova."""
+        """Moedas que o bot analisa: a especialidade primeiro e, para os formados, também as outras
+        moedas do departamento (menos as que ele aprendeu ao vivo que não dão certo para ele)."""
         ok = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"])
-        moedas = (bot.get("coins_estudo") or []) if bot.get("training") else bot["coins"]
-        return [s for s in moedas if s in ok]
+        if bot.get("training"):
+            return [s for s in (bot.get("coins_estudo") or []) if s in ok]
+        esp = [s for s in bot["coins"] if s in ok]
+        if not config.TODAS_MOEDAS_DEPTO:
+            return esp
+        evita = set(bot.get("evita", []))
+        resto = [s for s in self.pool_depto(bot["dept"]) if s in ok and s not in esp and s not in evita]
+        return (esp + resto)[: config.MAX_MOEDAS_BOT]
 
     # ------------------------------------------------------------ entrevistas
     def refresh_radar(self):
@@ -327,7 +341,10 @@ class Empresa:
                 b["learned"] = b["learned"][-10:]
             esp = ", ".join(rel["moedas"]) or "nenhuma ainda"
             if rel["formado"]:
-                b["coins"] = moedas
+                # especialidade = moedas do estudo + as que ele provou ao vivo, menos as que ele evita
+                vivas = [m for m, r in b.get("aovivo", {}).items() if r["n"] >= config.APRENDE_MIN_OPS and r["pnl"] > 0]
+                evita = set(b.get("evita", []))
+                b["coins"] = [m for m in dict.fromkeys(vivas + moedas) if m not in evita][:6] or moedas
                 b["review_at"] = now() + config.REVIEW_EVERY
                 if b["training"]:
                     b["training"], b["formado"] = False, True
@@ -382,7 +399,10 @@ class Empresa:
             return
         if not b["training"]:
             syms = [x for x in syms if self.clima_ok(b, x)]
-        random.shuffle(syms)
+        esp = [x for x in syms if x in b.get("coins", [])]
+        resto = [x for x in syms if x not in esp]
+        random.shuffle(resto)
+        syms = esp + resto
         olhadas = []
         for s in syms:
             try:
@@ -400,6 +420,25 @@ class Empresa:
                     self.enter(b, s, ld)
                     return
         self.registra_analise(b, tf, olhadas, None)
+
+    def aprende_ao_vivo(self, b, sym, net):
+        """Cada operação fechada ensina o bot: moeda boa entra na especialidade, moeda ruim ele evita."""
+        av = b.setdefault("aovivo", {})
+        r = av.setdefault(sym, {"n": 0, "pnl": 0.0, "w": 0})
+        r["n"] += 1; r["pnl"] = round(r["pnl"] + net, 4); r["w"] += net > 0
+        if r["n"] < config.APRENDE_MIN_OPS:
+            return
+        nome = sym[:-4]
+        if r["pnl"] > 0 and sym not in b["coins"]:
+            b["coins"] = (b["coins"] + [sym])[-6:]
+            if sym in b.get("evita", []):
+                b["evita"].remove(sym)
+            self.log(f"{b['name']} aprendeu ao vivo que vai bem em {nome} ({r['n']} op., {money(r['pnl'])}) e passou a se especializar nela", "promo")
+        elif r["pnl"] < 0 and sym not in b.setdefault("evita", []):
+            b["evita"].append(sym)
+            if sym in b["coins"] and len(b["coins"]) > 1:
+                b["coins"].remove(sym)
+            self.log(f"{b['name']} aprendeu ao vivo que não vai bem em {nome} ({r['n']} op., {money(r['pnl'])}) e parou de operar essa moeda", "demo")
 
     def registra_analise(self, b, tf, moedas, sinal):
         """Guarda a última análise do bot (para o painel) e conta as análises da empresa."""
@@ -517,6 +556,7 @@ class Empresa:
             self.s["trades"] = self.s["trades"][-300:]
             self.log(f"{b['name']} (estágio) fechou {p['s'][:-4]} por {why}: {money(net)}", "promo" if net > 0 else "fire")
             return
+        self.aprende_ao_vivo(b, p["s"], net)
         b["total"] += 1; b["floor_trades"] += 1
         b["pnl"] += net; b["peak"] = max(b["peak"], b["pnl"]); b["max_dd"] = max(b["max_dd"], b["peak"] - b["pnl"])
         b["hist"].append(rec); b["hist"] = b["hist"][-60:]
@@ -715,7 +755,9 @@ class Empresa:
                         | {"estagio": b.get("estagio", [])[-8:], "estagio_pnl": round(sum(t["pnl"] for t in b.get("estagio", [])), 4),
                            "estagio_n": len(b.get("estagio", []))}
                         | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
-                           "rest_until": b["rest_until"], "trades_today": b["trades_today"], "analise": b.get("analise"), "learned": b.get("learned", [])[-3:],
+                           "rest_until": b["rest_until"], "trades_today": b["trades_today"], "analise": b.get("analise"),
+                           "aovivo": dict(sorted(b.get("aovivo", {}).items(), key=lambda kv: -kv[1]["pnl"])[:12]),
+                           "evita": b.get("evita", []), "learned": b.get("learned", [])[-3:],
                            "formado": b.get("formado", False), "sessoes": b.get("sessoes", 0), "curva": b.get("curva", []),
                            "estudo": b.get("estudo"), "next_study": b.get("next_study", 0),
                            "paused_until": b["pause_until"]})

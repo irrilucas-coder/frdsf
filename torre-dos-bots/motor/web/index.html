@@ -533,6 +533,9 @@ function renderCard(){
       <p style="font-family:var(--f-mono);font-size:12.5px">Treino: ${es.treino.n} op. · acerto ${pctTxt(es.treino.wr)} · PF ${es.treino.pf.toFixed(2)} · ${money(es.treino.pnl)}<br>Prova final: ${es.prova.n} op. · acerto ${pctTxt(es.prova.wr)} · PF ${es.prova.pf.toFixed(2)} · ${money(es.prova.pnl)}</p>
       <p><b>Especialidade:</b> ${esc(es.moedas.join(', ')||'ainda procurando')}</p>
       <small>Análise por moeda: ${pm}</small><br><small>Por clima: ${pc||'sem operações no histórico'}</small>
+      ${b.aovivo&&Object.keys(b.aovivo).length?`<p style="margin-top:8px"><b>Aprendizado ao vivo, por moeda</b> <small>(operações em demo depois de formado)</small></p>`+
+        Object.entries(b.aovivo).map(([m,r])=>`<small>${esc(m.replace(/USDT$/,''))}: ${r.n} op. · acerto ${Math.round(r.w/r.n*100)}% · <span class="${r.pnl>=0?'up':'down'}">${money(r.pnl)}</span>${(b.coins||[]).includes(m)?' · especialidade':''}</small>`).join('<br>')+
+        ((b.evita||[]).length?`<br><small style="color:var(--down)">Evitando: ${esc(b.evita.map(x=>x.replace(/USDT$/,'')).join(', '))}</small>`:''):''}
       ${b.estagio_n?`<p style="margin-top:8px"><b>Estágio prático (ao vivo, demo):</b> ${b.estagio_n} op. · <span class="${b.estagio_pnl>=0?'up':'down'}">${money(b.estagio_pnl)}</span></p>`+
         b.estagio.slice().reverse().map(t=>`<small>${hhmm(t.ts)} · ${t.lado==='short'?'▼':'▲'} ${base(t.s)} · ${esc(t.why)} · <span class="${t.pnl>0?'up':'down'}">${money(t.pnl)}</span></small>`).join('<br>'):''}
       ${(es.amostra||[]).length?`<p style="margin-top:8px"><b>Operações da prova final</b> <small>(simuladas no gráfico real do passado, com taxas)</small></p>`+
