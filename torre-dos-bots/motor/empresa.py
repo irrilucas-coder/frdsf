@@ -662,7 +662,7 @@ class Empresa:
                 self.close(b, sair, "moeda única (BTC)", p)
             elif net >= config.LUCRO_MIN_USD:
                 self.close(b, sair, "lucro", p)
-            elif p.get("alav", 1) > 1 and net <= -0.9 * p.get("margem", p["amount"]):
+            elif p.get("alav", 1) > 1 and net <= -1.0 * p.get("margem", p["amount"]):
                 self.close(b, sair, "liquidação", p)  # a corretora fecha se a perda engolir a margem
             return
         try:
@@ -695,7 +695,7 @@ class Empresa:
         sair = bid if lado == "long" else ask  # preço para encerrar agora
         if exit_px is None and sair and p.get("alav", 1) > 1:
             # liquidação: com alavancagem, se a perda chegar perto da margem a corretora fecha a posição
-            if resultado(lado, p["entry"], sair, p["amount"], 0) <= -0.9 * p.get("margem", p["amount"]):
+            if resultado(lado, p["entry"], sair, p["amount"], 0) <= -1.0 * p.get("margem", p["amount"]):
                 exit_px, why = sair, "liquidação"
         if exit_px is None and sair and config.MOEDA_UNICA and s != config.MOEDA_UNICA:
             exit_px, why = sair * (1 - v * config.SLIPPAGE), "moeda única (BTC)"  # sobra de antes da mudança
@@ -976,7 +976,7 @@ class Empresa:
                     v = 1 if lado == "long" else -1
                     f = config.LUCRO_MIN_USD / p["amount"] + 2 * config.FEE_FUT
                     ops[-1]["tp"] = p["entry"] * (1 + v * f)
-                    ops[-1]["sl"] = (p["entry"] * (1 - v * (0.9 * p.get("margem", p["amount"]) / p["amount"] - 2 * config.FEE_FUT))
+                    ops[-1]["sl"] = (p["entry"] * (1 - v * (1.0 * p.get("margem", p["amount"]) / p["amount"] - 2 * config.FEE_FUT))
                                      if p.get("alav", 1) > 1 else 0)
             pos = None
             if ops:  # "pos" resume todas: a primeira operação, com o resultado parcial somado de todas
