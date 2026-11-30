@@ -743,7 +743,7 @@ class Empresa:
 VERSAO = 6
 
 
-LADO = {"long": "compra", "short": "venda"}
+LADO = {"long": "compra", "short": "venda", "ambos": "long e short"}
 NOMES = ["Diana", "Jano", "Apolo", "Vega", "Órion", "Ceres", "Vesta", "Atlas", "Lyra", "Febo", "Juno", "Marte",
          "Netuno", "Aurora", "Sírius", "Hera", "Plutão", "Mercúrio", "Saturno", "Vênus", "Electra", "Castor",
          "Pólux", "Altair"]
