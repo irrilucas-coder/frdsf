@@ -224,3 +224,8 @@ COMITE = True
 COMITE_TOP = 5                  # avalia as 5 melhores oportunidades do ciclo (da melhor para a pior)
 HOLD_MAX = 3 * 3600             # operação do comitê fica no máximo 3 h (se não bateu stop nem alvo, sai)
 MODO_APRENDIZADO = True         # demo: entra mesmo com Contra/Risco contra (aprende com o resultado real); travas duras continuam
+
+# ---------------- Relatório diário no GitHub (para a análise automática das 6h30)
+GITHUB_REPO = "irrilucas-coder/frdsf"
+GITHUB_RAMO_RELATORIOS = "relatorios"
+RELATORIO_DIARIO_HORA = (6, 15)  # hora do servidor (Brasília)

@@ -21,6 +21,7 @@ import comite
 import funding
 import mestre
 import relatorio
+import relatorio_diario
 import treino
 from indicadores import ema
 from simulador import preco_breakeven, resultado
@@ -1232,6 +1233,16 @@ class Empresa:
         if not hasattr(self, "relatorio"):
             self.relatorio = relatorio.Relatorio(self)
         self.relatorio.talvez_enviar()  # resumo de hora em hora no celular (app ntfy)
+        if not hasattr(self, "rel_diario"):
+            self.rel_diario = relatorio_diario.RelatorioDiario(self)
+        if not getattr(self, "_rel_diario_rodando", False):  # envio diário para o GitHub (em paralelo)
+            def _rd():
+                try:
+                    self.rel_diario.talvez_enviar()
+                finally:
+                    self._rel_diario_rodando = False
+            self._rel_diario_rodando = True
+            threading.Thread(target=_rd, daemon=True, name="relatorio-diario").start()
         if not hasattr(self, "funding"):
             self.funding = funding.Funding(self)
         if not getattr(self, "_funding_rodando", False):  # lê as taxas em paralelo (internet não atrasa os robôs)
@@ -1412,6 +1423,7 @@ class Empresa:
                 "pesos_analise": self.s.get("pesos_analise", {}), "ultima_entrada": self.s.get("ultima_entrada", 0),
                 "funding": self.funding.info() if hasattr(self, "funding") else None,
                 "comite": self.s.get("comite"), "auditoria": self.s.get("auditoria"),
+                "relatorio_diario": getattr(getattr(self, "rel_diario", None), "status", None),
                 "diag": self.s.get("diag"), "bloqueios": self.s.get("bloqueios", {}), "regras_log": self.s.get("regras_log", [])[-10:],
                 "mercado": binance.MERCADO,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
