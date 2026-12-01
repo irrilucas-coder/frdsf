@@ -68,7 +68,9 @@ def resumo(emp):
         nome = "Laboratório" if b.get("training") else config.FLOORS[b["floor"]][1]
         andares[nome] = andares.get(nome, 0) + 1
     linhas = [
-        f"Saldo demo: ${cart['saldo']:.2f} (início ${cart['inicial']:.0f}) · em aberto {money(aberto)}",
+        f"Saldo AO VIVO: ${cart['saldo'] + aberto:.2f} ({money(cart['saldo'] + aberto - cart['inicial'])} desde o início de ${cart['inicial']:.0f})",
+        f"Em aberto (operações rodando): {money(aberto)}" + ("  ⚠ ATENÇÃO" if aberto <= -0.25 * cart['inicial'] else ""),
+        f"Já realizado (operações fechadas): ${cart['saldo']:.2f}",
         f"Última hora: {len(hora)} operações fechadas, {wins} no lucro, resultado {money(ganhos)}",
         f"Abertas agora: {ops} · saldo livre ${cart['livre']:.2f}",
         f"Robôs: {formados} formados, {len(bots) - formados} em treinamento",
@@ -79,7 +81,8 @@ def resumo(emp):
     ]
     if cart.get("rodada", 1) > 1:
         linhas.append(f"Banca já reiniciou: rodada {cart['rodada']}")
-    titulo = f"Walker Jhol: saldo ${cart['saldo']:.2f} ({money(cart['saldo'] - cart['inicial'])})"
+    vivo = cart["saldo"] + aberto
+    titulo = f"Walker Jhol: ${vivo:.2f} ao vivo ({money(vivo - cart['inicial'])}) · aberto {money(aberto)}"
     return titulo, "\n".join(linhas), ganhos
 
 
@@ -100,7 +103,8 @@ class Relatorio:
         self.emp.s["relatorio_ultimo"] = self.ultimo
         try:
             titulo, texto, ganhos = resumo(self.emp)
-            enviar(self.top, titulo, texto, tags="chart_with_upwards_trend" if ganhos >= 0 else "chart_with_downwards_trend")
+            vivo_pos = "+" in titulo.split("(")[1][:2] if "(" in titulo else ganhos >= 0
+            enviar(self.top, titulo, texto, tags="chart_with_upwards_trend" if vivo_pos else "chart_with_downwards_trend")
             self.erro = None
         except Exception as e:  # sem internet ou ntfy fora do ar: tenta na próxima hora
             self.erro = str(e)[:120]
