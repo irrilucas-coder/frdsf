@@ -203,8 +203,13 @@ th.r,td.r{text-align:right}
   <div class="ticker" id="ticker" aria-label="Preços das moedas do radar"></div>
 
   <section class="card">
-    <h2>Mestre <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· o robô mais experiente: passa de mesa em mesa, avalia todos, ensina quem erra e repassa as notícias do mercado</small></h2>
+    <h2>Master Chef <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· o robô mais experiente: passa de mesa em mesa, avalia todos, ensina quem erra e repassa as notícias do mercado</small></h2>
     <div id="mestreBox"><p class="note" style="margin:0">O Mestre começa a avaliar quando os bots tiverem operações fechadas.</p></div>
+  </section>
+
+  <section class="card" id="mesaCard" style="display:none">
+    <h2>Mesa do Master Chef <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· nenhuma entrada sem passar pelo comitê: tese, contra, dados, risco e decisão final</small></h2>
+    <div id="mesaBox"></div>
   </section>
 
   <section class="card" id="diagCard" style="display:none">
@@ -227,7 +232,7 @@ th.r,td.r{text-align:right}
     <div class="agora-grid" id="agoraGrid"></div>
   </section>
 
-  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Todos os bots operam <b>4 moedas: BTC, DOGE, PEPE e WIF</b> em futuros, comprando (long) e vendendo (short), cada um com a sua estratégia, analisando velas de 1 minuto. Cada entrada usa US$ 5 de margem: 20x no BTC (US$ 100 de posição) e 10x nas memes (US$ 50), com taxa de 0,05% em cada lado. Na demo a operação só fecha no lucro (a partir de US$ 0,50 já descontadas as taxas); a única perda possível é a liquidação, se o preço andar cerca de 5% contra no BTC ou 10% nas memes. Nenhuma ordem é enviada para a corretora: dinheiro real só quando você mandar.</p>
+  <p class="note"><b>Preços reais, dinheiro de mentira.</b> Todos os bots operam <b>4 moedas: BTC, DOGE, WIF e TRUMP</b> em futuros, comprando (long) e vendendo (short), cada um com a sua estratégia, analisando velas de 1 minuto. Cada entrada usa US$ 5 de margem: 20x no BTC (US$ 100 de posição) e 10x nas memes (US$ 50), com taxa de 0,05% em cada lado. Na demo a operação só fecha no lucro (a partir de US$ 0,50 já descontadas as taxas); a única perda possível é a liquidação, se o preço andar cerca de 5% contra no BTC ou 10% nas memes. Nenhuma ordem é enviada para a corretora: dinheiro real só quando você mandar.</p>
 
   <div class="main">
     <div class="stage">
@@ -784,6 +789,42 @@ function renderFunding(){
     ${lista?`<table><thead><tr><th>Moeda</th><th class="r">Funding</th><th class="r">Ao ano</th><th class="r">Ciclo</th><th class="r">Próximo</th></tr></thead><tbody>${lista}</tbody></table><p class="note" style="margin:6px 0 0">Fonte: ${esc(f.fonte||'')} · atualizado às ${f.lido?hhmm(f.lido):'–'}. Funding positivo: quem está vendido nos futuros recebe.</p>`:''}
     ${(f.trocas||[]).length?'<ul class="feed" style="margin-top:8px">'+f.trocas.slice().reverse().slice(0,6).map(t=>`<li><time>${hhmm(t.ts)}</time><span>${esc(t.texto)}</span></li>`).join('')+'</ul>':''}`;
 }
+function fmtPx(v){ return v==null?'–':(v>=100?v.toFixed(2):v>=1?v.toFixed(4):v.toPrecision(5)); }
+function renderMesa(){
+  const c=S.comite; if(!c) return; $('mesaCard').style.display='';
+  const au=S.auditoria||{}, pp=au.papeis||{}, nome={tese:'Tese (bot da estratégia)',contra:'Contra (advogado do diabo)',dados:'Dados (qualidade)',risco:'Risco (auditor)'};
+  const corDec={APROVADA:'up',REJEITADA:'down',AGUARDAR:''};
+  const pct=(a,b)=>b?Math.round(a/b*100)+'%':'–';
+  const audit=Object.keys(nome).filter(k=>pp[k]).map(k=>{const x=pp[k];return `<tr><td class="b">${nome[k]}</td><td class="r">${x.aprovou}</td><td class="r">${pct(x.aprovou_certo,x.aprovou)}</td><td class="r">${x.reprovou}</td><td class="r">${pct(x.reprovou_certo,x.reprovou)}</td></tr>`}).join('');
+  const abertos=[...document.querySelectorAll('#mesaBox details[open]')].map(d=>d.dataset.id);
+  const lista=(c.ultimas||[]).slice().reverse().slice(0,10).map(r=>{
+    const li=a=>a&&a.length?a.map(esc).join('; '):'nenhuma';
+    return `<details data-id="${r.id}"${abertos.includes(String(r.id))?' open':''} style="border-bottom:1px solid var(--line);padding:6px 0"><summary style="cursor:pointer"><b class="${corDec[r.decisao]}">${r.decisao}</b> · ${esc(r.ativo)} ${r.direcao} · qualidade ${Math.round(r.qualidade)} · R/R ${r.rr} · ${hhmm(r.ts)} · <span style="color:var(--muted)">${esc(r.motivo)}</span></summary>
+      <div style="font-size:12.5px;line-height:1.55;padding:6px 0 0 14px">
+      <b>ATIVO:</b> ${esc(r.ativo)} · <b>DIREÇÃO:</b> ${r.direcao} · <b>PREÇO DE REFERÊNCIA:</b> ${fmtPx(r.preco)} · <b>TIMEFRAME:</b> ${esc(r.timeframe)}<br>
+      <b>CONTEXTO:</b> ${esc(r.contexto)}<br>
+      <b>TESE DA OPERAÇÃO:</b> ${esc(r.tese)}<br>
+      <b>EVIDÊNCIAS FAVORÁVEIS:</b> ${li(r.favoraveis)}<br>
+      <b>EVIDÊNCIAS CONTRÁRIAS:</b> ${li(r.contrarias)}<br>
+      <b>PONTUAÇÃO DE QUALIDADE:</b> ${r.qualidade}/100 (análise ${r.nota_analise}/100) — não é probabilidade de lucro<br>
+      <b>ENTRADA:</b> ${fmtPx(r.entrada)} · <b>STOP LOSS:</b> ${fmtPx(r.stop)} (${r.stop_pct}%) · <b>TAKE PROFIT:</b> ${fmtPx(r.alvo)}<br>
+      <b>RISCO/RETORNO:</b> ${r.rr} (arrisca ${money(-r.risco_usd)} para ganhar ${money(r.ganho_usd)}, com taxas)<br>
+      <b>SUPORTE / RESISTÊNCIA:</b> ${fmtPx(r.suporte)} / ${fmtPx(r.resistencia)}<br>
+      <b>NÍVEL DE CONFIANÇA ESTATÍSTICA:</b> ${esc(r.confianca||'')}<br>
+      <b>AGENTES FAVORÁVEIS:</b> ${li(r.agentes_favor)} · <b>AGENTES CONTRÁRIOS:</b> ${li(r.agentes_contra)}<br>
+      <b>RESULTADO DA AUDITORIA:</b> ${esc(r.auditoria)}${(r.problemas_dados||[]).length?' · dados: '+li(r.problemas_dados):''}${(r.problemas_risco||[]).length?' · risco: '+li(r.problemas_risco):''}<br>
+      <b>DECISÃO FINAL:</b> <b class="${corDec[r.decisao]}">${r.decisao}</b> — ${esc(r.motivo)}<br>
+      <small style="color:var(--muted)">${esc(r.limites||'')}</small></div></details>`;}).join('');
+  $('mesaBox').innerHTML=`<div class="stats">
+      <div><span>Aprovadas</span><b class="up">${c.aprovadas||0}</b></div>
+      <div><span>Rejeitadas</span><b class="down">${c.rejeitadas||0}</b></div>
+      <div><span>Aguardar (2ª rodada)</span><b>${c.aguardar||0}</b></div>
+    </div>
+    ${lista||'<p class="note" style="margin:0">Nenhuma oportunidade avaliada ainda.</p>'}
+    <p style="margin:12px 0 4px"><b>Auditoria dos agentes</b> <small style="color:var(--muted)">(últimos 7 dias; rejeitadas conferidas no gráfico real 3 h depois)</small></p>
+    ${audit?`<table><thead><tr><th>Agente</th><th class="r">aprovou</th><th class="r">acertou</th><th class="r">reprovou</th><th class="r">acertou</th></tr></thead><tbody>${audit}</tbody></table>`:'<p class="note" style="margin:0">Ainda sem resultados para auditar (as rejeitadas são conferidas 3 horas depois).</p>'}
+    ${au.aprovadas?`<p class="note" style="margin:6px 0 0">Aprovadas com resultado: ${au.aprovadas.n} (${au.aprovadas.lucro} no lucro) · rejeitadas conferidas: ${au.rejeitadas.n} (${au.rejeitadas.teriam_perdido} teriam perdido). ${esc(au.nota||'')}</p>`:''}`;
+}
 function renderAvisos(){
   const r=S.relatorio; if(!r) return; $('avisosCard').style.display='';
   $('avisosBox').innerHTML=`<p style="margin:0 0 6px">1. Instale no celular o app gratuito <b>ntfy</b> (Play Store ou App Store).<br>
@@ -898,7 +939,7 @@ function renderTop(){
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora(); renderMestre(); renderAvisos(); renderDiag(); renderFunding();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora(); renderMestre(); renderAvisos(); renderDiag(); renderFunding(); renderMesa();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderMercado(){ const el=$('mercado'); if(!S||!el) return;

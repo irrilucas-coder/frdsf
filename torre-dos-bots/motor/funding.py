@@ -15,7 +15,7 @@ import urllib.request
 
 import config
 
-MOEDAS = getattr(config, "FUNDING_MOEDAS", ["BTC", "ETH", "SOL", "XRP", "DOGE", "BNB", "ADA", "PEPE", "WIF", "SUI", "LINK", "AVAX"])
+MOEDAS = getattr(config, "FUNDING_MOEDAS", ["BTC", "ETH", "SOL", "XRP", "DOGE", "BNB", "ADA", "PEPE", "WIF", "TRUMP", "SUI", "LINK", "AVAX"])
 CAPITAL = getattr(config, "FUNDING_CAPITAL", 100.0)
 ENTRA_ANUAL = getattr(config, "FUNDING_ENTRA_ANUAL", 15.0)   # só entra se o funding anualizado passar de 15%
 TAXA_SPOT = 0.001          # 0,1% por lado no spot

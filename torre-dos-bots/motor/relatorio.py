@@ -93,6 +93,18 @@ def resumo(emp):
         linhas.append(f"Regras novas aprendidas na hora: {len(regras)}")
     if cart.get("rodada", 1) > 1:
         linhas.append(f"Banca já reiniciou: rodada {cart['rodada']}")
+    av = db.consulta("SELECT decisao, COUNT(*) n FROM avaliacoes WHERE ts >= ? GROUP BY decisao", (h1,))
+    if av:
+        cont = {x["decisao"]: x["n"] for x in av}
+        linhas.append(f"Comitê Master Chef na hora: {cont.get('APROVADA', 0)} aprovadas, {cont.get('REJEITADA', 0)} rejeitadas, "
+                      f"{cont.get('AGUARDAR', 0)} em 2ª rodada")
+        mot = db.consulta("SELECT motivo FROM avaliacoes WHERE ts >= ? AND decisao = 'REJEITADA'", (h1,))
+        if mot:
+            tipos = {}
+            for m in mot:
+                k = m["motivo"].split(":")[0]
+                tipos[k] = tipos.get(k, 0) + 1
+            linhas.append("Rejeições por: " + ", ".join(f"{k} {v}" for k, v in sorted(tipos.items(), key=lambda kv: -kv[1])[:3]))
     fu = getattr(emp, "funding", None)
     if fu:
         fi = fu.info()

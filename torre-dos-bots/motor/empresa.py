@@ -17,6 +17,7 @@ import entrevista
 import analise
 import db
 import diagnostico
+import comite
 import funding
 import mestre
 import relatorio
@@ -61,6 +62,9 @@ class Empresa:
                 for b in self.s["bots"]:
                     b["lado"] = "ambos"  # todos operam long e short
                     b.setdefault("andar_desde", now())  # sobe/desce conta a partir de agora
+                    for p in ([b["pos"]] if b.get("pos") else []) + b.get("extras", []):
+                        if not p.get("comite"):
+                            p["legado"] = True  # aberta no modo "só fecha no lucro": segue a regra antiga
                     if config.TF_FIXO and b["dna"].get("tf") != config.TF_FIXO:
                         antes = b["dna"].get("tf")
                         b["dna"]["tf"] = config.TF_FIXO
@@ -705,6 +709,72 @@ class Empresa:
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
 
+    def comite_decide(self):
+        """Protocolo Master Chef: as melhores oportunidades passam pelo comitê; só a aprovada entra."""
+        cands = sorted(self._cands, key=lambda x: -x[0])[:config.COMITE_TOP]
+        cart = self.carteira()
+        pico = max(self.s["carteira"].get("pico_rodada", cart["inicial"]), cart["saldo"])
+        aguard = {k: t for k, t in (self.s.get("aguardando") or {}).items() if now() - t < 240}
+        cm = self.s.setdefault("comite", {"aprovadas": 0, "rejeitadas": 0, "aguardar": 0, "ultimas": []})
+        abertas = self.todas_posicoes()
+        fi = self.funding.info() if hasattr(self, "funding") else {}
+        taxas_f = {x["moeda"]: x["rate"] for x in (fi.get("lista") or [])}
+        rec = {k: t for k, t in (self.s.get("rejeitadas_rec") or {}).items() if now() - t < 180}
+        for nt, b, s, ld, porque, pts in cands:
+            if rec.get(f"{b['id']}|{s}|{ld}"):
+                continue  # rejeitada há menos de 3 min: não reavalia a mesma coisa
+            try:
+                c1, c5, c15 = self.candles(s, "1m"), self.candles(s, "5m"), self.candles(s, "15m")
+            except binance.BinanceError:
+                continue
+            bid, ask = self.book.get(s, (0, 0))
+            alav = config.DEMO_ALAVANCAGEM if s == "BTCUSDT" else getattr(config, "ALAV_MEME", config.DEMO_ALAVANCAGEM)
+            chave = f"{b['id']}|{s}|{ld}"
+            base = s.replace("1000", "")[:-4]
+            rel = comite.avaliar({
+                "lado": ld, "preco": (ask if ld == "long" else bid) or c1[-1]["c"], "c1": c1, "c5": c5, "c15": c15,
+                "nota": nt, "pontos": pts, "tese": f"{b['name']} ({DEPT_NAME[b['dept']]}): {porque}", "bid": bid, "ask": ask,
+                "moeda": s, "btc_tend5": self.tendencia_curta("BTCUSDT")[0], "funding": taxas_f.get(base),
+                "notional": config.DEMO_MARGEM * alav, "margem": config.DEMO_MARGEM, "banca": cart["saldo"], "pico": pico,
+                "exposicao": cart["em_uso"], "mesmo_lado": sum(1 for p in abertas if p.get("lado") == ld),
+                "aguardando": chave in aguard})
+            rel["confianca"] = self.calibracao(rel["qualidade"])
+            rel["agentes_favor"] = [f"{b['name']} (tese)"] + [n for n, v in (("Contra", rel["votos"]["contra"]), ("Dados", rel["votos"]["dados"]), ("Risco", rel["votos"]["risco"])) if v == "APROVA"]
+            rel["agentes_contra"] = [n for n, v in (("Contra", rel["votos"]["contra"]), ("Dados", rel["votos"]["dados"]), ("Risco", rel["votos"]["risco"])) if v != "APROVA"]
+            aid = db.grava_avaliacao({"ts": now(), "bot": b["name"], "bot_id": b["id"], "dept": b["dept"], "moeda": s, "lado": ld,
+                                      "preco": rel["preco"], "nota": nt, "qualidade": rel["qualidade"], "decisao": rel["decisao"],
+                                      "motivo": rel["motivo"], "votos": rel["votos"], "relatorio": rel, "stop": rel["stop"],
+                                      "alvo": rel["alvo"], "rr": rel["rr"]})
+            rel.update({"ts": now(), "bot": b["name"], "bot_id": b["id"], "id": aid})
+            cm["ultimas"] = (cm["ultimas"] + [rel])[-25:]
+            if rel["decisao"] == "AGUARDAR":
+                cm["aguardar"] += 1
+                aguard[chave] = now()
+                continue
+            if rel["decisao"] == "REJEITADA":
+                cm["rejeitadas"] += 1
+                rec[chave] = now()
+                continue
+            cm["aprovadas"] += 1
+            aguard.pop(chave, None)
+            self.s["ultima_entrada"] = now()
+            self.enter(b, s, ld, f"Master Chef aprovou (qualidade {rel['qualidade']:.0f}, R/R {rel['rr']:.2f}) · " + porque, pts,
+                       plano={"entrada": rel["preco"], "stop": rel["stop"], "alvo": rel["alvo"], "aval_id": aid, "qualidade": rel["qualidade"]})
+            self.log(f"Master Chef APROVOU {b['name']}: {'compra' if ld == 'long' else 'venda'} {s[:-4]} · qualidade {rel['qualidade']:.0f} · "
+                     f"R/R {rel['rr']:.2f} · stop {rel['stop_pct']:.2f}%", "promo")
+            break
+        self.s["aguardando"] = aguard
+        self.s["rejeitadas_rec"] = rec
+
+    def calibracao(self, qualidade):
+        """Acerto REAL observado nas operações do comitê com qualidade parecida (sem isso, não há confiança estatística)."""
+        lo = (qualidade // 10) * 10
+        r = db.consulta("SELECT pnl FROM trades WHERE qualidade >= ? AND qualidade < ?", (lo, lo + 10))
+        if len(r) < 20:
+            return f"sem calibração ainda ({len(r)} de 20 operações nessa faixa de qualidade {lo:.0f}–{lo + 10:.0f})"
+        w = sum(1 for x in r if x["pnl"] > 0)
+        return f"acerto observado {w / len(r) * 100:.0f}% em {len(r)} operações com qualidade {lo:.0f}–{lo + 10:.0f}"
+
     def contexto(self, s, fatores):
         tend, var1h = self.tendencia_curta(s)
         return {"nota": round(analise.nota(fatores, self.s.get("pesos_analise", {})), 1) if fatores else None,
@@ -742,7 +812,7 @@ class Empresa:
         self._pts_cache[chave] = pts
         return pts, analise.nota(pts, self.s.setdefault("pesos_analise", {}))
 
-    def enter(self, b, s, lado=None, porque="", fatores=None):
+    def enter(self, b, s, lado=None, porque="", fatores=None, plano=None):
         bid, ask = self.book.get(s, (0, 0))
         if not ask or not bid:
             try:
@@ -786,6 +856,15 @@ class Empresa:
                     "tp": px * (1 + v * d["alvo"] / 100), "sl": px * (1 - v * d["stop"] / 100),
                     "be": px * (1 + v * d["be"] / 100) if d.get("be") else None, "be_ok": False,
                     "ts": now(), "checked": now() * 1000, "mode": "estagio" if b["training"] else self.mode(b["floor"]), "tf": d["tf"]}
+        if plano:  # stop técnico e alvo aprovados pelo comitê (mesmas distâncias a partir do preço executado)
+            ref = plano["entrada"]
+            novo["sl"] = px * plano["stop"] / ref
+            novo["tp"] = px * plano["alvo"] / ref
+            novo["be"] = None
+            novo["comite"] = True
+            novo["hold_seg"] = config.HOLD_MAX
+            novo["aval_id"] = plano.get("aval_id")
+            novo["ctx"]["qualidade"] = plano.get("qualidade")
         if b["pos"]:
             b.setdefault("extras", []).append(novo)
         else:
@@ -804,7 +883,7 @@ class Empresa:
         lado = p.get("lado", "long")
         v = 1 if lado == "long" else -1
         exit_px, why = None, None
-        if getattr(config, "SO_LUCRO", False) and p["mode"] != "real":
+        if (getattr(config, "SO_LUCRO", False) or p.get("legado")) and p["mode"] != "real":
             # só fecha no lucro: assim que o lucro líquido (já com as taxas) chega ao mínimo, encerra
             bid, ask = self.book.get(s, (0, 0))
             sair = bid if lado == "long" else ask
@@ -857,7 +936,7 @@ class Empresa:
                 exit_px, why = sair * (1 - v * config.SLIPPAGE), "stop loss"
             elif (sair - p["tp"]) * v >= 0:
                 exit_px, why = p["tp"], "stop de lucro"
-            elif now() - p["ts"] > b["dna"]["hold"] * TF_SEC[p["tf"]]:
+            elif now() - p["ts"] > (p.get("hold_seg") or b["dna"]["hold"] * TF_SEC[p["tf"]]):
                 exit_px, why = sair * (1 - v * config.SLIPPAGE), "tempo"
             else:
                 try:
@@ -884,6 +963,8 @@ class Empresa:
         b["state"] = "operando" if b["pos"] else "analisando"
         lado = p.get("lado", "long")
         net = resultado(lado, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
+        if p.get("aval_id"):
+            db.atualiza_avaliacao(p["aval_id"], "lucro" if net > 0 else "prejuízo", round(net, 4))
         if p.get("fatores"):  # a empresa aprende quais pontos da análise acertam
             analise.aprende(self.s.setdefault("pesos_analise", {}), p["fatores"], net > 0)
         try:
@@ -894,7 +975,7 @@ class Empresa:
                             "alav": p.get("alav", 1), "pnl": net, "motivo": why, "dur": now() - p["ts"], "nota": ctx.get("nota"),
                             "fatores": p.get("fatores"), "clima_1h": ctx.get("clima_1h"), "tend_5m": ctx.get("tend_5m"),
                             "var1h": ctx.get("var1h"), "hora": ctx.get("hora"), "mae": p.get("mae"), "mfe": p.get("mfe"),
-                            "modo": p["mode"]})
+                            "modo": p["mode"], "qualidade": ctx.get("qualidade")})
         except Exception as e:
             self.err(f"base de dados: {e}")
         if p["mode"] in ("demo", "estagio"):
@@ -1145,6 +1226,7 @@ class Empresa:
             self.diag_at = now()
             try:
                 self.s["diag"] = diagnostico.calcula(self)
+                diagnostico.auditar(self)
                 for txt in diagnostico.regras(self):
                     self.log(f"Regra aprendida: {txt}", "auth")
                     self.s.setdefault("regras_log", []).append({"ts": now(), "texto": txt})
@@ -1183,7 +1265,10 @@ class Empresa:
                 self.try_enter(b)
             except Exception as e:
                 self.err(f"{b['name']}: {e}")
-        if self._cands and now() - self.s.get("ultima_entrada", 0) >= config.ENTRADA_A_CADA:
+        if self._cands and getattr(config, "COMITE", False):
+            if now() - self.s.get("ultima_entrada", 0) >= config.ENTRADA_A_CADA:
+                self.comite_decide()
+        elif self._cands and now() - self.s.get("ultima_entrada", 0) >= config.ENTRADA_A_CADA:
             nt, b, s, ld, porque, pts = max(self._cands, key=lambda x: x[0])
             self.s["ultima_entrada"] = now()
             self.enter(b, s, ld, porque, pts)
@@ -1221,11 +1306,19 @@ class Empresa:
                 ops.setdefault(str(b["id"]), []).append(round(u, 5))
                 p["mae"] = min(p.get("mae", 0.0), u); p["mfe"] = max(p.get("mfe", 0.0), u)
                 # só no lucro: fecha no segundo em que chega ao lucro mínimo (ou se perder a margem inteira)
-                if getattr(config, "SO_LUCRO", False) and p["mode"] != "real" and (bid if lado == "long" else ask):
+                tem_preco = bid if lado == "long" else ask
+                if (getattr(config, "SO_LUCRO", False) or p.get("legado")) and p["mode"] != "real" and tem_preco:
                     if u >= self.lucro_alvo(p):
                         fechar.append((b, p, agora, "lucro"))
                     elif p.get("alav", 1) > 1 and u <= -p.get("margem", p["amount"]):
                         fechar.append((b, p, agora, "liquidação"))
+                elif p.get("comite") and tem_preco:
+                    # stop técnico e alvo do comitê, conferidos a cada segundo
+                    v = 1 if lado == "long" else -1
+                    if (agora - p["sl"]) * v <= 0:
+                        fechar.append((b, p, agora * (1 - v * config.SLIPPAGE), "stop loss"))
+                    elif (agora - p["tp"]) * v >= 0:
+                        fechar.append((b, p, p["tp"], "alvo"))
                 if p["mode"] in ("demo", "testnet", "estagio"):
                     upnl += u
         if now() - getattr(self, "_eq_at", 0) >= 60:
@@ -1259,7 +1352,7 @@ class Empresa:
                             "margem": p.get("margem", p["amount"]), "alav": p.get("alav", 1),
                             "porque": p.get("porque", ""),
                             "now": agora, "upnl": resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)})
-                if getattr(config, "SO_LUCRO", False) and p["mode"] != "real":
+                if (getattr(config, "SO_LUCRO", False) or p.get("legado")) and p["mode"] != "real":
                     # alvo = preço do lucro mínimo; stop = preço de liquidação (não há stop de perda)
                     v = 1 if lado == "long" else -1
                     f = self.lucro_alvo(p) / p["amount"] + 2 * config.FEE_FUT
@@ -1296,6 +1389,7 @@ class Empresa:
                 "relatorio": self.relatorio.info() if hasattr(self, "relatorio") else None,
                 "pesos_analise": self.s.get("pesos_analise", {}), "ultima_entrada": self.s.get("ultima_entrada", 0),
                 "funding": self.funding.info() if hasattr(self, "funding") else None,
+                "comite": self.s.get("comite"), "auditoria": self.s.get("auditoria"),
                 "diag": self.s.get("diag"), "bloqueios": self.s.get("bloqueios", {}), "regras_log": self.s.get("regras_log", [])[-10:],
                 "mercado": binance.MERCADO,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},

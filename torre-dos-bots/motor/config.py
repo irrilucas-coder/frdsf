@@ -182,7 +182,7 @@ DEMO_MARGEM = 5.0
 DEMO_ALAVANCAGEM = 20
 
 # ---------------- Só fecha no lucro (demo e estágio): encerra assim que o lucro líquido chega ao mínimo
-SO_LUCRO = True
+SO_LUCRO = False                # (protocolo Master Chef: stop técnico; operações antigas seguem a regra antiga)
 LUCRO_MIN_USD = 0.50            # lucro mínimo por operação, já descontadas as taxas (US$)
 
 # ---------------- Sobe e desce pelo resultado ao vivo (demo): quem lucra sobe de andar, quem perde desce
@@ -208,7 +208,7 @@ ENTRADA_A_CADA = 45             # segundos entre uma entrada e outra na empresa 
 NOTA_MIN = 56                   # nota mínima da análise (0 a 100) para entrar
 
 # ---------------- 4 moedas: BTC + 3 memecoins (todos os bots operam e estudam só estas)
-MOEDAS = ["BTCUSDT", "DOGEUSDT", "PEPEUSDT", "WIFUSDT"]
+MOEDAS = ["BTCUSDT", "DOGEUSDT", "WIFUSDT", "TRUMPUSDT"]  # PEPE saiu: no Spot o preço baixo dá spread de 0,28% (1 degrau de preço)
 ALAV_MEME = 10                  # memes mexem muito mais: 10x (liquida só se andar ~10% contra); BTC continua 20x
 MAX_POR_MOEDA_LADO = 6          # no máximo 6 operações no mesmo lado da mesma moeda (não concentra)
 NOTA_ANALISE_PURA = 70          # sem sinal da estratégia, só entra se a análise completa der 70 ou mais
@@ -218,3 +218,8 @@ FUNDING_LIGADO = True
 FUNDING_CAPITAL = 100.0         # capital demo separado (não mexe na banca dos robôs)
 FUNDING_ENTRA_ANUAL = 15.0      # só entra se o funding anualizado passar de 15%
 FUNDING_ALERTA_ANUAL = 40.0     # avisa no celular quando alguma moeda passar de 40% ao ano
+
+# ---------------- Protocolo Master Chef: comitê de 5 papéis antes de cada entrada
+COMITE = True
+COMITE_TOP = 5                  # avalia as 5 melhores oportunidades do ciclo (da melhor para a pior)
+HOLD_MAX = 3 * 3600             # operação do comitê fica no máximo 3 h (se não bateu stop nem alvo, sai)

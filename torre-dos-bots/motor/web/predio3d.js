@@ -302,6 +302,7 @@ function build(){
   ANDARES.forEach((_,i)=>buildFloor(i));
   buildShell();
   buildMestre();
+  buildComite();
   built=true;
 }
 
@@ -344,10 +345,52 @@ function buildMestre(){
   const r=robotMesh('#ffcc4d','#b8860b'); r.g.scale.setScalar(1.35); r.crown.visible=true; r.ring.visible=true;
   r.eyeMat.color.set('#ffe9a8'); r.tipMat.color.set('#ffcc4d');
   r.g.position.set(9.5,yOf(1)+0.17,AISLE_Z); scene.add(r.g);
-  const tag=document.createElement('div'); tag.className='tag3d mestre'; tag.innerHTML='<b style="color:#ffcc4d">MESTRE</b>'; overlay.appendChild(tag);
+  const tag=document.createElement('div'); tag.className='tag3d mestre'; tag.innerHTML='<b style="color:#ffcc4d">MASTER CHEF</b>'; overlay.appendChild(tag);
   mestre={m:r,tag,andar:1,alvoAndar:1,x:9.5,z:AISLE_Z,tx:9.5,st:'escolhe',wait:0,idx:0,fala:'',quem:null,visitas:0};
 }
 function esc3(t){ return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+// Sala do Comitê (Central de dados): 4 analistas numa mesa redonda votam cada oportunidade
+let comiteSala=null;
+const PAPEIS=[['tese','TESE','#5aa9ff'],['contra','CONTRA','#ff6b7a'],['dados','DADOS','#9fa8ff'],['risco','RISCO','#ffb86b']];
+function buildComite(){
+  const y=yOf(1), cx=1.6, cz=0.6;
+  const mesa=new T.Mesh(new T.CylinderGeometry(1.25,1.25,0.1,32),new T.MeshPhongMaterial({color:'#2b2f45',shininess:80}));
+  mesa.position.set(cx,y+0.95,cz); scene.add(mesa);
+  const pe=new T.Mesh(new T.CylinderGeometry(0.15,0.3,0.8,12),lambert('#1b1e2c')); pe.position.set(cx,y+0.55,cz); scene.add(pe);
+  const holo=new T.Mesh(new T.CylinderGeometry(0.5,0.5,0.02,32),new T.MeshBasicMaterial({color:'#5ee1ff',transparent:true,opacity:0.35}));
+  holo.position.set(cx,y+1.02,cz); scene.add(holo);
+  const placa=plane(3.2,0.45,textPlane([{t:'SALA DO COMITÊ',f:`700 150px ${F}`,c:'#ffcc4d',y:.55}],3.2,0.45,{cw:1024,ch:144,bg:'#141a2e'}),cx,y+3.4,-D/2+0.2);
+  const membros=PAPEIS.map(([k,nome,cor],i)=>{
+    const ang=Math.PI/4+i*Math.PI/2, x=cx+Math.cos(ang)*1.9, z=cz+Math.sin(ang)*1.9;
+    const m=robotMesh(cor,'#2a2f45'); m.g.scale.setScalar(0.85); m.g.position.set(x,y+0.17,z);
+    m.g.rotation.y=Math.atan2(cx-x,cz-z); scene.add(m.g);
+    const tag=document.createElement('div'); tag.className='tag3d'; overlay.appendChild(tag);
+    return {k,nome,m,tag,x,z};
+  });
+  comiteSala={membros,holo,y};
+}
+function stepComite(t){
+  if(!comiteSala) return;
+  const ult=S&&S.comite&&(S.comite.ultimas||[]).slice(-1)[0];
+  comiteSala.holo.material.color.set(!ult?'#5ee1ff':ult.decisao==='APROVADA'?'#3ddc97':ult.decisao==='REJEITADA'?'#ff6b7a':'#ffcc4d');
+  comiteSala.holo.rotation.y=t*0.6;
+  for(const mb of comiteSala.membros){
+    mb.m.head.rotation.y=Math.sin(t*0.7+mb.x)*0.35;
+    mb.m.arms[1].rotation.x=-0.8+Math.sin(t*1.6+mb.z)*0.25;
+  }
+}
+function tagsComite(w,h,cam){
+  if(!comiteSala) return;
+  const ult=S&&S.comite&&(S.comite.ultimas||[]).slice(-1)[0];
+  for(const mb of comiteSala.membros){
+    tmp.set(mb.x,comiteSala.y+2.2,mb.z); const dist=tmp.distanceTo(cam); tmp.project(camera);
+    if(tmp.z>=1||dist>60){ mb.tag.style.display='none'; continue; }
+    mb.tag.style.display=''; mb.tag.style.transform=`translate(-50%,-100%) translate(${(tmp.x*.5+.5)*w}px,${(-tmp.y*.5+.5)*h}px)`;
+    const v=ult&&ult.votos?ult.votos[mb.k]:null;
+    const txt=`<b>${mb.nome}</b> ${v==='APROVA'?'<span class="up">✓</span>':v==='REPROVA'?'<span class="down">✗</span>':v?'<span>?</span>':''}`;
+    if(mb.tag._h!==txt){ mb.tag.innerHTML=txt; mb.tag._h=txt; }
+  }
+}
 function trunca(t,n){ t=String(t||''); return t.length>n?t.slice(0,n-1)+'…':t; }
 // o que o Mestre fala na mesa: a lição do bot, a nota dele ou uma notícia do mercado
 function falaMestre(o){
@@ -360,6 +403,8 @@ function falaMestre(o){
   const ms=b.mestre;
   if(ms&&ms.nota&&ms.nota!=='–') return `nota ${ms.nota} · acerto ${Math.round((ms.wr||0)*100)}% · ${ms.nota<'C'?'continue assim!':'vamos corrigir os erros'}`;
   if(b.pos) return `acompanhando a operação ${b.pos.lado==='short'?'▼ venda':'▲ compra'}`;
+  const ult=S&&S.comite&&(S.comite.ultimas||[]).slice(-1)[0];
+  if(ult&&mestre.visitas%3===0) return `comitê: ${ult.decisao} ${ult.ativo.replace('USDT','')} ${ult.direcao.toLowerCase()} (qualidade ${Math.round(ult.qualidade)})`;
   return m.resumo?trunca(m.resumo,90):'conferindo a estratégia';
 }
 function stepMestre(t,dt){
@@ -652,10 +697,11 @@ const br=v=>(v>=0?'+':'−')+Math.abs(v).toFixed(2).replace('.',',');
 let tmp=null;  // vetor reaproveitado (criado no init, quando o three.js já carregou)
 function placeTags(){
   const w=el.clientWidth, h=el.clientHeight, cam=camera.position;
+  tagsComite(w,h,cam);
   if(mestre){ const g=mestre.m.g; tmp.set(g.position.x,g.position.y+3.4,g.position.z); const dist=tmp.distanceTo(cam); tmp.project(camera);
     if(tmp.z<1&&dist<90){ mestre.tag.style.display=''; mestre.tag.style.transform=`translate(-50%,-100%) translate(${(tmp.x*.5+.5)*w}px,${(-tmp.y*.5+.5)*h}px)`;
       mestre.tag.style.zIndex='2000';
-      const q=mestre.quem, txt=`<b style="color:#ffcc4d">MESTRE</b>${q&&mestre.st==='visita'?` → <b>${esc3(q.d.name)}</b><i>${esc3(trunca(mestre.fala,95))}</i>`:` <span>${esc3(mestre.fala||'avaliando')}</span>`}`;
+      const q=mestre.quem, txt=`<b style="color:#ffcc4d">MASTER CHEF</b>${q&&mestre.st==='visita'?` → <b>${esc3(q.d.name)}</b><i>${esc3(trunca(mestre.fala,95))}</i>`:` <span>${esc3(mestre.fala||'avaliando')}</span>`}`;
       if(mestre.tag._h!==txt){ mestre.tag.innerHTML=txt; mestre.tag._h=txt; } }
     else mestre.tag.style.display='none'; }
   for(const o of robots.values()){
@@ -685,6 +731,7 @@ function animate(now){
   controls.update();
   for(const o of robots.values()) step(o,dt);
   stepMestre(t,dt);
+  stepComite(t);
   if(poolCtx){ const c=poolCtx; const g=c.createLinearGradient(0,0,256,128); g.addColorStop(0,'#1fb5e8'); g.addColorStop(1,'#0b6fb0'); c.fillStyle=g; c.fillRect(0,0,256,128);
     c.strokeStyle='rgba(255,255,255,.35)'; c.lineWidth=2; for(let k=0;k<9;k++){ c.beginPath(); for(let x=0;x<=256;x+=8){ const y=k*15+Math.sin(x/18+t*1.6+k)*3; x?c.lineTo(x,y):c.moveTo(x,y);} c.stroke(); }
     poolTex.needsUpdate=true; }

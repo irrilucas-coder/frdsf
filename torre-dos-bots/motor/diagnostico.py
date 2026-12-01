@@ -158,3 +158,53 @@ def regras(emp, horas=48):
 def bloqueado(emp, dept, lado, tend):
     v = (emp.s.get("bloqueios") or {}).get(f"{dept}|{lado}|{tend}")
     return bool(v and v["ate"] > time.time())
+
+
+def auditar(emp, max_por_vez=12):
+    """Auditoria dos agentes: confere no gráfico real o que teria acontecido com as oportunidades
+    REJEITADAS (ou em AGUARDAR) depois de até 3 horas, e mede quem acerta ao aprovar ou reprovar."""
+    import json as _json
+    import binance
+    agora = time.time()
+    pend = db.consulta("SELECT id, ts, moeda, lado, stop, alvo FROM avaliacoes WHERE decisao != 'APROVADA' AND resolvido = 0 "
+                       "AND ts < ? ORDER BY ts LIMIT ?", (agora - 3 * 3600, max_por_vez))
+    for a in pend:
+        try:
+            k = binance.klines(a["moeda"], "1m", 180, start=a["ts"] * 1000)
+        except Exception:
+            continue
+        res = "neutro"
+        for x in k:
+            if a["lado"] == "long":
+                if x["l"] <= a["stop"]:
+                    res = "teria perdido"; break
+                if x["h"] >= a["alvo"]:
+                    res = "teria ganhado"; break
+            else:
+                if x["h"] >= a["stop"]:
+                    res = "teria perdido"; break
+                if x["l"] <= a["alvo"]:
+                    res = "teria ganhado"; break
+        db.atualiza_avaliacao(a["id"], res, None)
+    linhas = db.consulta("SELECT decisao, votos, resultado FROM avaliacoes WHERE resolvido = 1 AND ts > ?", (agora - 7 * 86400,))
+    bom = lambda r: r in ("lucro", "teria ganhado")
+    ruim = lambda r: r in ("prejuízo", "teria perdido")
+    papeis = {}
+    for l in linhas:
+        if l["resultado"] == "neutro":
+            continue
+        votos = _json.loads(l["votos"] or "{}")
+        for papel, v in votos.items():
+            st = papeis.setdefault(papel, {"aprovou": 0, "aprovou_certo": 0, "reprovou": 0, "reprovou_certo": 0})
+            if v == "APROVA":
+                st["aprovou"] += 1; st["aprovou_certo"] += bom(l["resultado"])
+            else:
+                st["reprovou"] += 1; st["reprovou_certo"] += ruim(l["resultado"])
+    ap = [l for l in linhas if l["decisao"] == "APROVADA"]
+    rj = [l for l in linhas if l["decisao"] != "APROVADA" and l["resultado"] != "neutro"]
+    emp.s["auditoria"] = {
+        "ts": agora, "papeis": papeis,
+        "aprovadas": {"n": len(ap), "lucro": sum(1 for l in ap if bom(l["resultado"]))},
+        "rejeitadas": {"n": len(rj), "teriam_perdido": sum(1 for l in rj if ruim(l["resultado"]))},
+        "nota": "Amostra pequena não prova capacidade: uma sequência de acertos pode ser sorte.",
+    }
