@@ -93,6 +93,12 @@ def resumo(emp):
         linhas.append(f"Regras novas aprendidas na hora: {len(regras)}")
     if cart.get("rodada", 1) > 1:
         linhas.append(f"Banca já reiniciou: rodada {cart['rodada']}")
+    fu = getattr(emp, "funding", None)
+    if fu:
+        fi = fu.info()
+        pos = fi.get("pos")
+        linhas.append(f"Funding (demo ${fi['capital']:.0f}): {money(fi['resultado'])} · recebido {money(fi['recebido'])} · taxas -${fi['taxas_pagas']:.2f}"
+                      + (f" · em {pos['moeda']}" if pos else " · fora (nenhum funding compensa)"))
     titulo = (f"Walker Jhol {hora} · {money(delta)} na hora · patrimônio ${vivo:.2f}" if delta is not None
               else f"Walker Jhol {hora} · patrimônio ${vivo:.2f}")
     return titulo, "\n".join(linhas), (delta if delta is not None else realizado)

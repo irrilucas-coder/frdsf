@@ -212,6 +212,11 @@ th.r,td.r{text-align:right}
     <div id="diagBox"></div>
   </section>
 
+  <section class="card" id="fundCard" style="display:none">
+    <h2>Arbitragem de funding · demo <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· compra à vista + vende nos futuros e recebe o funding a cada período · capital separado</small></h2>
+    <div id="fundBox"></div>
+  </section>
+
   <section class="card" id="avisosCard" style="display:none">
     <h2>Relatório no celular <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· resumo de hora em hora, sem abrir o PC</small></h2>
     <div id="avisosBox"></div>
@@ -764,6 +769,21 @@ function renderDiag(){
     <p style="margin:10px 0 4px"><b>Regras aprendidas ativas</b> <small style="color:var(--muted)">(combinações que comprovadamente perdem ficam bloqueadas)</small></p>
     ${bl.length?'<ul class="feed">'+bl.map(([k,v])=>{const [dp,ld,tn]=k.split('|');return `<li><span>${esc((DEPTS[dp]||{}).name||dp)} · ${ld==='long'?'compra':'venda'} com 5 min em ${esc(tn)}: ${v.n} op., <span class="down">${money(v.pnl)}</span>, acerto ${Math.round(v.wr*100)}% · bloqueado até ${hhmm(v.ate)}</span></li>`}).join('')+'</ul>':'<p class="note" style="margin:0">Nenhuma ainda (precisa de pelo menos 12 operações numa combinação).</p>'}`;
 }
+function renderFunding(){
+  const f=S.funding; if(!f) return; $('fundCard').style.display='';
+  const cor=v=>v>=0?'up':'down', p=f.pos;
+  const lista=(f.lista||[]).map(x=>`<tr${p&&p.moeda===x.moeda?' style="background:rgba(61,220,151,.08)"':''}><td class="b">${esc(x.moeda)}</td><td class="r ${cor(x.rate)}">${(x.rate*100).toFixed(4)}%</td><td class="r ${cor(x.anual)}">${x.anual.toFixed(1)}%</td><td class="r">${x.ciclo}h</td><td class="r">${x.next?hhmm(x.next):'–'}</td></tr>`).join('');
+  $('fundBox').innerHTML=`<div class="stats">
+      <div><span>Saldo funding</span><b class="${cor(f.resultado)}">$${f.saldo.toFixed(3)}</b><small style="color:var(--muted);font-size:11px"> início $${f.capital.toFixed(0)}</small></div>
+      <div><span>Funding recebido</span><b class="${cor(f.recebido)}">${money(f.recebido)}</b></div>
+      <div><span>Taxas pagas</span><b class="down">-$${f.taxas_pagas.toFixed(3)}</b></div>
+    </div>
+    <p style="margin:0 0 8px">${p?`Posição: <b>${esc(p.moeda)}</b> · compra à vista $${p.notional.toFixed(2)} + venda nos futuros $${p.notional.toFixed(2)} (preço neutro) · recebeu ${money(p.recebido||0)} · próximo pagamento ${p.prox?hhmm(p.prox):'–'}`:'Fora do mercado: nenhuma moeda paga mais de 15% ao ano agora (não compensa as taxas).'}
+      ${f.rende_anual!=null?` · rendendo <b class="${cor(f.rende_anual)}">${f.rende_anual}% ao ano</b>`:''}</p>
+    ${f.erro&&!lista?`<p class="down" style="margin:0 0 8px">Não consegui ler as taxas: ${esc(f.erro)}</p>`:''}
+    ${lista?`<table><thead><tr><th>Moeda</th><th class="r">Funding</th><th class="r">Ao ano</th><th class="r">Ciclo</th><th class="r">Próximo</th></tr></thead><tbody>${lista}</tbody></table><p class="note" style="margin:6px 0 0">Fonte: ${esc(f.fonte||'')} · atualizado às ${f.lido?hhmm(f.lido):'–'}. Funding positivo: quem está vendido nos futuros recebe.</p>`:''}
+    ${(f.trocas||[]).length?'<ul class="feed" style="margin-top:8px">'+f.trocas.slice().reverse().slice(0,6).map(t=>`<li><time>${hhmm(t.ts)}</time><span>${esc(t.texto)}</span></li>`).join('')+'</ul>':''}`;
+}
 function renderAvisos(){
   const r=S.relatorio; if(!r) return; $('avisosCard').style.display='';
   $('avisosBox').innerHTML=`<p style="margin:0 0 6px">1. Instale no celular o app gratuito <b>ntfy</b> (Play Store ou App Store).<br>
@@ -878,7 +898,7 @@ function renderTop(){
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora(); renderMestre(); renderAvisos(); renderDiag();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora(); renderMestre(); renderAvisos(); renderDiag(); renderFunding();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderMercado(){ const el=$('mercado'); if(!S||!el) return;

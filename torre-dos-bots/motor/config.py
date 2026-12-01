@@ -212,3 +212,9 @@ MOEDAS = ["BTCUSDT", "DOGEUSDT", "PEPEUSDT", "WIFUSDT"]
 ALAV_MEME = 10                  # memes mexem muito mais: 10x (liquida só se andar ~10% contra); BTC continua 20x
 MAX_POR_MOEDA_LADO = 6          # no máximo 6 operações no mesmo lado da mesma moeda (não concentra)
 NOTA_ANALISE_PURA = 70          # sem sinal da estratégia, só entra se a análise completa der 70 ou mais
+
+# ---------------- Arbitragem de funding (demo): compra à vista + venda nos futuros, recebe o funding
+FUNDING_LIGADO = True
+FUNDING_CAPITAL = 100.0         # capital demo separado (não mexe na banca dos robôs)
+FUNDING_ENTRA_ANUAL = 15.0      # só entra se o funding anualizado passar de 15%
+FUNDING_ALERTA_ANUAL = 40.0     # avisa no celular quando alguma moeda passar de 40% ao ano

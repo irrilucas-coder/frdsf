@@ -17,6 +17,7 @@ import entrevista
 import analise
 import db
 import diagnostico
+import funding
 import mestre
 import relatorio
 import treino
@@ -1128,6 +1129,18 @@ class Empresa:
         if not hasattr(self, "relatorio"):
             self.relatorio = relatorio.Relatorio(self)
         self.relatorio.talvez_enviar()  # resumo de hora em hora no celular (app ntfy)
+        if not hasattr(self, "funding"):
+            self.funding = funding.Funding(self)
+        if not getattr(self, "_funding_rodando", False):  # lê as taxas em paralelo (internet não atrasa os robôs)
+            def _f():
+                try:
+                    self.funding.tick()
+                except Exception as e:
+                    self.err(f"funding: {e}")
+                finally:
+                    self._funding_rodando = False
+            self._funding_rodando = True
+            threading.Thread(target=_f, daemon=True, name="funding").start()
         if now() - getattr(self, "diag_at", 0) > 600:
             self.diag_at = now()
             try:
@@ -1282,6 +1295,7 @@ class Empresa:
                 "errors": self.errors[-3:], "estudando": self.estudando, "mestre": self.s.get("mestre"),
                 "relatorio": self.relatorio.info() if hasattr(self, "relatorio") else None,
                 "pesos_analise": self.s.get("pesos_analise", {}), "ultima_entrada": self.s.get("ultima_entrada", 0),
+                "funding": self.funding.info() if hasattr(self, "funding") else None,
                 "diag": self.s.get("diag"), "bloqueios": self.s.get("bloqueios", {}), "regras_log": self.s.get("regras_log", [])[-10:],
                 "mercado": binance.MERCADO,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
