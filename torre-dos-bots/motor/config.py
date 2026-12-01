@@ -166,7 +166,7 @@ DEMO_ZERA_ABAIXO = 10.0         # se o saldo cair abaixo disso (US$), a banca de
 TF_FIXO = "1m"                  # todos os bots trabalham em velas de 1 minuto (None = cada um escolhe)
 
 # ---------------- Várias operações por bot (demo e estágio), sempre em futuros (long e short)
-OPS_POR_BOT = 3                 # cada bot pode ter até 3 operações abertas ao mesmo tempo (no real continua 1)
+OPS_POR_BOT = 1                 # uma operação por bot: entrou, saiu, entra de novo (sem acumular)
 MAX_POR_MOEDA_LADO = 3          # no máximo 3 operações no mesmo lado da mesma moeda, somando todos os bots
 DEMO_MIN_ORDER = 1.5            # menor entrada em demo (margem, como nos futuros)
 
@@ -201,3 +201,8 @@ MOVIMENTO_FORTE = 1.2           # BTC subiu mais que 1,2% na última hora: ningu
 MAX_POR_LADO = 20               # no máximo 20 operações abertas no mesmo lado (compra ou venda), somando todos
 FREIO_PERDA_LADO = 30.0         # perda em aberto de um lado passou de US$ 30: ninguém abre mais nesse lado
 LUCRO_DECAI = [(1800, 0.25), (5400, 0.05)]  # operação parada: depois de 30 min aceita US$ 0,25; depois de 90 min, US$ 0,05 (sempre lucro)
+
+# ---------------- Entradas pontuais: análise completa + uma entrada por vez na empresa
+RITMO = True
+ENTRADA_A_CADA = 90             # segundos entre uma entrada e outra na empresa (60 min / 40 bots ≈ 1 min 30 s)
+NOTA_MIN = 56                   # nota mínima da análise (0 a 100) para entrar

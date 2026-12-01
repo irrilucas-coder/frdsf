@@ -12,8 +12,9 @@ import config
 import radar
 import regime
 from dna import DEPT_NAME, TF_SEC, ajusta_10s, desfaz_10s, make_dna, mutate, stats  # noqa: F401
-from estrategias import descreve, saidas_antecipadas, sinais, leitura_rapida
+from estrategias import espelho, descreve, saidas_antecipadas, sinais, leitura_rapida
 import entrevista
+import analise
 import mestre
 import relatorio
 import treino
@@ -44,6 +45,7 @@ class Empresa:
         self.publish = None
         self.lock = threading.RLock()   # o estudo roda em paralelo; o lock protege o estado da empresa
         self._fecha_lock = threading.RLock()  # fechamento de operações (ciclo + checagem de 1 em 1 s)
+        self._cands, self._livro = [], {}     # candidatos a entrada do ciclo e livro de ofertas já consultado
         self.estudando = None
         self.s = None
         if os.path.exists(self.path):
@@ -619,6 +621,13 @@ class Empresa:
                         except binance.BinanceError:
                             pass
                     self.registra_analise(b, tf, olhadas, s[:-4] + (" long" if ld == "long" else " short"))
+                    if getattr(config, "RITMO", False):
+                        # não entra direto: passa pela análise completa e disputa a próxima entrada da empresa
+                        pts, nt = self.analisa_entrada(b, s, ld, c)
+                        b["analise"]["nota"] = round(nt)
+                        if nt >= config.NOTA_MIN:
+                            self._cands.append((nt, b, s, ld, porque + " · " + analise.texto(pts, nt), pts))
+                        return
                     self.enter(b, s, ld, porque)
                     return
         if rapida:
@@ -653,7 +662,29 @@ class Empresa:
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
 
-    def enter(self, b, s, lado=None, porque=""):
+    def analisa_entrada(self, b, s, ld, c1):
+        """Checklist completo da entrada (veja analise.py). Devolve (pontos, nota 0-100)."""
+        try:
+            c5 = self.candles(s, "5m")
+            c15 = self.candles(s, "15m")
+        except binance.BinanceError:
+            c5 = c15 = []
+        if ld == "short":
+            c1, c5, c15 = espelho(c1), espelho(c5) if c5 else c5, espelho(c15) if c15 else c15
+        lv = self._livro.get(s)
+        if lv is None:
+            try:
+                comp, vend = binance.livro(s)
+                lv = comp / vend if vend else 1.0
+            except binance.BinanceError:
+                lv = 1.0
+            self._livro[s] = lv
+        razao = lv if ld == "long" else (1 / lv if lv else 1.0)
+        hist_lado = [t for t in (b.get("hist", []) + b.get("estagio", [])) if t.get("lado") == ld][-8:]
+        pts = analise.pontos(c1, c5, c15, razao, hist_lado)
+        return pts, analise.nota(pts, self.s.setdefault("pesos_analise", {}))
+
+    def enter(self, b, s, lado=None, porque="", fatores=None):
         bid, ask = self.book.get(s, (0, 0))
         if not ask or not bid:
             try:
@@ -692,7 +723,7 @@ class Empresa:
             if amount > cart["livre"]:
                 return  # sem saldo livre: espera alguma operação fechar
         novo = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado, "porque": porque,
-                "margem": margem or amount, "alav": alav,
+                "margem": margem or amount, "alav": alav, "fatores": fatores,
                     "tp": px * (1 + v * d["alvo"] / 100), "sl": px * (1 - v * d["stop"] / 100),
                     "be": px * (1 + v * d["be"] / 100) if d.get("be") else None, "be_ok": False,
                     "ts": now(), "checked": now() * 1000, "mode": "estagio" if b["training"] else self.mode(b["floor"]), "tf": d["tf"]}
@@ -794,6 +825,8 @@ class Empresa:
         b["state"] = "operando" if b["pos"] else "analisando"
         lado = p.get("lado", "long")
         net = resultado(lado, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
+        if p.get("fatores"):  # a empresa aprende quais pontos da análise acertam
+            analise.aprende(self.s.setdefault("pesos_analise", {}), p["fatores"], net > 0)
         if p["mode"] in ("demo", "estagio"):
             velas = config.REST_CANDLES_DEMO if net > 0 else config.REST_CANDLES_LOSS_DEMO
         else:
@@ -1051,11 +1084,18 @@ class Empresa:
         # 2) novas entradas: quem tem mais currículo escolhe a mesa primeiro quando as vagas estão cheias
         fila = sorted((x for x in self.bots() if len(self.posicoes(x)) < self.max_ops(x)),
                       key=lambda x: -(x["floor"] * 10 + ((x.get("entrevista") or {}).get("prova") or {}).get("pf", 0)))
+        self._cands, self._livro = [], {}
         for b in fila:
             try:
                 self.try_enter(b)
             except Exception as e:
                 self.err(f"{b['name']}: {e}")
+        if self._cands and now() - self.s.get("ultima_entrada", 0) >= config.ENTRADA_A_CADA:
+            nt, b, s, ld, porque, pts = max(self._cands, key=lambda x: x[0])
+            self.s["ultima_entrada"] = now()
+            self.enter(b, s, ld, porque, pts)
+            if len(self._cands) > 1:
+                self.log(f"{len(self._cands)} bots acharam entrada; {b['name']} teve a melhor análise ({nt:.0f}/100) e entrou", "")
         self.save()
         if self.publish:
             self.publish()  # mostra o painel atualizado antes das tarefas demoradas
@@ -1152,6 +1192,7 @@ class Empresa:
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
                 "errors": self.errors[-3:], "estudando": self.estudando, "mestre": self.s.get("mestre"),
                 "relatorio": self.relatorio.info() if hasattr(self, "relatorio") else None,
+                "pesos_analise": self.s.get("pesos_analise", {}), "ultima_entrada": self.s.get("ultima_entrada", 0),
                 "mercado": binance.MERCADO,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
                 "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],
