@@ -709,6 +709,27 @@ class Empresa:
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
 
+    def fecha_antigas_se_pedido(self):
+        """Comando do dono: criar o arquivo data/fechar_antigas encerra, a preço de mercado, todas as
+        operações antigas (abertas no modo "só fecha no lucro")."""
+        flag = os.path.join(self.data_dir, "fechar_antigas")
+        if not os.path.exists(flag):
+            return
+        os.remove(flag)
+        n, total = 0, 0.0
+        for b in list(self.bots()):
+            for p in self.posicoes(b):
+                if not p.get("legado"):
+                    continue
+                lado = p.get("lado", "long")
+                bid, ask = self.book.get(p["s"], (0, 0))
+                px = (bid if lado == "long" else ask) or p["entry"]
+                total += resultado(lado, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
+                self.close(b, px, "encerrada pelo dono", p)
+                n += 1
+        self.log(f"Comando do dono: {n} operações antigas encerradas ({money(total)})", "auth")
+        self.news(f"Dono encerra {n} operações antigas: o comitê do Master Chef assume com stop técnico")
+
     def comite_decide(self):
         """Protocolo Master Chef: as melhores oportunidades passam pelo comitê; só a aprovada entra."""
         cands = sorted(self._cands, key=lambda x: -x[0])[:config.COMITE_TOP]
@@ -1207,6 +1228,7 @@ class Empresa:
             self.check_panic()
         except binance.BinanceError as e:
             self.err(e); return
+        self.fecha_antigas_se_pedido()
         if not hasattr(self, "relatorio"):
             self.relatorio = relatorio.Relatorio(self)
         self.relatorio.talvez_enviar()  # resumo de hora em hora no celular (app ntfy)
