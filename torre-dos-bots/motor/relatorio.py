@@ -42,48 +42,60 @@ def money(v):
 
 
 def resumo(emp):
-    s = emp.s
-    cart = emp.carteira()
-    aberto = 0.0
+    """Relatório profissional da última hora, só com números reais da base de dados."""
+    import db
     from simulador import resultado
-    for b in s["bots"]:
+    agora = time.time()
+    h1 = agora - 3600
+    cart = emp.carteira()
+    # posição atual (operações abertas)
+    abertas = []
+    for b in emp.s["bots"]:
         for p in emp.posicoes(b):
             lado = p.get("lado", "long")
             bid, ask = emp.book.get(p["s"], (0, 0))
             px = (bid if lado == "long" else ask) or p["entry"]
-            aberto += resultado(lado, p["entry"], px, p["amount"], (time.time() - p["ts"]) / 3600)
-    agora = time.time()
-    hora = [t for t in s.get("trades", []) if agora - t["ts"] < 3600]
-    ganhos = sum(t["pnl"] for t in hora)
-    wins = sum(1 for t in hora if t["pnl"] > 0)
-    bots = s["bots"]
-    formados = sum(1 for b in bots if not b.get("training"))
-    ops = sum(len(emp.posicoes(b)) for b in bots)
-    rank = sorted(bots, key=lambda b: -((b.get("placar") or {}).get("total", 0)))
-    melhor = ", ".join(f"{b['name']} {money((b.get('placar') or {}).get('total', 0))}" for b in rank[:3])
-    pior = ", ".join(f"{b['name']} {money((b.get('placar') or {}).get('total', 0))}" for b in rank[-2:])
-    lic = [l for l in (s.get("mestre") or {}).get("licoes", []) if agora - l["ts"] < 3600]
-    andares = {}
-    for b in bots:
-        nome = "Laboratório" if b.get("training") else config.FLOORS[b["floor"]][1]
-        andares[nome] = andares.get(nome, 0) + 1
-    linhas = [
-        f"Saldo AO VIVO: ${cart['saldo'] + aberto:.2f} ({money(cart['saldo'] + aberto - cart['inicial'])} desde o início de ${cart['inicial']:.0f})",
-        f"Em aberto (operações rodando): {money(aberto)}" + ("  ⚠ ATENÇÃO" if aberto <= -0.25 * cart['inicial'] else ""),
-        f"Já realizado (operações fechadas): ${cart['saldo']:.2f}",
-        f"Última hora: {len(hora)} operações fechadas, {wins} no lucro, resultado {money(ganhos)}",
-        f"Abertas agora: {ops} · saldo livre ${cart['livre']:.2f}",
-        f"Robôs: {formados} formados, {len(bots) - formados} em treinamento",
-        "Andares: " + ", ".join(f"{k} {v}" for k, v in andares.items()),
-        f"Melhores: {melhor}",
-        f"Piores: {pior}",
-        f"Mestre: {len(lic)} lições/aulas na última hora",
-    ]
+            abertas.append((b["name"], lado, resultado(lado, p["entry"], px, p["amount"], (agora - p["ts"]) / 3600), agora - p["ts"]))
+    aberto = sum(x[2] for x in abertas)
+    vivo = cart["saldo"] + aberto
+    # patrimônio de 1 hora atrás (foto gravada a cada minuto) = o resultado REAL da hora
+    ant = db.consulta("SELECT vivo FROM equity WHERE ts <= ? ORDER BY ts DESC LIMIT 1", (h1,))
+    delta = vivo - ant[0]["vivo"] if ant else None
+    fech = db.consulta("SELECT pnl, motivo, lado, bot FROM trades WHERE ts_fecha >= ?", (h1,))
+    n = len(fech)
+    wins = sum(1 for t in fech if t["pnl"] > 0)
+    realizado = sum(t["pnl"] for t in fech)
+    liq = [t for t in fech if t["motivo"] == "liquidação"]
+    abriram = sum(1 for x in abertas if x[3] < 3600) + len(db.consulta("SELECT id FROM trades WHERE ts_abre >= ?", (h1,)))
+    n_long = sum(1 for x in abertas if x[1] == "long")
+    n_short = len(abertas) - n_long
+    presas = sorted([x for x in abertas if x[2] < 0], key=lambda x: x[2])
+    hora = time.strftime("%H:%M", time.localtime(agora))
+
+    linhas = [f"PATRIMÔNIO (saldo + abertas): ${vivo:.2f}  |  desde o início: {money(vivo - cart['inicial'])}"]
+    linhas.append(f"Resultado REAL da última hora: {money(delta)}" if delta is not None
+                  else "Resultado da última hora: ainda sem 1 hora de histórico gravado")
+    linhas.append(f"Fechadas na hora: {n} ({wins} lucro / {n - wins} prejuízo) = {money(realizado)} realizado")
+    if liq:
+        linhas.append(f"⚠ Liquidações na hora: {len(liq)} ({money(sum(t['pnl'] for t in liq))})")
+    linhas.append(f"Entradas na hora: {abriram}")
+    linhas.append(f"Abertas agora: {len(abertas)} ({n_long} compra / {n_short} venda) = {money(aberto)} em aberto")
+    if presas:
+        p = presas[0]
+        linhas.append(f"Pior aberta: {p[0]} {'venda' if p[1] == 'short' else 'compra'} {money(p[2])} há {int(p[3] // 60)} min"
+                      + (f" · {len(presas)} no vermelho" if len(presas) > 1 else ""))
+    linhas.append(f"Saldo livre: ${cart['livre']:.2f} · realizado total: ${cart['saldo']:.2f}")
+    d = emp.s.get("diag") or {}
+    for c in (d.get("licoes") or [])[:2]:
+        linhas.append("• " + c)
+    regras = [r for r in emp.s.get("regras_log", []) if r["ts"] >= h1]
+    if regras:
+        linhas.append(f"Regras novas aprendidas na hora: {len(regras)}")
     if cart.get("rodada", 1) > 1:
         linhas.append(f"Banca já reiniciou: rodada {cart['rodada']}")
-    vivo = cart["saldo"] + aberto
-    titulo = f"Walker Jhol: ${vivo:.2f} ao vivo ({money(vivo - cart['inicial'])}) · aberto {money(aberto)}"
-    return titulo, "\n".join(linhas), ganhos
+    titulo = (f"Walker Jhol {hora} · {money(delta)} na hora · patrimônio ${vivo:.2f}" if delta is not None
+              else f"Walker Jhol {hora} · patrimônio ${vivo:.2f}")
+    return titulo, "\n".join(linhas), (delta if delta is not None else realizado)
 
 
 class Relatorio:
@@ -102,9 +114,8 @@ class Relatorio:
         self.ultimo = time.time()
         self.emp.s["relatorio_ultimo"] = self.ultimo
         try:
-            titulo, texto, ganhos = resumo(self.emp)
-            vivo_pos = "+" in titulo.split("(")[1][:2] if "(" in titulo else ganhos >= 0
-            enviar(self.top, titulo, texto, tags="chart_with_upwards_trend" if vivo_pos else "chart_with_downwards_trend")
+            titulo, texto, delta = resumo(self.emp)
+            enviar(self.top, titulo, texto, tags="chart_with_upwards_trend" if delta >= 0 else "chart_with_downwards_trend")
             self.erro = None
         except Exception as e:  # sem internet ou ntfy fora do ar: tenta na próxima hora
             self.erro = str(e)[:120]

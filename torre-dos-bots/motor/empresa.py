@@ -15,6 +15,8 @@ from dna import DEPT_NAME, TF_SEC, ajusta_10s, desfaz_10s, make_dna, mutate, sta
 from estrategias import espelho, descreve, saidas_antecipadas, sinais, leitura_rapida
 import entrevista
 import analise
+import db
+import diagnostico
 import mestre
 import relatorio
 import treino
@@ -46,6 +48,7 @@ class Empresa:
         self.lock = threading.RLock()   # o estudo roda em paralelo; o lock protege o estado da empresa
         self._fecha_lock = threading.RLock()  # fechamento de operações (ciclo + checagem de 1 em 1 s)
         self._cands, self._livro = [], {}     # candidatos a entrada do ciclo e livro de ofertas já consultado
+        db.abrir(self.data_dir)                # base de dados: toda operação com o contexto completo
         self.estudando = None
         self.s = None
         if os.path.exists(self.path):
@@ -599,6 +602,8 @@ class Empresa:
                     continue
                 if getattr(config, "FILTRO_CURTO", False) and self.lado_travado(b, ld):
                     continue
+                if diagnostico.bloqueado(self, b["dept"], ld, self.tendencia_curta(s)[0]):
+                    continue  # a base de dados mostrou que essa combinação perde
                 # no máximo 2 bots no mesmo lado da mesma moeda (não concentra o risco)
                 if not config.MOEDA_UNICA and sum(1 for p in self.todas_posicoes() if p["s"] == s and p["lado"] == ld) >= config.MAX_POR_MOEDA_LADO:
                     continue
@@ -662,6 +667,12 @@ class Empresa:
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
 
+    def contexto(self, s, fatores):
+        tend, var1h = self.tendencia_curta(s)
+        return {"nota": round(analise.nota(fatores, self.s.get("pesos_analise", {})), 1) if fatores else None,
+                "tend_5m": tend, "var1h": round(var1h, 3), "clima_1h": self.s["climas"].get(s, ["lateral", {}])[0],
+                "hora": time.localtime().tm_hour}
+
     def analisa_entrada(self, b, s, ld, c1):
         """Checklist completo da entrada (veja analise.py). Devolve (pontos, nota 0-100)."""
         try:
@@ -723,7 +734,7 @@ class Empresa:
             if amount > cart["livre"]:
                 return  # sem saldo livre: espera alguma operação fechar
         novo = {"s": s, "entry": px, "qty": amount / px, "amount": amount, "lado": lado, "porque": porque,
-                "margem": margem or amount, "alav": alav, "fatores": fatores,
+                "margem": margem or amount, "alav": alav, "fatores": fatores, "ctx": self.contexto(s, fatores), "mae": 0.0, "mfe": 0.0,
                     "tp": px * (1 + v * d["alvo"] / 100), "sl": px * (1 - v * d["stop"] / 100),
                     "be": px * (1 + v * d["be"] / 100) if d.get("be") else None, "be_ok": False,
                     "ts": now(), "checked": now() * 1000, "mode": "estagio" if b["training"] else self.mode(b["floor"]), "tf": d["tf"]}
@@ -827,6 +838,17 @@ class Empresa:
         net = resultado(lado, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
         if p.get("fatores"):  # a empresa aprende quais pontos da análise acertam
             analise.aprende(self.s.setdefault("pesos_analise", {}), p["fatores"], net > 0)
+        try:
+            ctx = p.get("ctx") or {}
+            db.grava_trade({"ts_abre": p["ts"], "ts_fecha": now(), "bot": b["name"], "bot_id": b["id"], "dept": b["dept"],
+                            "andar": b["floor"], "treino": int(bool(b.get("training"))), "moeda": p["s"], "lado": lado,
+                            "entrada": p["entry"], "saida": px, "valor": p["amount"], "margem": p.get("margem"),
+                            "alav": p.get("alav", 1), "pnl": net, "motivo": why, "dur": now() - p["ts"], "nota": ctx.get("nota"),
+                            "fatores": p.get("fatores"), "clima_1h": ctx.get("clima_1h"), "tend_5m": ctx.get("tend_5m"),
+                            "var1h": ctx.get("var1h"), "hora": ctx.get("hora"), "mae": p.get("mae"), "mfe": p.get("mfe"),
+                            "modo": p["mode"]})
+        except Exception as e:
+            self.err(f"base de dados: {e}")
         if p["mode"] in ("demo", "estagio"):
             velas = config.REST_CANDLES_DEMO if net > 0 else config.REST_CANDLES_LOSS_DEMO
         else:
@@ -1058,6 +1080,16 @@ class Empresa:
         if not hasattr(self, "relatorio"):
             self.relatorio = relatorio.Relatorio(self)
         self.relatorio.talvez_enviar()  # resumo de hora em hora no celular (app ntfy)
+        if now() - getattr(self, "diag_at", 0) > 600:
+            self.diag_at = now()
+            try:
+                self.s["diag"] = diagnostico.calcula(self)
+                for txt in diagnostico.regras(self):
+                    self.log(f"Regra aprendida: {txt}", "auth")
+                    self.s.setdefault("regras_log", []).append({"ts": now(), "texto": txt})
+                    self.s["regras_log"] = self.s["regras_log"][-30:]
+            except Exception as e:
+                self.err(f"diagnóstico: {e}")
         if now() - getattr(self, "mestre_at", 0) > 120:
             self.mestre_at = now()
             try:
@@ -1126,6 +1158,7 @@ class Empresa:
                 px[p["s"]] = agora
                 u = resultado(lado, p["entry"], agora, p["amount"], (now() - p["ts"]) / 3600)
                 ops.setdefault(str(b["id"]), []).append(round(u, 5))
+                p["mae"] = min(p.get("mae", 0.0), u); p["mfe"] = max(p.get("mfe", 0.0), u)
                 # só no lucro: fecha no segundo em que chega ao lucro mínimo (ou se perder a margem inteira)
                 if getattr(config, "SO_LUCRO", False) and p["mode"] != "real" and (bid if lado == "long" else ask):
                     if u >= self.lucro_alvo(p):
@@ -1134,6 +1167,14 @@ class Empresa:
                         fechar.append((b, p, agora, "liquidação"))
                 if p["mode"] in ("demo", "testnet", "estagio"):
                     upnl += u
+        if now() - getattr(self, "_eq_at", 0) >= 60:
+            self._eq_at = now()
+            try:
+                todas = self.todas_posicoes()
+                db.grava_equity(round(now()), self.carteira()["saldo"], round(upnl, 4), len(todas),
+                                sum(1 for p in todas if p.get("lado") == "long"), sum(1 for p in todas if p.get("lado") == "short"))
+            except Exception:
+                pass
         for b, p, preco, why in fechar:
             try:
                 self.close(b, preco, why, p)
@@ -1193,6 +1234,7 @@ class Empresa:
                 "errors": self.errors[-3:], "estudando": self.estudando, "mestre": self.s.get("mestre"),
                 "relatorio": self.relatorio.info() if hasattr(self, "relatorio") else None,
                 "pesos_analise": self.s.get("pesos_analise", {}), "ultima_entrada": self.s.get("ultima_entrada", 0),
+                "diag": self.s.get("diag"), "bloqueios": self.s.get("bloqueios", {}), "regras_log": self.s.get("regras_log", [])[-10:],
                 "mercado": binance.MERCADO,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
                 "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],

@@ -207,6 +207,11 @@ th.r,td.r{text-align:right}
     <div id="mestreBox"><p class="note" style="margin:0">O Mestre começa a avaliar quando os bots tiverem operações fechadas.</p></div>
   </section>
 
+  <section class="card" id="diagCard" style="display:none">
+    <h2>Base de dados · por que erramos <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· últimas 24 h, operações fechadas + abertas · atualiza a cada 10 min</small></h2>
+    <div id="diagBox"></div>
+  </section>
+
   <section class="card" id="avisosCard" style="display:none">
     <h2>Relatório no celular <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· resumo de hora em hora, sem abrir o PC</small></h2>
     <div id="avisosBox"></div>
@@ -404,11 +409,11 @@ const BLOCK_TXT={saldo:'Sem saldo livre na carteira demo: espera alguma operaç�
   pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda do capital atingido'};
 const CLIMA_TXT={alta:'Alta',queda:'Queda',lateral:'Lateral',agitado:'Agitado'};
 const CLIMA_COL={alta:'#3ddc97',queda:'#ff6b7a',lateral:'#8fb6ff',agitado:'#ffb86b'};
-const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta'],meme:['alta','lateral'],super:['alta','lateral'],bbrsi:['alta','lateral'],macd:['alta','lateral'],stoch:['alta','lateral'],leitura:['alta','lateral','queda']};
-const PERMITIDO_VENDA={trend:['queda'],rev:['queda','lateral'],brk:['queda','lateral'],hunt:[],meme:['queda'],super:['queda','lateral'],bbrsi:['queda','lateral'],macd:['queda','lateral'],stoch:['queda','lateral'],leitura:['queda','lateral','alta']};
+const PERMITIDO={trend:['alta'],rev:['alta','lateral'],brk:['alta','lateral'],hunt:['alta'],meme:['alta','lateral'],super:['alta','lateral'],bbrsi:['alta','lateral'],macd:['alta','lateral'],stoch:['alta','lateral'],leitura:['alta','lateral','queda'],vwap:['alta','lateral'],donch:['alta','lateral'],pull:['alta','lateral']};
+const PERMITIDO_VENDA={trend:['queda'],rev:['queda','lateral'],brk:['queda','lateral'],hunt:[],meme:['queda'],super:['queda','lateral'],bbrsi:['queda','lateral'],macd:['queda','lateral'],stoch:['queda','lateral'],leitura:['queda','lateral','alta'],vwap:['queda','lateral'],donch:['queda','lateral'],pull:['queda','lateral']};
 const BTC_BLOQUEIA={long:['queda','agitado'],short:['alta','agitado']};
 const LADO_TXT={long:'Compra',short:'Venda'};
-const pode=(dp,lado,cm,cb)=>(lado==='long'?PERMITIDO:PERMITIDO_VENDA)[dp].includes(cm)&&!BTC_BLOQUEIA[lado].includes(cb);
+const pode=(dp,lado,cm,cb)=>((lado==='long'?PERMITIDO:PERMITIDO_VENDA)[dp]||['alta','lateral','queda']).includes(cm)&&!BTC_BLOQUEIA[lado].includes(cb);
 const STUDY=new Set(['clima','treino','cota']);
 const BLOCK_TAG={saldo:'SEM SALDO',clima:'ESPERANDO',treino:'TREINANDO',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
 const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes',super:'Supertrend',bbrsi:'Bollinger',macd:'MACD',stoch:'Estocástico',leitura:'Leitura',vwap:'VWAP',donch:'Donchian',pull:'Pullback'};
@@ -468,7 +473,7 @@ async function poll(){
     const r=await fetch('/api/estado',{cache:'no-store'});
     const d=await r.json();
     if(d.bots) apply(d);
-  }catch(e){}
+  }catch(e){ console.error('painel:', e && e.stack || e); }
   setTimeout(poll,2500);
 }
 
@@ -561,7 +566,9 @@ function renderCard(){
     pb.innerHTML=`<div class="auth" style="border-color:var(--line);background:var(--panel-2)"><p><b>Última análise às ${hhmm(a.ts)}</b> · gráfico de ${a.tf}</p>
       <p style="font-size:12.5px">Olhou ${esc(a.moedas.join(', '))}: ${a.sinal?`<b class="up">sinal em ${esc(a.sinal)}</b>`:'nenhum sinal da estratégia dele, então não entrou.'}</p></div>`;
   } else pb.innerHTML='';
-  const ms=b.mestre, eb=$('entBox'), mestreHtml=ms&&ms.nota?`<div class="auth" style="border-color:rgba(255,204,77,.5)"><p><b>Avaliação do Mestre:</b> nota <b>${ms.nota}</b> · ${ms.n} op. · acerto ${pctTxt(ms.wr||0)} · PF ${(ms.pf||0).toFixed(2)}</p>${ms.licao?`<p style="font-size:12.5px">Última lição: ${esc(ms.licao)}</p>`:''}${b.lado_mestre&&b.lado_mestre.ate>S.ts?`<p style="font-size:12.5px">Por ordem do Mestre, opera só <b>${b.lado_mestre.lado.toUpperCase()}</b> até ${hhmm(b.lado_mestre.ate)}</p>`:''}</div>`:'';
+  let ms=b.mestre, eb=$('entBox'), mestreHtml=ms&&ms.nota?`<div class="auth" style="border-color:rgba(255,204,77,.5)"><p><b>Avaliação do Mestre:</b> nota <b>${ms.nota}</b> · ${ms.n} op. · acerto ${pctTxt(ms.wr||0)} · PF ${(ms.pf||0).toFixed(2)}</p>${ms.licao?`<p style="font-size:12.5px">Última lição: ${esc(ms.licao)}</p>`:''}${b.lado_mestre&&b.lado_mestre.ate>S.ts?`<p style="font-size:12.5px">Por ordem do Mestre, opera só <b>${b.lado_mestre.lado.toUpperCase()}</b> até ${hhmm(b.lado_mestre.ate)}</p>`:''}</div>`:'';
+  const dg=S.diag&&(S.diag.bots||[]).find(x=>x.id===b.id);
+  if(dg&&dg.motivos.length) mestreHtml+=`<div class="auth" style="border-color:var(--line)"><p><b>Diagnóstico (24 h):</b> ${dg.n} op. · acerto ${Math.round(dg.wr*100)}% · <span class="${dg.pnl>=0?'up':'down'}">${money(dg.pnl)}</span></p><p style="font-size:12.5px">${dg.motivos.map(esc).join('<br>')}</p></div>`;
   const es=b.estudo;
   if(es||mestreHtml){ if(!es){ eb.innerHTML=mestreHtml; } else {
     const pc=Object.entries(es.por_clima||{}).map(([k,r])=>`<span style="color:${CLIMA_COL[k]}">${CLIMA_TXT[k]}</span> ${r.n} op. ${money(r.pnl)}`).join(' · ');
@@ -737,6 +744,26 @@ function renderMestre(){
     ${(m.noticias||[]).length?`<p style="margin:10px 0 4px"><b>Notícias que o Mestre está repassando</b></p><ul class="feed" style="max-height:170px">${m.noticias.map(n=>`<li><time>${hhmm(n.ts)}</time><span>${esc(n.titulo)} <small style="color:var(--muted)">· ${esc(n.fonte)}</small></span></li>`).join('')}</ul>`:''}`;
 }
 let VIVO=null;
+function renderDiag(){
+  const d=S.diag; if(!d||!d.total) return; $('diagCard').style.display='';
+  const cor=v=>v>=0?'up':'down';
+  const tab=(tit,g)=>g&&g.length?`<div style="min-width:220px;flex:1;overflow-x:auto"><p style="margin:0 0 4px"><b>${tit}</b></p><table><thead><tr><th></th><th class="r">op.</th><th class="r">acerto</th><th class="r">por op.</th><th class="r">total</th></tr></thead><tbody>`+
+    g.slice().reverse().map(x=>`<tr><td class="b">${esc(x.grupo)}</td><td class="r">${x.n}</td><td class="r">${Math.round(x.wr*100)}%</td><td class="r ${cor(x.media)}">${money(x.media)}</td><td class="r ${cor(x.pnl)}">${money(x.pnl)}</td></tr>`).join('')+'</tbody></table></div>':'';
+  const bots=d.bots||[], piores=bots.filter(b=>b.pnl<0).slice(0,6), melhores=bots.filter(b=>b.pnl>0).slice(-4).reverse();
+  const lb=b=>`<li><span><b>${esc(b.bot)}</b> <span class="${cor(b.pnl)}">${money(b.pnl)}</span> · ${b.n} op. · acerto ${Math.round(b.wr*100)}%${b.motivos.length?'<br><small>'+b.motivos.map(esc).join(' · ')+'</small>':''}</span></li>`;
+  const bl=Object.entries(S.bloqueios||{}).filter(([k,v])=>v.ate>S.ts);
+  $('diagBox').innerHTML=`<p style="margin:0 0 8px">Fechadas: <b>${d.fechadas.n}</b> op., acerto ${Math.round(d.fechadas.wr*100)}%, <b class="${cor(d.fechadas.pnl)}">${money(d.fechadas.pnl)}</b> ·
+      Abertas: <b>${d.abertas.n}</b>, <b class="${cor(d.abertas.pnl)}">${money(d.abertas.pnl)}</b> em aberto ·
+      Total real: <b class="${cor(d.total.pnl)}">${money(d.total.pnl)}</b>${d.liquidacoes?` · <span class="down">${d.liquidacoes} liquidação(ões)</span>`:''}</p>
+    ${(d.licoes||[]).length?'<p style="margin:0 0 8px"><b>O que os números mostram:</b><br>'+d.licoes.map(x=>'• '+esc(x)).join('<br>')+'</p>':'<p class="note" style="margin:0 0 8px">Ainda sem amostra suficiente para conclusões (mínimo de 8 operações por grupo).</p>'}
+    <div style="display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px">${tab('Por tendência de 5 min na entrada',d.por_tendencia)}${tab('Por nota da análise',d.por_nota)}${tab('Por lado',d.por_lado)}${tab('Por estratégia',d.por_estrategia)}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:14px">
+      <div style="flex:1;min-width:260px"><p style="margin:0 0 4px"><b>Mais no vermelho e por quê</b></p><ul class="feed" style="max-height:260px">${piores.map(lb).join('')||'<li><span>ninguém no vermelho</span></li>'}</ul></div>
+      <div style="flex:1;min-width:260px"><p style="margin:0 0 4px"><b>Mais no verde</b></p><ul class="feed" style="max-height:260px">${melhores.map(lb).join('')||'<li><span>ninguém no verde ainda</span></li>'}</ul></div>
+    </div>
+    <p style="margin:10px 0 4px"><b>Regras aprendidas ativas</b> <small style="color:var(--muted)">(combinações que comprovadamente perdem ficam bloqueadas)</small></p>
+    ${bl.length?'<ul class="feed">'+bl.map(([k,v])=>{const [dp,ld,tn]=k.split('|');return `<li><span>${esc((DEPTS[dp]||{}).name||dp)} · ${ld==='long'?'compra':'venda'} com 5 min em ${esc(tn)}: ${v.n} op., <span class="down">${money(v.pnl)}</span>, acerto ${Math.round(v.wr*100)}% · bloqueado até ${hhmm(v.ate)}</span></li>`}).join('')+'</ul>':'<p class="note" style="margin:0">Nenhuma ainda (precisa de pelo menos 12 operações numa combinação).</p>'}`;
+}
 function renderAvisos(){
   const r=S.relatorio; if(!r) return; $('avisosCard').style.display='';
   $('avisosBox').innerHTML=`<p style="margin:0 0 6px">1. Instale no celular o app gratuito <b>ntfy</b> (Play Store ou App Store).<br>
@@ -851,7 +878,7 @@ function renderTop(){
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora(); renderMestre(); renderAvisos();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora(); renderMestre(); renderAvisos(); renderDiag();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderMercado(){ const el=$('mercado'); if(!S||!el) return;
