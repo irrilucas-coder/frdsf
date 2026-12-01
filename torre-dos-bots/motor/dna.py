@@ -6,7 +6,7 @@ import config
 TF_SEC = {"10s": 10, "1m": 60, "3m": 180, "5m": 300, "15m": 900, "1h": 3600}
 DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas", "meme": "Memes",
              "super": "Supertrend", "bbrsi": "Bollinger + RSI", "macd": "MACD", "stoch": "Estocástico",
-             "leitura": "Leitura de mercado"}
+             "leitura": "Leitura de mercado", "vwap": "VWAP", "donch": "Donchian", "pull": "Pullback nas médias"}
 
 
 def stats(hist):
@@ -53,6 +53,16 @@ def _make_dna(dept):
              "janela": ri(6, 14), "limiar": ri(35, 65), "volx": round(r(1.0, 1.8), 1)}
         d["be"] = round(r(0.4, 0.7) * d["alvo"], 2)
         return d
+    if dept in ("vwap", "donch", "pull"):
+        d = {"tf": "1m", "hold": ri(5, 25), "ema_t": ri(50, 200), "alvo": round(r(0.5, 1.8), 2), "stop": round(r(0.4, 1.2), 2)}
+        d["be"] = 0 if random.random() < 0.4 else round(r(0.35, 0.7) * d["alvo"], 2)
+        if dept == "vwap":
+            d.update(vw_per=ri(30, 120), vw_dev=round(r(1.0, 2.5), 2))
+        elif dept == "donch":
+            d.update(canal=ri(20, 60), volx=round(r(1.0, 2.0), 2))
+        else:
+            d.update(ef=ri(8, 13), em=ri(18, 26), el=ri(40, 60), rsi_min=ri(40, 52))
+        return d
     if dept in ("super", "bbrsi", "macd", "stoch"):
         d = {"tf": random.choice(["1m", "3m", "3m", "5m", "5m", "15m"]), "hold": ri(4, 24), "ema_t": ri(50, 200),
              "alvo": round(r(0.6, 2.2), 2), "stop": round(r(0.4, 1.4), 2)}
@@ -96,6 +106,8 @@ def mutate(dna):
             continue
         nv = v * (1 + random.gauss(0, 0.12))
         d[k] = max(2, round(nv)) if isinstance(v, int) else round(nv, 3)
+    if "ef" in d:  # médias do pullback sempre em ordem: rápida < meio < lenta
+        d["em"] = max(d["em"], d["ef"] + 3); d["el"] = max(d["el"], d["em"] + 8)
     if "emaR" in d and d["emaR"] >= d["emaL"]:
         d["emaL"] = d["emaR"] + 10
     d["ema_t"] = min(200, max(30, d["ema_t"]))

@@ -17,6 +17,7 @@ import entrevista
 import mestre
 import relatorio
 import treino
+from indicadores import ema
 from simulador import preco_breakeven, resultado
 
 def now():
@@ -121,8 +122,9 @@ class Empresa:
                     b["review_at"] = now() + config.REVIEW_EVERY
                 self.s["bots"].append(b); novos.append(b)
         if novos and avisar:
-            self.log(f"{len(novos)} bots novos contratados com estratégias públicas conhecidas (Supertrend, Bollinger+RSI, "
-                     f"MACD e Estocástico). Começam no centro de treinamento", "hire")
+            deps = ", ".join(sorted({DEPT_NAME[b["dept"]] for b in novos}))
+            self.log(f"{len(novos)} bots novos contratados com estratégias conhecidas do mercado ({deps}). "
+                     f"Começam no centro de treinamento", "hire")
             self.news(f"Walker Jhol contrata {len(novos)} bots com estratégias clássicas do mercado")
 
     def bots(self):
@@ -349,7 +351,53 @@ class Empresa:
         return ["long", "short"] if b.get("lado") == "ambos" else [b["lado"]]
 
     def lado_ok(self, b, sym, lado):
-        return regime.pode(b["dept"], lado, self.s["climas"].get(sym, ["lateral", {}])[0], self.global_clima())
+        return (regime.pode(b["dept"], lado, self.s["climas"].get(sym, ["lateral", {}])[0], self.global_clima())
+                and self.curto_ok(sym, lado))
+
+    def tendencia_curta(self, sym):
+        """Tendência do gráfico de 5 min (médias de 21 e 55) e quanto o preço andou na última hora."""
+        try:
+            c = self.candles(sym, "5m")
+        except binance.BinanceError:
+            return "neutra", 0.0
+        if len(c) < 60:
+            return "neutra", 0.0
+        cl = [k["c"] for k in c]
+        e21, e55 = ema(cl, 21)[-1], ema(cl, 55)[-1]
+        var1h = (cl[-1] / cl[-13] - 1) * 100
+        if cl[-1] > e21 > e55:
+            return "alta", var1h
+        if cl[-1] < e21 < e55:
+            return "queda", var1h
+        return "neutra", var1h
+
+    def curto_ok(self, sym, lado):
+        if not getattr(config, "FILTRO_CURTO", False):
+            return True
+        tend, var1h = self.tendencia_curta(sym)
+        if lado == "long":
+            return tend != "queda" and var1h > -config.MOVIMENTO_FORTE
+        return tend != "alta" and var1h < config.MOVIMENTO_FORTE
+
+    def lado_travado(self, b, ld):
+        """Proteções: não acumula no lado em que já está perdendo e freia o lado que está no vermelho."""
+        todas, perda_lado, n_lado = [], 0.0, 0
+        for o in self.bots():
+            for p in self.posicoes(o):
+                if p.get("lado", "long") != ld:
+                    continue
+                n_lado += 1
+                bid, ask = self.book.get(p["s"], (0, 0))
+                px = (bid if ld == "long" else ask) or p["entry"]
+                u = resultado(ld, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
+                perda_lado += min(0.0, u)
+                if o is b and u < 0:
+                    return "já tem operação perdendo nesse lado"
+        if n_lado >= config.MAX_POR_LADO:
+            return "limite de operações nesse lado"
+        if perda_lado <= -config.FREIO_PERDA_LADO:
+            return "freio: esse lado está no vermelho"
+        return None
 
     def clima_ok(self, b, sym):
         return any(self.lado_ok(b, sym, ld) for ld in self.lados(b))
@@ -545,7 +593,9 @@ class Empresa:
                 continue
             olhadas.append(s[:-4])
             for ld in self.lados(b):
-                if not b["training"] and not self.lado_ok(b, s, ld):
+                if not self.lado_ok(b, s, ld):
+                    continue
+                if getattr(config, "FILTRO_CURTO", False) and self.lado_travado(b, ld):
                     continue
                 # no máximo 2 bots no mesmo lado da mesma moeda (não concentra o risco)
                 if not config.MOEDA_UNICA and sum(1 for p in self.todas_posicoes() if p["s"] == s and p["lado"] == ld) >= config.MAX_POR_MOEDA_LADO:
@@ -673,7 +723,7 @@ class Empresa:
             net = resultado(lado, p["entry"], sair, p["amount"], (now() - p["ts"]) / 3600)
             if config.MOEDA_UNICA and s != config.MOEDA_UNICA:
                 self.close(b, sair, "moeda única (BTC)", p)
-            elif net >= config.LUCRO_MIN_USD:
+            elif net >= self.lucro_alvo(p):
                 self.close(b, sair, "lucro", p)
             elif p.get("alav", 1) > 1 and net <= -1.0 * p.get("margem", p["amount"]):
                 self.close(b, sair, "liquidação", p)  # a corretora fecha se a perda engolir a margem
@@ -832,6 +882,14 @@ class Empresa:
             self.log(f"Capital caiu para ${cap + c['real']:.2f}, abaixo do piso de ${cap * config.FLOOR_PCT / 100:.2f}. "
                      "Todo o dinheiro real parou e só volta com a sua autorização", "auth")
             self.news("Walker Jhol protege o capital: dinheiro real parado até o dono decidir")
+
+    def lucro_alvo(self, p):
+        """Lucro mínimo para fechar: começa em LUCRO_MIN_USD e diminui se a operação ficar parada (nunca negativo)."""
+        alvo, idade = config.LUCRO_MIN_USD, now() - p["ts"]
+        for seg, valor in getattr(config, "LUCRO_DECAI", []):
+            if idade >= seg:
+                alvo = min(alvo, valor)
+        return alvo
 
     def resultado_andar(self, b):
         """Lucro/perda desde que o bot chegou no andar atual (ou no treinamento), com as operações em aberto."""
@@ -1030,7 +1088,7 @@ class Empresa:
                 ops.setdefault(str(b["id"]), []).append(round(u, 5))
                 # só no lucro: fecha no segundo em que chega ao lucro mínimo (ou se perder a margem inteira)
                 if getattr(config, "SO_LUCRO", False) and p["mode"] != "real" and (bid if lado == "long" else ask):
-                    if u >= config.LUCRO_MIN_USD:
+                    if u >= self.lucro_alvo(p):
                         fechar.append((b, p, agora, "lucro"))
                     elif p.get("alav", 1) > 1 and u <= -p.get("margem", p["amount"]):
                         fechar.append((b, p, agora, "liquidação"))
@@ -1062,7 +1120,7 @@ class Empresa:
                 if getattr(config, "SO_LUCRO", False) and p["mode"] != "real":
                     # alvo = preço do lucro mínimo; stop = preço de liquidação (não há stop de perda)
                     v = 1 if lado == "long" else -1
-                    f = config.LUCRO_MIN_USD / p["amount"] + 2 * config.FEE_FUT
+                    f = self.lucro_alvo(p) / p["amount"] + 2 * config.FEE_FUT
                     ops[-1]["tp"] = p["entry"] * (1 + v * f)
                     ops[-1]["sl"] = (p["entry"] * (1 - v * (1.0 * p.get("margem", p["amount"]) / p["amount"] - 2 * config.FEE_FUT))
                                      if p.get("alav", 1) > 1 else 0)
@@ -1129,7 +1187,7 @@ def nome_bot(i):
 VAGAS_INICIAIS = ([("trend", "ambos")] * 4 + [("rev", "ambos")] * 4 + [("brk", "ambos")] * 4
                   + [("hunt", "ambos")] * 3 + [("meme", "ambos")] * 5)
 # estratégias públicas conhecidas (Supertrend, Bollinger+RSI, MACD, Estocástico): 3 bots cada
-NOVOS_DEPTOS = {"super": 3, "bbrsi": 3, "macd": 3, "stoch": 3, "leitura": 8}
+NOVOS_DEPTOS = {"super": 3, "bbrsi": 3, "macd": 3, "stoch": 3, "leitura": 8, "vwap": 2, "donch": 2, "pull": 2}
 
 GENE_NOME = {"alvo": "stop de lucro", "stop": "stop loss", "be": "breakeven", "hold": "saída por tempo",
              "ema_t": "média de tendência", "emaR": "EMA rápida", "emaL": "EMA lenta", "rsi": "RSI",

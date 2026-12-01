@@ -23,6 +23,9 @@ PERMITIDO_VENDA = {
     "bbrsi": {"queda", "lateral"},
     "macd": {"queda", "lateral"},
     "stoch": {"queda", "lateral"},
+    "vwap": {"queda", "lateral"},
+    "donch": {"queda", "lateral"},
+    "pull": {"queda", "lateral"},
 }
 BTC_BLOQUEIA = {"long": {"queda", "agitado"}, "short": {"alta", "agitado"}}
 
@@ -37,6 +40,9 @@ PERMITIDO = {
     "bbrsi": {"alta", "lateral"},
     "macd": {"alta", "lateral"},
     "stoch": {"alta", "lateral"},
+    "vwap": {"alta", "lateral"},
+    "donch": {"alta", "lateral"},
+    "pull": {"alta", "lateral"},
 }
 
 

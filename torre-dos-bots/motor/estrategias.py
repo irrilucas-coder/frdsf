@@ -188,8 +188,66 @@ def descreve(c, lado, janela=10):
             f"volume {d['volx']:.1f}× a média · nota {nota:+.0f}")
 
 
+def vwap_volta(c, dna):
+    """VWAP: o preço se afasta demais para baixo da média ponderada pelo volume (VWAP móvel) e
+    o candle seguinte volta com força (volta à média, muito usada por mesas de day trade)."""
+    n, per, dev = len(c), dna["vw_per"], dna["vw_dev"]
+    out = [False] * n
+    pv = [k["c"] * k["v"] for k in c]
+    sp = sv = 0.0
+    vw = [None] * n
+    for i in range(n):
+        sp += pv[i]; sv += c[i]["v"]
+        if i >= per:
+            sp -= pv[i - per]; sv -= c[i - per]["v"]
+        if i >= per - 1 and sv > 0:
+            vw[i] = sp / sv
+    for i in range(per + 1, n):
+        if vw[i - 1] is None:
+            continue
+        dif = [c[j]["c"] - vw[j] for j in range(i - per, i) if vw[j] is not None]
+        if len(dif) < 10:
+            continue
+        m = sum(dif) / len(dif)
+        sd = (sum((x - m) ** 2 for x in dif) / len(dif)) ** 0.5
+        out[i] = (c[i - 1]["c"] < vw[i - 1] - dev * sd and c[i]["c"] > c[i - 1]["h"] and c[i]["c"] > c[i]["o"])
+    return out
+
+
+def donchian(c, dna):
+    """Canal de Donchian (Tartarugas): rompe a máxima dos últimos N candles, acima da média de
+    tendência e com volume acima do normal."""
+    highs = [k["h"] for k in c]
+    closes = [k["c"] for k in c]
+    mx = rolling_max(highs, dna["canal"])
+    tr = ema(closes, dna["ema_t"])
+    out = [False] * len(c)
+    for i in range(21, len(c)):
+        if mx[i] is None or tr[i] is None:
+            continue
+        vm = sum(k["v"] for k in c[i - 20:i]) / 20 or 1
+        out[i] = closes[i] > mx[i] and closes[i] > tr[i] and c[i]["v"] >= dna["volx"] * vm and closes[i] > c[i]["o"]
+    return out
+
+
+def pullback_ema(c, dna):
+    """Pullback nas médias: tendência organizada (média rápida > média > lenta), o preço recua até a
+    média do meio e volta a fechar acima da rápida com candle de força (entrar na correção, não no topo)."""
+    closes = [k["c"] for k in c]
+    ef, em, el = ema(closes, dna["ef"]), ema(closes, dna["em"]), ema(closes, dna["el"])
+    r = rsi(closes, 14)
+    out = [False] * len(c)
+    for i in range(1, len(c)):
+        if None in (ef[i], em[i], el[i], r[i]):
+            continue
+        out[i] = (ef[i] > em[i] > el[i] and min(c[i]["l"], c[i - 1]["l"]) <= em[i] and closes[i] > ef[i]
+                  and closes[i] > c[i]["o"] and r[i] > dna["rsi_min"])
+    return out
+
+
 SINAL = {"leitura": leitura, "trend": tendencia, "rev": reversao, "brk": rompimento, "hunt": cacador, "meme": meme,
-         "super": super_trend, "bbrsi": bollinger_rsi, "macd": macd_cruz, "stoch": estocastico}
+         "super": super_trend, "bbrsi": bollinger_rsi, "macd": macd_cruz, "stoch": estocastico,
+         "vwap": vwap_volta, "donch": donchian, "pull": pullback_ema}
 
 
 def espelho(c):

@@ -194,3 +194,10 @@ DESCE_PERDA = 3.0               # perda (fechadas + em aberto) que faz descer um
 # ---------------- Relatório no celular (app gratuito ntfy): resumo de hora em hora e avisos importantes
 RELATORIO_LIGADO = True
 RELATORIO_A_CADA = 3600         # segundos entre um relatório e outro
+
+# ---------------- Proteções da estratégia (demo)
+FILTRO_CURTO = True             # só compra se o gráfico de 5 min não estiver em queda; só vende se não estiver em alta
+MOVIMENTO_FORTE = 1.2           # BTC subiu mais que 1,2% na última hora: ninguém vende (e caiu 1,2%: ninguém compra)
+MAX_POR_LADO = 20               # no máximo 20 operações abertas no mesmo lado (compra ou venda), somando todos
+FREIO_PERDA_LADO = 30.0         # perda em aberto de um lado passou de US$ 30: ninguém abre mais nesse lado
+LUCRO_DECAI = [(1800, 0.25), (5400, 0.05)]  # operação parada: depois de 30 min aceita US$ 0,25; depois de 90 min, US$ 0,05 (sempre lucro)

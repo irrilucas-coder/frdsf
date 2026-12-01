@@ -394,6 +394,9 @@ const DEPTS={
   macd: {name:'MACD',color:'#ffd54f', dark:'#b8952a'},
   stoch:{name:'Estocástico',color:'#9fa8ff', dark:'#5a63c4'},
   leitura:{name:'Leitura de mercado',color:'#ff6e6e', dark:'#b83a3a'},
+  vwap:{name:'VWAP',color:'#4dd0e1', dark:'#1f8a99'},
+  donch:{name:'Donchian',color:'#a1887f', dark:'#6d4c41'},
+  pull:{name:'Pullback nas médias',color:'#81c784', dark:'#3f8a43'},
 };
 const BLOCK_TXT={saldo:'Sem saldo livre na carteira demo: espera alguma operação fechar',clima:'Esperando o clima certo: o mercado agora não é o da especialidade dele',treino:'No centro de treinamento: estudando o histórico dos gráficos',
   descanso:'Descansando depois da última operação',cota:'Já fez as entradas permitidas hoje',fila:'Na fila: o limite de operações abertas ao mesmo tempo foi atingido',
@@ -408,10 +411,10 @@ const LADO_TXT={long:'Compra',short:'Venda'};
 const pode=(dp,lado,cm,cb)=>(lado==='long'?PERMITIDO:PERMITIDO_VENDA)[dp].includes(cm)&&!BTC_BLOQUEIA[lado].includes(cb);
 const STUDY=new Set(['clima','treino','cota']);
 const BLOCK_TAG={saldo:'SEM SALDO',clima:'ESPERANDO',treino:'TREINANDO',descanso:'DESCANSO',cota:'COTA DO DIA',fila:'NA FILA',auth:'AGUARDANDO',meta:'META BATIDA',limite:'LIMITE DO DIA',pausa:'PAUSA',panico:'ESPERANDO MERCADO',empresa:'PARADO'};
-const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes',super:'Supertrend',bbrsi:'Bollinger',macd:'MACD',stoch:'Estocástico',leitura:'Leitura'};
+const DEPT_SHORT={trend:'Tendência',rev:'Reversão',brk:'Rompimento',hunt:'Caçadores',meme:'Memes',super:'Supertrend',bbrsi:'Bollinger',macd:'MACD',stoch:'Estocástico',leitura:'Leitura',vwap:'VWAP',donch:'Donchian',pull:'Pullback'};
 const DNA_LBL={janela:'Leitura: candles analisados',limiar:'Leitura: nota mínima para entrar',st_per:'Supertrend: período do ATR',st_mult:'Supertrend: multiplicador',bb_per:'Bollinger: período',bb_dev:'Bollinger: desvios',rsi_buy:'RSI máximo para entrar',rapida:'MACD rápida',lenta:'MACD lenta',sinal:'MACD sinal',st_len:'Estocástico: período',nivel:'Estocástico: nível de virada',rsi_min:'RSI rápido mínimo para entrar',hold:'Saída por tempo (candles)',ema_t:'Só compra acima da média de',be:'Stop vai para o empate com lucro de (%)',tf:'Tempo gráfico',alvo:'Stop de lucro por operação (%)',stop:'Stop loss por operação (%)',emaR:'EMA rápida',emaL:'EMA lenta',
   rsi:'RSI (período)',compra:'Compra quando o RSI volta acima de',venda:'Vende quando o RSI passa de',canal:'Canal de rompimento (candles)',
-  vol:'Volume mínimo (× média)',volx:'Volume mínimo (× média)',idade:'Idade mínima da moeda (h)'};
+  vol:'Volume mínimo (× média)',volx:'Volume mínimo (× média)',idade:'Idade mínima da moeda (h)',vw_per:'VWAP: candles',vw_dev:'VWAP: desvios para entrar',ef:'Média rápida',em:'Média do meio',el:'Média lenta'};
 
 // ================= Utilidades =================
 const rnd=(a,b)=>a+Math.random()*(b-a);

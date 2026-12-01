@@ -39,8 +39,10 @@ def _genes_numericos(d):
     return {k: v for k, v in d.items() if isinstance(v, (int, float)) and not isinstance(v, bool) and k not in ("ema_t",)}
 
 
-TROCA_A_CADA = 30 * 60   # cada bot recebe no máximo uma aula de colega a cada 30 minutos
-PESO_AULA = 0.3          # quanto da estratégia do melhor colega ele absorve em cada aula
+TROCA_A_CADA = 30 * 60   # quem está pouco no vermelho: uma aula a cada 30 minutos
+TROCA_URGENTE = 10 * 60  # quem está muito no vermelho (perda de US$ 1 ou mais): aula a cada 10 minutos
+PESO_AULA = 0.3          # quanto da estratégia do colega ele absorve numa aula normal
+PESO_MAX = 0.5           # no vermelho forte absorve até 50%
 
 
 def resultado_bot(emp, b):
@@ -74,20 +76,22 @@ def troca_experiencia(emp, agora):
         if not professores:
             continue
         alunos = [x for x in lista if x[0] < 0 and (x[1] >= 3 or x[0] <= -1)]
-        for k, (tot, n, b) in enumerate(reversed(alunos)):  # o pior primeiro
-            if agora - b.get("aula_at", 0) < TROCA_A_CADA:
+        for k, (tot, n, b) in enumerate(reversed(alunos)):  # o mais vermelho primeiro, com o melhor professor
+            espera = TROCA_URGENTE if tot <= -1 else TROCA_A_CADA
+            if agora - b.get("aula_at", 0) < espera:
                 continue
             ptot, pn, prof = professores[k % len(professores)]
+            peso = min(PESO_MAX, PESO_AULA + 0.05 * max(0.0, -tot))  # quanto mais vermelho, mais ele absorve
             if prof is b:
                 continue
             d = b["dna"]
             for g, v in _genes_numericos(prof["dna"]).items():
                 if g in d and isinstance(d[g], (int, float)) and not isinstance(d[g], bool):
-                    nv = d[g] + (v - d[g]) * PESO_AULA
+                    nv = d[g] + (v - d[g]) * peso
                     d[g] = round(nv) if isinstance(d[g], int) else round(nv, 3)
             b["aula_at"] = agora
             texto = (f"aula com {prof['name']} ({ptot:+.2f} nas últimas operações): estava em {tot:+.2f} "
-                     f"e ajustou {int(PESO_AULA * 100)}% da estratégia na direção da dele")
+                     f"e ajustou {int(peso * 100)}% da estratégia na direção da dele")
             b.setdefault("mestre", {})["licao"] = texto
             b.setdefault("aulas", []).append({"ts": agora, "com": prof["name"], "antes": round(tot, 2)})
             b["aulas"] = b["aulas"][-10:]
