@@ -223,3 +223,4 @@ FUNDING_ALERTA_ANUAL = 40.0     # avisa no celular quando alguma moeda passar de
 COMITE = True
 COMITE_TOP = 5                  # avalia as 5 melhores oportunidades do ciclo (da melhor para a pior)
 HOLD_MAX = 3 * 3600             # operação do comitê fica no máximo 3 h (se não bateu stop nem alvo, sai)
+MODO_APRENDIZADO = True         # demo: entra mesmo com Contra/Risco contra (aprende com o resultado real); travas duras continuam

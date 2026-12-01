@@ -799,7 +799,7 @@ function renderMesa(){
   const abertos=[...document.querySelectorAll('#mesaBox details[open]')].map(d=>d.dataset.id);
   const lista=(c.ultimas||[]).slice().reverse().slice(0,10).map(r=>{
     const li=a=>a&&a.length?a.map(esc).join('; '):'nenhuma';
-    return `<details data-id="${r.id}"${abertos.includes(String(r.id))?' open':''} style="border-bottom:1px solid var(--line);padding:6px 0"><summary style="cursor:pointer"><b class="${corDec[r.decisao]}">${r.decisao}</b> · ${esc(r.ativo)} ${r.direcao} · qualidade ${Math.round(r.qualidade)} · R/R ${r.rr} · ${hhmm(r.ts)} · <span style="color:var(--muted)">${esc(r.motivo)}</span></summary>
+    return `<details data-id="${r.id}"${abertos.includes(String(r.id))?' open':''} style="border-bottom:1px solid var(--line);padding:6px 0"><summary style="cursor:pointer"><b class="${corDec[r.decisao]}">${r.decisao}${r.aprendizado?' (aprendizado)':''}</b> · ${esc(r.ativo)} ${r.direcao} · qualidade ${Math.round(r.qualidade)} · R/R ${r.rr} · ${hhmm(r.ts)} · <span style="color:var(--muted)">${esc(r.motivo)}</span></summary>
       <div style="font-size:12.5px;line-height:1.55;padding:6px 0 0 14px">
       <b>ATIVO:</b> ${esc(r.ativo)} · <b>DIREÇÃO:</b> ${r.direcao} · <b>PREÇO DE REFERÊNCIA:</b> ${fmtPx(r.preco)} · <b>TIMEFRAME:</b> ${esc(r.timeframe)}<br>
       <b>CONTEXTO:</b> ${esc(r.contexto)}<br>

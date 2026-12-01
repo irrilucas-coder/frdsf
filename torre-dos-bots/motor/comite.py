@@ -14,6 +14,7 @@ import time
 from indicadores import atr, ema, rsi
 
 RR_MIN = 1.5            # risco/retorno mínimo (já com as taxas)
+RR_MIN_APRENDIZADO = 1.2  # no modo aprendizado (demo), aceita a partir de 1,2
 STOP_MIN_PCT = 0.4      # stop nunca mais perto que 0,4% (ruído + taxas)
 STOP_MAX_PCT = 2.5      # nem mais longe que 2,5%
 SPREAD_MAX = {"BTCUSDT": 0.0006}  # 0,06% no BTC; memes até 0,2%
@@ -212,6 +213,23 @@ def avaliar(ctx):
     else:
         decisao, motivo = "APROVADA", "tese confirmada, dados íntegros e risco dentro dos limites"
 
+    # modo aprendizado (só demo): entra mesmo com Contra/Risco contra, para aprender com o resultado REAL.
+    # Continuam valendo as travas duras: dados quebrados, exposição, liquidação e R/R mínimo de aprendizado.
+    aprendizado = False
+    if ctx.get("aprendizado") and decisao != "APROVADA" and dados_ok:
+        duras = [x for x in prob_risco if x.startswith(("exposição", "stop perto"))]
+        rr_livre = (notional * abs(alvo_rr / preco - 1) - notional * FEE * 2) / perda if perda > 0 else 0
+        if rr < RR_MIN_APRENDIZADO and rr_livre >= RR_MIN_APRENDIZADO:
+            # alvo cortado por um nível muito perto: no aprendizado testa o alvo cheio para ver se o nível segura
+            alvo, rr = alvo_rr, rr_livre
+            ganho = notional * abs(alvo / preco - 1) - notional * FEE * 2
+            contra.append("alvo cheio testado mesmo com nível perto (aprendizado)")
+        if not duras and rr >= RR_MIN_APRENDIZADO:
+            aprendizado = True
+            quem = [n for n, ok in (("Contra", contra_verdito == "APROVA"), ("Risco", risco_ok)) if not ok]
+            motivo = f"modo aprendizado: entra para aprender ({', '.join(quem) or 'divergência'} contra — antes seria {decisao})"
+            decisao = "APROVADA"
+
     rel.update({
         "contexto": f"15 min em {t15}, estrutura {est}, volatilidade {vol_ratio:.1f}x o normal"
                     + (f", BTC 5 min em {ctx['btc_tend5']}" if ctx["moeda"] != "BTCUSDT" else ""),
@@ -224,7 +242,7 @@ def avaliar(ctx):
                   "risco": "APROVA" if risco_ok else "REPROVA"},
         "problemas_dados": prob_dados, "problemas_risco": prob_risco,
         "auditoria": "aprovada" if dados_ok and risco_ok else "reprovada",
-        "decisao": decisao, "motivo": motivo,
+        "decisao": decisao, "motivo": motivo, "aprendizado": aprendizado,
         "limites": "Sem dado confiável de macroeconomia e de manipulação: avaliados só por aproximação (pavios, rompimentos falsos, funding).",
     })
     return rel

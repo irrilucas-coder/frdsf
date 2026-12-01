@@ -758,7 +758,7 @@ class Empresa:
                 "moeda": s, "btc_tend5": self.tendencia_curta("BTCUSDT")[0], "funding": taxas_f.get(base),
                 "notional": config.DEMO_MARGEM * alav, "margem": config.DEMO_MARGEM, "banca": cart["saldo"], "pico": pico,
                 "exposicao": cart["em_uso"], "mesmo_lado": sum(1 for p in abertas if p.get("lado") == ld),
-                "aguardando": chave in aguard})
+                "aguardando": chave in aguard, "aprendizado": getattr(config, "MODO_APRENDIZADO", False)})
             rel["confianca"] = self.calibracao(rel["qualidade"])
             rel["agentes_favor"] = [f"{b['name']} (tese)"] + [n for n, v in (("Contra", rel["votos"]["contra"]), ("Dados", rel["votos"]["dados"]), ("Risco", rel["votos"]["risco"])) if v == "APROVA"]
             rel["agentes_contra"] = [n for n, v in (("Contra", rel["votos"]["contra"]), ("Dados", rel["votos"]["dados"]), ("Risco", rel["votos"]["risco"])) if v != "APROVA"]
