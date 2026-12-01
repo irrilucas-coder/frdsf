@@ -207,6 +207,11 @@ th.r,td.r{text-align:right}
     <div id="mestreBox"><p class="note" style="margin:0">O Mestre começa a avaliar quando os bots tiverem operações fechadas.</p></div>
   </section>
 
+  <section class="card" id="avisosCard" style="display:none">
+    <h2>Relatório no celular <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· resumo de hora em hora, sem abrir o PC</small></h2>
+    <div id="avisosBox"></div>
+  </section>
+
   <section class="card agora">
     <h2>Bots agora <small style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)">· do maior lucro para a maior perda · verde = lucro, vermelho = perda · ▲▼ = 1 operação aberta · "3 op." = soma das 3 operações abertas do bot (cada uma fecha sozinha ao chegar em +US$ 0,50)</small> <small id="agoraResumo" style="font:500 12px var(--f-body);text-transform:none;letter-spacing:0;color:var(--muted)"></small></h2>
     <div class="agora-grid" id="agoraGrid"></div>
@@ -729,6 +734,13 @@ function renderMestre(){
     ${(m.noticias||[]).length?`<p style="margin:10px 0 4px"><b>Notícias que o Mestre está repassando</b></p><ul class="feed" style="max-height:170px">${m.noticias.map(n=>`<li><time>${hhmm(n.ts)}</time><span>${esc(n.titulo)} <small style="color:var(--muted)">· ${esc(n.fonte)}</small></span></li>`).join('')}</ul>`:''}`;
 }
 let VIVO=null;
+function renderAvisos(){
+  const r=S.relatorio; if(!r) return; $('avisosCard').style.display='';
+  $('avisosBox').innerHTML=`<p style="margin:0 0 6px">1. Instale no celular o app gratuito <b>ntfy</b> (Play Store ou App Store).<br>
+    2. No app, toque em <b>+</b> e digite este nome de tópico: <b style="font-family:var(--f-mono);color:#ffcc4d;user-select:all">${esc(r.topico)}</b><br>
+    3. Pronto: o servidor manda o resumo a cada ${Math.round(r.a_cada/60)} minutos e avisa na hora se a banca zerar ou um bot chegar à Diretoria.</p>
+    <p class="note" style="margin:0">Não compartilhe esse nome: quem souber ele também recebe os avisos. ${r.ultimo&&r.ultimo<=S.ts?'Último relatório às '+hhmm(r.ultimo)+'.':'O primeiro relatório sai alguns minutos depois que o motor liga.'}${r.erro?' <span class="down">Falha no último envio: '+esc(r.erro)+'</span>':''}</p>`;
+}
 function renderSaldo(){
   const k=S.carteira; if(!k) return;
   const v=VIVO&&VIVO.ts>S.ts-10?VIVO:null, val=v?v.vivo:k.saldo, up=v?v.upnl:0, brl=(v&&v.usdtbrl)||k.usdtbrl;
@@ -836,7 +848,7 @@ function renderTop(){
 }
 let rulesDone=false;
 function renderAll(){
-  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora(); renderMestre();
+  renderTop(); renderCard(); renderRank(); renderFeed(); renderRadar(); renderGuard(); renderVagas(); renderClima(); renderCapital(); renderPerf(); renderOpen(); renderClosed(); renderSaldo(); renderAgora(); renderMestre(); renderAvisos();
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderMercado(){ const el=$('mercado'); if(!S||!el) return;

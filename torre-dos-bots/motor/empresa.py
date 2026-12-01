@@ -15,6 +15,7 @@ from dna import DEPT_NAME, TF_SEC, ajusta_10s, desfaz_10s, make_dna, mutate, sta
 from estrategias import descreve, saidas_antecipadas, sinais, leitura_rapida
 import entrevista
 import mestre
+import relatorio
 import treino
 from simulador import preco_breakeven, resultado
 
@@ -315,6 +316,8 @@ class Empresa:
         self.log(f"Banca demo zerou na rodada {reg['rodada']} (durou {reg['horas']} h, {reg['ops']} operações, "
                  f"maior saldo ${reg['pico']:.2f}). Reiniciada com ${cart['inicial']:.2f}: começa a rodada {cart['rodada']}", "fire")
         self.news(f"Banca demo zerou e foi reiniciada: começa a rodada {cart['rodada']}")
+        if hasattr(self, "relatorio"):
+            self.relatorio.aviso("Walker Jhol: banca demo zerou", f"A banca demo zerou e foi reiniciada com ${cart['inicial']:.2f}. Começa a rodada {cart['rodada']}.")
 
     def posicoes(self, b):
         """Todas as operações abertas do bot (a principal + as extras)."""
@@ -905,6 +908,8 @@ class Empresa:
             b["auth"] = "pending"
             self.log(f"{b['name']} chegou à Diretoria e aguarda sua autorização para operar com dinheiro real", "auth")
             self.news(f"{b['name']} chega à Diretoria e aguarda autorização do dono")
+            if hasattr(self, "relatorio"):
+                self.relatorio.aviso("Walker Jhol: bot na Diretoria", f"{b['name']} chegou à Diretoria e aguarda sua autorização para operar com dinheiro real.", 5)
         elif old == config.TOP:
             b["auth"] = None
 
@@ -959,6 +964,9 @@ class Empresa:
             self.check_panic()
         except binance.BinanceError as e:
             self.err(e); return
+        if not hasattr(self, "relatorio"):
+            self.relatorio = relatorio.Relatorio(self)
+        self.relatorio.talvez_enviar()  # resumo de hora em hora no celular (app ntfy)
         if now() - getattr(self, "mestre_at", 0) > 120:
             self.mestre_at = now()
             try:
@@ -1085,6 +1093,7 @@ class Empresa:
                 "memes": self.s["memes"],
                 "panic": now() < self.s["panic_until"], "company_stop": self.s["company_stop"],
                 "errors": self.errors[-3:], "estudando": self.estudando, "mestre": self.s.get("mestre"),
+                "relatorio": self.relatorio.info() if hasattr(self, "relatorio") else None,
                 "mercado": binance.MERCADO,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
                 "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],

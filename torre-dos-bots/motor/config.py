@@ -190,3 +190,7 @@ SOBE_PELO_LUCRO = True
 SOBE_LUCRO = 2.0                # lucro (fechadas + em aberto) para subir um andar / se formar no estágio (US$)
 SOBE_MIN_OPS = 5                # mínimo de operações no andar antes de subir
 DESCE_PERDA = 3.0               # perda (fechadas + em aberto) que faz descer um andar (US$)
+
+# ---------------- Relatório no celular (app gratuito ntfy): resumo de hora em hora e avisos importantes
+RELATORIO_LIGADO = True
+RELATORIO_A_CADA = 3600         # segundos entre um relatório e outro
