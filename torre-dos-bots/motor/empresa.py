@@ -47,7 +47,7 @@ class Empresa:
         self.publish = None
         self.lock = threading.RLock()   # o estudo roda em paralelo; o lock protege o estado da empresa
         self._fecha_lock = threading.RLock()  # fechamento de operações (ciclo + checagem de 1 em 1 s)
-        self._cands, self._livro = [], {}     # candidatos a entrada do ciclo e livro de ofertas já consultado
+        self._cands, self._livro, self._pts_cache = [], {}, {}  # candidatos do ciclo, livro e análises já feitas
         db.abrir(self.data_dir)                # base de dados: toda operação com o contexto completo
         self.estudando = None
         self.s = None
@@ -182,8 +182,8 @@ class Empresa:
 
     def universo_treino(self, b):
         """Moedas da sessão de estudo: as da especialidade atual + outras sorteadas do departamento."""
-        if config.MOEDA_UNICA:
-            return [config.MOEDA_UNICA]
+        if getattr(config, "MOEDAS", None):
+            return self.moedas()
         if b["dept"] in ("super", "bbrsi", "macd", "stoch", "leitura"):
             pool = list(self.s["majors"]) + list(self.s["memes"])[:10]
         elif b["dept"] == "meme":
@@ -203,6 +203,13 @@ class Empresa:
     def spreads(self):
         return {r["s"]: r["spr"] for r in self.s["radar"]}
 
+    def moedas(self):
+        """As moedas da empresa. Nos Futuros a PEPE se chama 1000PEPEUSDT (preço x1000)."""
+        lista = list(getattr(config, "MOEDAS", None) or ([config.MOEDA_UNICA] if config.MOEDA_UNICA else []))
+        if binance.MERCADO == "futuros":
+            lista = [{"PEPEUSDT": "1000PEPEUSDT", "SHIBUSDT": "1000SHIBUSDT", "BONKUSDT": "1000BONKUSDT"}.get(x, x) for x in lista]
+        return lista
+
     def pool_depto(self, dept):
         if dept in ("super", "bbrsi", "macd", "stoch", "leitura"):
             return list(self.s["majors"]) + list(self.s["memes"])[:10]
@@ -215,8 +222,8 @@ class Empresa:
     def universe(self, bot):
         """Moedas que o bot analisa: a especialidade primeiro e, para os formados, também as outras
         moedas do departamento (menos as que ele aprendeu ao vivo que não dão certo para ele)."""
-        if config.MOEDA_UNICA:
-            return [config.MOEDA_UNICA]
+        if getattr(config, "MOEDAS", None):
+            return self.moedas()
         ok = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"])
         if bot.get("training"):
             estudo = [s for s in (bot.get("coins_estudo") or []) if s in ok]
@@ -384,9 +391,10 @@ class Empresa:
             return tend != "queda" and var1h > -config.MOVIMENTO_FORTE
         return tend != "alta" and var1h < config.MOVIMENTO_FORTE
 
-    def lado_travado(self, b, ld):
-        """Proteções: não acumula no lado em que já está perdendo e freia o lado que está no vermelho."""
-        todas, perda_lado, n_lado = [], 0.0, 0
+    def lado_travado(self, b, ld, sym=None):
+        """Proteções: não acumula no lado em que já está perdendo e freia o lado que está no vermelho.
+        O freio vale por moeda: uma moeda travada não bloqueia as outras."""
+        perda_moeda, n_lado = 0.0, 0
         for o in self.bots():
             for p in self.posicoes(o):
                 if p.get("lado", "long") != ld:
@@ -395,13 +403,14 @@ class Empresa:
                 bid, ask = self.book.get(p["s"], (0, 0))
                 px = (bid if ld == "long" else ask) or p["entry"]
                 u = resultado(ld, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
-                perda_lado += min(0.0, u)
+                if sym is None or p["s"] == sym:
+                    perda_moeda += min(0.0, u)
                 if o is b and u < 0:
                     return "já tem operação perdendo nesse lado"
         if n_lado >= config.MAX_POR_LADO:
             return "limite de operações nesse lado"
-        if perda_lado <= -config.FREIO_PERDA_LADO:
-            return "freio: esse lado está no vermelho"
+        if perda_moeda <= -config.FREIO_PERDA_LADO:
+            return "freio: esse lado está no vermelho nessa moeda"
         return None
 
     def clima_ok(self, b, sym):
@@ -443,7 +452,7 @@ class Empresa:
         return config.FLOORS[floor][2]
 
     def update_climas(self):
-        syms = ["BTCUSDT"] + [x for x in self.s["majors"] + self.s["novas"] + self.s["memes"] if x != "BTCUSDT"]
+        syms = list(dict.fromkeys(self.moedas() + ["BTCUSDT"] + self.s["majors"] + self.s["novas"] + self.s["memes"]))
         antes = self.global_clima()
         for x in syms:
             try:
@@ -600,7 +609,7 @@ class Empresa:
             for ld in self.lados(b):
                 if not self.lado_ok(b, s, ld):
                     continue
-                if getattr(config, "FILTRO_CURTO", False) and self.lado_travado(b, ld):
+                if getattr(config, "FILTRO_CURTO", False) and self.lado_travado(b, ld, s):
                     continue
                 if diagnostico.bloqueado(self, b["dept"], ld, self.tendencia_curta(s)[0]):
                     continue  # a base de dados mostrou que essa combinação perde
@@ -640,6 +649,34 @@ class Empresa:
             self.registra_analise(b, tf, olhadas, s[:-4] + (" long" if ld == "long" else " short") + " (leitura)")
             self.enter(b, s, ld, f"leitura rápida do gráfico (nota {nt:.0f}) · " + descreve(c, ld))
             return
+        if getattr(config, "RITMO", False) and getattr(config, "NOTA_ANALISE_PURA", 0):
+            # sem sinal da estratégia: só entra se a análise completa for forte
+            melhor = None
+            for s in syms:
+                try:
+                    c = self.candles(s, tf)
+                except binance.BinanceError:
+                    continue
+                if len(c) < 220:
+                    continue
+                for ld in self.lados(b):
+                    if not self.curto_ok(s, ld) or self.lado_travado(b, ld, s):
+                        continue
+                    if sum(1 for p in self.todas_posicoes() if p["s"] == s and p["lado"] == ld) >= config.MAX_POR_MOEDA_LADO:
+                        continue
+                    if diagnostico.bloqueado(self, b["dept"], ld, self.tendencia_curta(s)[0]):
+                        continue
+                    pts, nt = self.analisa_entrada(b, s, ld, c)
+                    if melhor is None or nt > melhor[0]:
+                        melhor = (nt, s, ld, pts)
+            if melhor:
+                nt, s, ld, pts = melhor
+                b["analise"]["nota"] = round(nt)
+                if nt >= config.NOTA_ANALISE_PURA:
+                    self.registra_analise(b, tf, olhadas, s[:-4] + (" long" if ld == "long" else " short") + " (análise)")
+                    b["analise"]["nota"] = round(nt)
+                    self._cands.append((nt - 5, b, s, ld, "análise forte, sem sinal da estratégia · " + analise.texto(pts, nt), pts))
+                    return
         self.registra_analise(b, tf, olhadas, None)
 
     def aprende_ao_vivo(self, b, sym, net):
@@ -682,6 +719,14 @@ class Empresa:
             c5 = c15 = []
         if ld == "short":
             c1, c5, c15 = espelho(c1), espelho(c5) if c5 else c5, espelho(c15) if c15 else c15
+        chave = (s, ld, c1[-1]["t"] if c1 else 0)
+        base = self._pts_cache.get(chave)
+        hist_lado = [t for t in (b.get("hist", []) + b.get("estagio", [])) if t.get("lado") == ld][-8:]
+        if base is not None:
+            pts = dict(base)
+            ult = hist_lado[-8:]
+            pts["memoria"] = (sum(1 for t in ult if t["pnl"] > 0) / len(ult)) if ult else 0.5
+            return pts, analise.nota(pts, self.s.setdefault("pesos_analise", {}))
         lv = self._livro.get(s)
         if lv is None:
             try:
@@ -693,6 +738,7 @@ class Empresa:
         razao = lv if ld == "long" else (1 / lv if lv else 1.0)
         hist_lado = [t for t in (b.get("hist", []) + b.get("estagio", [])) if t.get("lado") == ld][-8:]
         pts = analise.pontos(c1, c5, c15, razao, hist_lado)
+        self._pts_cache[chave] = pts
         return pts, analise.nota(pts, self.s.setdefault("pesos_analise", {}))
 
     def enter(self, b, s, lado=None, porque="", fatores=None):
@@ -719,7 +765,8 @@ class Empresa:
         margem, alav = None, 1
         if not real and getattr(config, "DEMO_ALAVANCAGEM", 0):
             # futuros com alavancagem: US$ 2 de margem x 15 = US$ 30 de posição
-            margem, alav = config.DEMO_MARGEM, config.DEMO_ALAVANCAGEM
+            margem = config.DEMO_MARGEM
+            alav = config.DEMO_ALAVANCAGEM if s == "BTCUSDT" else getattr(config, "ALAV_MEME", config.DEMO_ALAVANCAGEM)
             amount = round(margem * alav, 2)
             if margem > self.carteira()["livre"]:
                 return  # sem saldo livre: espera alguma operação fechar
@@ -763,8 +810,8 @@ class Empresa:
             if not sair:
                 return
             net = resultado(lado, p["entry"], sair, p["amount"], (now() - p["ts"]) / 3600)
-            if config.MOEDA_UNICA and s != config.MOEDA_UNICA:
-                self.close(b, sair, "moeda única (BTC)", p)
+            if getattr(config, "MOEDAS", None) and s not in self.moedas():
+                self.close(b, sair, "fora das moedas escolhidas", p)
             elif net >= self.lucro_alvo(p):
                 self.close(b, sair, "lucro", p)
             elif p.get("alav", 1) > 1 and net <= -1.0 * p.get("margem", p["amount"]):
@@ -802,8 +849,8 @@ class Empresa:
             # liquidação: com alavancagem, se a perda chegar perto da margem a corretora fecha a posição
             if resultado(lado, p["entry"], sair, p["amount"], 0) <= -1.0 * p.get("margem", p["amount"]):
                 exit_px, why = sair, "liquidação"
-        if exit_px is None and sair and config.MOEDA_UNICA and s != config.MOEDA_UNICA:
-            exit_px, why = sair * (1 - v * config.SLIPPAGE), "moeda única (BTC)"  # sobra de antes da mudança
+        if exit_px is None and sair and getattr(config, "MOEDAS", None) and s not in self.moedas():
+            exit_px, why = sair * (1 - v * config.SLIPPAGE), "fora das moedas escolhidas"  # sobra de antes da mudança
         if exit_px is None and sair:
             if (sair - p["sl"]) * v <= 0:
                 exit_px, why = sair * (1 - v * config.SLIPPAGE), "stop loss"
@@ -1072,6 +1119,7 @@ class Empresa:
             # só as moedas que a empresa usa (e as das operações abertas), não as 2.000 da Binance
             usadas = set(self.s["majors"]) | set(self.s["novas"]) | set(self.s["memes"]) | {"BTCUSDT"}
             usadas |= {p["s"] for p in self.todas_posicoes()}
+            usadas |= set(self.moedas())
             usadas.add("USDTBRL")  # cotação do dólar em reais, para mostrar o saldo em R$
             self.book = binance.book_tickers(usadas)
             self.check_panic()
@@ -1116,7 +1164,7 @@ class Empresa:
         # 2) novas entradas: quem tem mais currículo escolhe a mesa primeiro quando as vagas estão cheias
         fila = sorted((x for x in self.bots() if len(self.posicoes(x)) < self.max_ops(x)),
                       key=lambda x: -(x["floor"] * 10 + ((x.get("entrevista") or {}).get("prova") or {}).get("pf", 0)))
-        self._cands, self._livro = [], {}
+        self._cands, self._livro, self._pts_cache = [], {}, {}
         for b in fila:
             try:
                 self.try_enter(b)

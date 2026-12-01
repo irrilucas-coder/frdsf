@@ -175,7 +175,7 @@ LEITURA_RAPIDA = False          # desligado: cada bot entra só pela própria es
 LEITURA_RAPIDA_NOTA = 30       # nota mínima da leitura (de 0 a 100) a favor da operação
 
 # ---------------- Moeda única: todos os bots operam e estudam só esta moeda (None = cada um escolhe as suas)
-MOEDA_UNICA = "BTCUSDT"
+MOEDA_UNICA = None              # (substituído por MOEDAS)
 
 # ---------------- Futuros com alavancagem na demo: cada entrada usa US$ 5 de margem com 20x (= US$ 100 de posição)
 DEMO_MARGEM = 5.0
@@ -198,11 +198,17 @@ RELATORIO_A_CADA = 3600         # segundos entre um relatório e outro
 # ---------------- Proteções da estratégia (demo)
 FILTRO_CURTO = True             # só compra se o gráfico de 5 min não estiver em queda; só vende se não estiver em alta
 MOVIMENTO_FORTE = 1.2           # BTC subiu mais que 1,2% na última hora: ninguém vende (e caiu 1,2%: ninguém compra)
-MAX_POR_LADO = 20               # no máximo 20 operações abertas no mesmo lado (compra ou venda), somando todos
-FREIO_PERDA_LADO = 30.0         # perda em aberto de um lado passou de US$ 30: ninguém abre mais nesse lado
+MAX_POR_LADO = 30               # no máximo 30 operações abertas no mesmo lado (compra ou venda), somando as 4 moedas
+FREIO_PERDA_LADO = 15.0         # perda em aberto de um lado NUMA MOEDA passou de US$ 15: ninguém abre mais nesse lado dessa moeda
 LUCRO_DECAI = [(1800, 0.25), (5400, 0.05)]  # operação parada: depois de 30 min aceita US$ 0,25; depois de 90 min, US$ 0,05 (sempre lucro)
 
 # ---------------- Entradas pontuais: análise completa + uma entrada por vez na empresa
 RITMO = True
-ENTRADA_A_CADA = 90             # segundos entre uma entrada e outra na empresa (60 min / 40 bots ≈ 1 min 30 s)
+ENTRADA_A_CADA = 45             # segundos entre uma entrada e outra na empresa (4 moedas: mais ritmo)
 NOTA_MIN = 56                   # nota mínima da análise (0 a 100) para entrar
+
+# ---------------- 4 moedas: BTC + 3 memecoins (todos os bots operam e estudam só estas)
+MOEDAS = ["BTCUSDT", "DOGEUSDT", "PEPEUSDT", "WIFUSDT"]
+ALAV_MEME = 10                  # memes mexem muito mais: 10x (liquida só se andar ~10% contra); BTC continua 20x
+MAX_POR_MOEDA_LADO = 6          # no máximo 6 operações no mesmo lado da mesma moeda (não concentra)
+NOTA_ANALISE_PURA = 70          # sem sinal da estratégia, só entra se a análise completa der 70 ou mais
