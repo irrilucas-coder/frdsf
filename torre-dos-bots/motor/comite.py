@@ -13,7 +13,7 @@ import time
 
 from indicadores import atr, ema, rsi
 
-RR_MIN = 1.5            # risco/retorno mínimo (já com as taxas)
+RR_MIN = 1.3            # risco/retorno mínimo (já com as taxas)
 RR_MIN_APRENDIZADO = 1.2  # no modo aprendizado (demo), aceita a partir de 1,2
 STOP_MIN_PCT = 0.4      # stop nunca mais perto que 0,4% (ruído + taxas)
 STOP_MAX_PCT = 2.5      # nem mais longe que 2,5%
@@ -99,8 +99,14 @@ def avaliar(ctx):
     a1_atual = a1[-1] or a5 / 3
     base_atr = sorted(x for x in a1[-240:] if x)[len([x for x in a1[-240:] if x]) // 2] if any(a1[-240:]) else a1_atual
     vol_ratio = a1_atual / base_atr if base_atr else 1.0
-    sup, res, topos, fundos = niveis(c15, preco) if len(c15) > 20 else (None, None, [], [])
+    # estrutura (topos/fundos) no 15 min; suportes e resistências RELEVANTES no gráfico de 1 hora
+    _, _, topos, fundos = niveis(c15, preco) if len(c15) > 20 else (None, None, [], [])
     est = estrutura(topos, fundos)
+    c60 = ctx.get("c60") or []
+    if len(c60) > 20:
+        sup, res, _, _ = niveis(c60, preco)
+    else:
+        sup = res = None
     cl15 = [k["c"] for k in c15]
     t15 = "alta" if len(cl15) > 50 and ema(cl15, 20)[-1] > ema(cl15, 50)[-1] else "queda" if len(cl15) > 50 else "indefinida"
     r1 = rsi([k["c"] for k in c1], 14)[-1] or 50
@@ -148,7 +154,7 @@ def avaliar(ctx):
     if f is not None and ((long and f > 0.0005) or (not long and f < -0.0005)):
         contra.append(f"funding contra ({f * 100:.3f}% por período)"); peso += 0.1
     peso = min(1.0, peso)
-    contra_verdito = "REPROVA" if peso >= 0.5 else "DÚVIDA" if peso >= 0.3 else "APROVA"
+    contra_verdito = "REPROVA" if peso >= 0.6 else "DÚVIDA" if peso >= 0.35 else "APROVA"
 
     # ---------------- 4. RISCO (stop técnico + alvo + R/R)
     if long:
@@ -162,7 +168,7 @@ def avaliar(ctx):
     dist = abs(preco - stop) / preco * 100
     dist = max(STOP_MIN_PCT, min(STOP_MAX_PCT, dist))
     stop = preco * (1 - v * dist / 100)
-    alvo_rr = preco * (1 + v * dist / 100 * 2.5)              # alvo padrão: 2,5x o risco
+    alvo_rr = preco * (1 + v * dist / 100 * 2.0)              # alvo padrão: 2x o risco (fecha mais rápido)
     alvo = alvo_rr
     if long and res and res < alvo_rr:
         alvo = res - 0.1 * a5                                   # realiza antes da resistência
@@ -186,7 +192,7 @@ def avaliar(ctx):
     dd = (ctx["pico"] - banca) / ctx["pico"] * 100 if ctx["pico"] else 0
     if dd > 15 and ctx["nota"] < 75:
         prob_risco.append(f"drawdown de {dd:.0f}%: só entra com nota 75+")
-    if ctx["mesmo_lado"] >= 12:
+    if ctx["mesmo_lado"] >= 20:
         prob_risco.append(f"{ctx['mesmo_lado']} operações já abertas no mesmo lado (criptos andam juntas)")
     liq = margem / notional * 100 if notional else 100
     if dist > liq * 0.6:

@@ -204,14 +204,14 @@ LUCRO_DECAI = [(1800, 0.25), (5400, 0.05)]  # operação parada: depois de 30 mi
 
 # ---------------- Entradas pontuais: análise completa + uma entrada por vez na empresa
 RITMO = True
-ENTRADA_A_CADA = 45             # segundos entre uma entrada e outra na empresa (4 moedas: mais ritmo)
+ENTRADA_A_CADA = 20             # segundos entre uma entrada e outra na empresa (4 moedas: mais ritmo)
 NOTA_MIN = 56                   # nota mínima da análise (0 a 100) para entrar
 
 # ---------------- 4 moedas: BTC + 3 memecoins (todos os bots operam e estudam só estas)
 MOEDAS = ["BTCUSDT", "DOGEUSDT", "WIFUSDT", "TRUMPUSDT"]  # PEPE saiu: no Spot o preço baixo dá spread de 0,28% (1 degrau de preço)
 ALAV_MEME = 10                  # memes mexem muito mais: 10x (liquida só se andar ~10% contra); BTC continua 20x
 MAX_POR_MOEDA_LADO = 6          # no máximo 6 operações no mesmo lado da mesma moeda (não concentra)
-NOTA_ANALISE_PURA = 70          # sem sinal da estratégia, só entra se a análise completa der 70 ou mais
+NOTA_ANALISE_PURA = 65          # sem sinal da estratégia, só entra se a análise completa der 70 ou mais
 
 # ---------------- Arbitragem de funding (demo): compra à vista + venda nos futuros, recebe o funding
 FUNDING_LIGADO = True
@@ -222,10 +222,18 @@ FUNDING_ALERTA_ANUAL = 40.0     # avisa no celular quando alguma moeda passar de
 # ---------------- Protocolo Master Chef: comitê de 5 papéis antes de cada entrada
 COMITE = True
 COMITE_TOP = 5                  # avalia as 5 melhores oportunidades do ciclo (da melhor para a pior)
-HOLD_MAX = 3 * 3600             # operação do comitê fica no máximo 3 h (se não bateu stop nem alvo, sai)
+HOLD_MAX = 60 * 60             # operação do comitê fica no máximo 3 h (se não bateu stop nem alvo, sai)
 MODO_APRENDIZADO = False        # como no dinheiro real: só entra o que passar em todos os analistas do comitê
 
 # ---------------- Relatório diário no GitHub (para a análise automática das 6h30)
 GITHUB_REPO = "irrilucas-coder/frdsf"
 GITHUB_RAMO_RELATORIOS = "relatorios"
 RELATORIO_DIARIO_HORA = (6, 15)  # hora do servidor (Brasília)
+
+# ---------------- Mais movimento e corte dos piores
+APROVA_POR_CICLO = 2            # o comitê pode aprovar até 2 entradas por ciclo
+CORTE_A_CADA = 3 * 3600         # a cada 3 h, sai quem está no prejuízo nas últimas 24 h
+CORTE_MAX = 4                   # no máximo 4 por vez
+CORTE_MIN_OPS = 5               # só avalia quem tem pelo menos 5 operações nas 24 h
+MIN_BOTS = 20                   # nunca fica com menos de 20 bots
+TOP_DUAS_OPS = 5                # os 5 que mais lucram podem ter 2 operações abertas

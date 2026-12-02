@@ -124,7 +124,7 @@ class Empresa:
         """Garante os bots das estratégias públicas (Supertrend, Bollinger+RSI, MACD, Estocástico)."""
         novos = []
         for dept, qtd in NOVOS_DEPTOS.items():
-            tem = sum(1 for b in self.s["bots"] if b["dept"] == dept)
+            tem = sum(1 for b in self.s["bots"] if b["dept"] == dept) + self.s.get("vagas_fechadas", {}).get(dept, 0)
             for _ in range(qtd - tem):
                 b = self.new_bot(dept, make_dna(dept), lado="ambos")
                 b["next_study"] = now() + len(novos) * 5
@@ -354,7 +354,11 @@ class Empresa:
             ex.remove(p)
 
     def max_ops(self, b):
-        return 1 if b["floor"] >= config.TESTNET_FLOOR else config.OPS_POR_BOT
+        if b["floor"] >= config.TESTNET_FLOOR:
+            return 1
+        if b["id"] in getattr(self, "_top_ids", set()):
+            return config.OPS_POR_BOT + 1  # os que mais lucram ganham uma vaga extra
+        return config.OPS_POR_BOT
 
     def open_count(self, real):
         return sum(1 for p in self.todas_posicoes() if (p["mode"] == "real") == real)
@@ -710,6 +714,35 @@ class Empresa:
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
 
+    def corta_piores(self):
+        """Tira da empresa quem está no prejuízo nas últimas 24 h (os piores primeiro) e não repõe a vaga.
+        Também marca os que mais lucram, que ganham preferência e uma operação extra."""
+        linhas = db.consulta("SELECT bot_id, COUNT(*) n, SUM(pnl) pnl FROM trades WHERE ts_fecha >= ? GROUP BY bot_id", (now() - 86400,))
+        res = {l["bot_id"]: l for l in linhas}
+        rank = []
+        for b in self.bots():
+            r = res.get(b["id"], {"n": 0, "pnl": 0.0})
+            aberto = sum(resultado(p.get("lado", "long"), p["entry"],
+                                   (self.book.get(p["s"], (0, 0))[0 if p.get("lado", "long") == "long" else 1] or p["entry"]),
+                                   p["amount"], (now() - p["ts"]) / 3600) for p in self.posicoes(b))
+            rank.append((r["pnl"] + aberto, r["n"], b))
+        rank.sort(key=lambda x: x[0])
+        self._top_ids = {b["id"] for tot, n, b in rank[-config.TOP_DUAS_OPS:] if tot > 0}
+        sai = [x for x in rank if x[1] >= config.CORTE_MIN_OPS and x[0] < 0][:config.CORTE_MAX]
+        sai = sai[:max(0, len(self.bots()) - config.MIN_BOTS)]
+        fechadas = self.s.setdefault("vagas_fechadas", {})
+        for tot, n, b in sai:
+            for p in self.posicoes(b):
+                lado = p.get("lado", "long")
+                bid, ask = self.book.get(p["s"], (0, 0))
+                self.close(b, (bid if lado == "long" else ask) or p["entry"], "bot removido por desempenho", p)
+            self.s["bots"].remove(b)
+            fechadas[b["dept"]] = fechadas.get(b["dept"], 0) + 1
+            self.s["c"]["fire"] += 1
+            self.log(f"{b['name']} saiu da empresa por desempenho: {money(tot)} em {n} operações nas últimas 24 h", "fire")
+        if sai:
+            self.news(f"Walker Jhol enxuga a equipe: {len(sai)} bots com pior resultado saem; ficam {len(self.bots())}")
+
     def fecha_antigas_se_pedido(self):
         """Comando do dono: criar o arquivo data/fechar_antigas encerra, a preço de mercado, todas as
         operações antigas (abertas no modo "só fecha no lucro")."""
@@ -733,7 +766,9 @@ class Empresa:
 
     def comite_decide(self):
         """Protocolo Master Chef: as melhores oportunidades passam pelo comitê; só a aprovada entra."""
-        cands = sorted(self._cands, key=lambda x: -x[0])[:config.COMITE_TOP]
+        bonus = lambda b: max(-10.0, min(10.0, 2 * (b.get("placar") or {}).get("total", 0)))  # quem lucra tem preferência
+        cands = sorted(self._cands, key=lambda x: -(x[0] + bonus(x[1])))[:config.COMITE_TOP]
+        aprovadas = 0
         cart = self.carteira()
         pico = max(self.s["carteira"].get("pico_rodada", cart["inicial"]), cart["saldo"])
         aguard = {k: t for k, t in (self.s.get("aguardando") or {}).items() if now() - t < 240}
@@ -747,6 +782,7 @@ class Empresa:
                 continue  # rejeitada há menos de 3 min: não reavalia a mesma coisa
             try:
                 c1, c5, c15 = self.candles(s, "1m"), self.candles(s, "5m"), self.candles(s, "15m")
+                c60 = self.candles(s, "1h")
             except binance.BinanceError:
                 continue
             bid, ask = self.book.get(s, (0, 0))
@@ -754,7 +790,7 @@ class Empresa:
             chave = f"{b['id']}|{s}|{ld}"
             base = s.replace("1000", "")[:-4]
             rel = comite.avaliar({
-                "lado": ld, "preco": (ask if ld == "long" else bid) or c1[-1]["c"], "c1": c1, "c5": c5, "c15": c15,
+                "lado": ld, "preco": (ask if ld == "long" else bid) or c1[-1]["c"], "c1": c1, "c5": c5, "c15": c15, "c60": c60,
                 "nota": nt, "pontos": pts, "tese": f"{b['name']} ({DEPT_NAME[b['dept']]}): {porque}", "bid": bid, "ask": ask,
                 "moeda": s, "btc_tend5": self.tendencia_curta("BTCUSDT")[0], "funding": taxas_f.get(base),
                 "notional": config.DEMO_MARGEM * alav, "margem": config.DEMO_MARGEM, "banca": cart["saldo"], "pico": pico,
@@ -784,7 +820,11 @@ class Empresa:
                        plano={"entrada": rel["preco"], "stop": rel["stop"], "alvo": rel["alvo"], "aval_id": aid, "qualidade": rel["qualidade"]})
             self.log(f"Master Chef APROVOU {b['name']}: {'compra' if ld == 'long' else 'venda'} {s[:-4]} · qualidade {rel['qualidade']:.0f} · "
                      f"R/R {rel['rr']:.2f} · stop {rel['stop_pct']:.2f}%", "promo")
-            break
+            aprovadas += 1
+            abertas = self.todas_posicoes()
+            cart = self.carteira()
+            if aprovadas >= getattr(config, "APROVA_POR_CICLO", 1):
+                break
         self.s["aguardando"] = aguard
         self.s["rejeitadas_rec"] = rec
 
@@ -1230,6 +1270,12 @@ class Empresa:
         except binance.BinanceError as e:
             self.err(e); return
         self.fecha_antigas_se_pedido()
+        if now() - self.s.setdefault("corte_at", now() - config.CORTE_A_CADA + 600) >= config.CORTE_A_CADA:
+            self.s["corte_at"] = now()
+            try:
+                self.corta_piores()
+            except Exception as e:
+                self.err(f"corte: {e}")
         if not hasattr(self, "relatorio"):
             self.relatorio = relatorio.Relatorio(self)
         self.relatorio.talvez_enviar()  # resumo de hora em hora no celular (app ntfy)
