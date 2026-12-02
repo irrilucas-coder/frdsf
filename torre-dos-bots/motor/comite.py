@@ -205,17 +205,33 @@ def avaliar(ctx):
     qualidade = round(max(0, min(100, q)), 1)
 
     # ---------------- 5. MASTER CHEF
+    # travas de segurança nunca perdem o veto; o resto só veta se a auditoria provar que acerta ao reprovar
+    vetos = ctx.get("vetos") or {}
+    duras = [x for x in prob_risco if x.startswith(("exposição", "stop perto"))] + \
+            [f"risco/retorno {rr:.2f} abaixo de 1,0" for _ in [0] if rr < 1.0]
+    leves = [x for x in prob_risco if x not in duras]
+    veto_risco = vetos.get("risco", True)
+    veto_contra = vetos.get("contra", True)
+    consultivo = []
+    if leves and not veto_risco:
+        consultivo.append("Risco (sem veto: " + "; ".join(leves) + ")")
+    if contra_verdito == "REPROVA" and not veto_contra:
+        consultivo.append("Contra (sem veto)")
     if not dados_ok:
         decisao, motivo = "REJEITADA", "dados: " + "; ".join(prob_dados)
-    elif not risco_ok:
-        decisao, motivo = "REJEITADA", "risco: " + "; ".join(prob_risco)
-    elif contra_verdito == "REPROVA":
+    elif duras:
+        decisao, motivo = "REJEITADA", "risco: " + "; ".join(duras)
+    elif leves and veto_risco:
+        decisao, motivo = "REJEITADA", "risco: " + "; ".join(leves)
+    elif contra_verdito == "REPROVA" and veto_contra:
         decisao, motivo = "REJEITADA", "a tese não sobreviveu às evidências contrárias"
-    elif contra_verdito == "DÚVIDA":
+    elif contra_verdito == "DÚVIDA" and veto_contra:
         if ctx.get("aguardando"):
             decisao, motivo = "APROVADA", "segunda rodada confirmou a tese"
         else:
             decisao, motivo = "AGUARDAR", "divergência: reavaliar no próximo candle"
+    elif consultivo:
+        decisao, motivo = "APROVADA", "aprovada: quem reprovou perdeu o veto na auditoria — " + "; ".join(consultivo)
     else:
         decisao, motivo = "APROVADA", "tese confirmada, dados íntegros e risco dentro dos limites"
 

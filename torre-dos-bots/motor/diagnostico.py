@@ -11,6 +11,7 @@ import db
 from simulador import resultado
 
 MIN_AMOSTRA = 12          # operações mínimas para uma regra valer
+VETO_MIN_AMOSTRA = 30     # reprovações conferidas antes de decidir se um analista mantém o veto
 BLOQUEIO_HORAS = 6
 
 
@@ -160,17 +161,17 @@ def bloqueado(emp, dept, lado, tend):
     return bool(v and v["ate"] > time.time())
 
 
-def auditar(emp, max_por_vez=12):
+def auditar(emp, max_por_vez=40):
     """Auditoria dos agentes: confere no gráfico real o que teria acontecido com as oportunidades
     REJEITADAS (ou em AGUARDAR) depois de até 3 horas, e mede quem acerta ao aprovar ou reprovar."""
     import json as _json
     import binance
     agora = time.time()
     pend = db.consulta("SELECT id, ts, moeda, lado, stop, alvo FROM avaliacoes WHERE decisao != 'APROVADA' AND resolvido = 0 "
-                       "AND ts < ? ORDER BY ts LIMIT ?", (agora - 3 * 3600, max_por_vez))
+                       "AND ts < ? ORDER BY ts LIMIT ?", (agora - config.HOLD_MAX, max_por_vez))
     for a in pend:
         try:
-            k = binance.klines(a["moeda"], "1m", 180, start=a["ts"] * 1000)
+            k = binance.klines(a["moeda"], "1m", int(config.HOLD_MAX // 60), start=a["ts"] * 1000)
         except Exception:
             continue
         res = "neutro"
@@ -208,3 +209,27 @@ def auditar(emp, max_por_vez=12):
         "rejeitadas": {"n": len(rj), "teriam_perdido": sum(1 for l in rj if ruim(l["resultado"]))},
         "nota": "Amostra pequena não prova capacidade: uma sequência de acertos pode ser sorte.",
     }
+    # ---- quem tem direito a veto: as reprovações precisam ser melhores que o acaso
+    validas = [l for l in linhas if l["resultado"] != "neutro"]
+    base = (sum(1 for l in validas if ruim(l["resultado"])) / len(validas)) if validas else 0.5  # taxa de perda em geral
+    vetos = {}
+    for papel in ("contra", "risco"):
+        st = papeis.get(papel, {"reprovou": 0, "reprovou_certo": 0})
+        n = st["reprovou"]
+        prec = st["reprovou_certo"] / n if n else None
+        if n < VETO_MIN_AMOSTRA:
+            veto, txt = True, f"com veto (amostra pequena: {n} de {VETO_MIN_AMOSTRA} reprovações conferidas)"
+        elif prec <= base + 0.03:
+            veto, txt = False, f"PERDEU o veto: das que barrou, {prec * 100:.0f}% teriam perdido, igual ou pior que o acaso ({base * 100:.0f}%)"
+        else:
+            veto, txt = True, f"mantém o veto: das que barrou, {prec * 100:.0f}% teriam perdido (acaso: {base * 100:.0f}%)"
+        vetos[papel] = {"veto": veto, "n": n, "precisao": prec, "base": round(base, 3), "texto": txt}
+    emp.s["auditoria"]["vetos"] = vetos
+    # ---- e o comitê como um todo: as aprovadas rendem mais que as rejeitadas?
+    ap_ok = sum(1 for l in ap if bom(l["resultado"])) / len(ap) if ap else None
+    rj_ok = sum(1 for l in rj if bom(l["resultado"])) / len(rj) if rj else None
+    emp.s["auditoria"]["valor"] = {"aprovadas_acerto": ap_ok, "rejeitadas_teriam_acertado": rj_ok,
+                                   "texto": ("ainda sem amostra" if ap_ok is None or rj_ok is None or len(ap) < 20 or len(rj) < 20 else
+                                             f"aprovadas acertam {ap_ok * 100:.0f}% · rejeitadas teriam acertado {rj_ok * 100:.0f}% → "
+                                             + ("o comitê está ajudando" if ap_ok > rj_ok + 0.05 else
+                                                "o comitê NÃO está ajudando" if ap_ok < rj_ok - 0.05 else "empate: ainda não faz diferença"))}

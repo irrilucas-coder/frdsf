@@ -105,6 +105,12 @@ def resumo(emp):
                 k = m["motivo"].split(":")[0]
                 tipos[k] = tipos.get(k, 0) + 1
             linhas.append("Rejeições por: " + ", ".join(f"{k} {v}" for k, v in sorted(tipos.items(), key=lambda kv: -kv[1])[:3]))
+    au = emp.s.get("auditoria") or {}
+    if au.get("valor"):
+        linhas.append(f"Comitê está valendo? {au['valor']['texto']}")
+    for papel, v in (au.get("vetos") or {}).items():
+        if not v["veto"]:
+            linhas.append(f"⚠ {papel.capitalize()} perdeu o veto (reprovações não melhores que o acaso)")
     fu = getattr(emp, "funding", None)
     if fu:
         fi = fu.info()

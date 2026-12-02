@@ -823,6 +823,8 @@ function renderMesa(){
     ${lista||'<p class="note" style="margin:0">Nenhuma oportunidade avaliada ainda.</p>'}
     <p style="margin:12px 0 4px"><b>Auditoria dos agentes</b> <small style="color:var(--muted)">(últimos 7 dias; rejeitadas conferidas no gráfico real 3 h depois)</small></p>
     ${audit?`<table><thead><tr><th>Agente</th><th class="r">aprovou</th><th class="r">acertou</th><th class="r">reprovou</th><th class="r">acertou</th></tr></thead><tbody>${audit}</tbody></table>`:'<p class="note" style="margin:0">Ainda sem resultados para auditar (as rejeitadas são conferidas 3 horas depois).</p>'}
+    ${au.vetos?'<p style="margin:8px 0 2px"><b>Poder de veto (decidido pelos resultados)</b></p><ul class="feed">'+Object.entries(au.vetos).map(([k,v])=>`<li><span><b>${esc(nome[k]||k)}:</b> <span class="${v.veto?'up':'down'}">${esc(v.texto)}</span></span></li>`).join('')+'<li><span><b>Dados:</b> sempre com veto (segurança)</span></li></ul>':''}
+    ${au.valor?`<p style="margin:6px 0 0"><b>O comitê está valendo?</b> ${esc(au.valor.texto)}</p>`:''}
     ${au.aprovadas?`<p class="note" style="margin:6px 0 0">Aprovadas com resultado: ${au.aprovadas.n} (${au.aprovadas.lucro} no lucro) · rejeitadas conferidas: ${au.rejeitadas.n} (${au.rejeitadas.teriam_perdido} teriam perdido). ${esc(au.nota||'')}</p>`:''}`;
 }
 function renderAvisos(){
