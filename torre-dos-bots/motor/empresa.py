@@ -178,6 +178,8 @@ class Empresa:
 
     def panel_syms(self):
         """Moedas dos telões: as principais primeiro (BTC, ETH, SOL, BNB, XRP, DOGE), depois memes e novas."""
+        if getattr(config, "MOEDAS", None):
+            return list(dict.fromkeys(self.moedas() + ["ETHUSDT"]))[:6]  # telões: as nossas moedas
         principais = ["BTCUSDT", "ETHUSDT", "SOLUSDT", "BNBUSDT", "XRPUSDT", "DOGEUSDT"]
         ok = set(self.s["majors"]) | set(self.s["memes"]) | set(self.s["novas"])
         lista = [s for s in principais if s in ok or s == "BTCUSDT"]
@@ -465,7 +467,8 @@ class Empresa:
         return config.FLOORS[floor][2]
 
     def update_climas(self):
-        syms = list(dict.fromkeys(self.moedas() + ["BTCUSDT"] + self.s["majors"] + self.s["novas"] + self.s["memes"]))
+        # só as moedas que a empresa opera (baixar o clima de 50 moedas deixava o ciclo lento por minutos)
+        syms = list(dict.fromkeys(self.moedas() + ["BTCUSDT"]))
         antes = self.global_clima()
         for x in syms:
             try:
