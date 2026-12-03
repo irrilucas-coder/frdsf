@@ -3,7 +3,7 @@ import random
 
 import config
 
-TF_SEC = {"10s": 10, "1m": 60, "3m": 180, "5m": 300, "15m": 900, "1h": 3600}
+TF_SEC = {"10s": 10, "1m": 60, "3m": 180, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400}
 DEPT_NAME = {"trend": "Tendência", "rev": "Reversão", "brk": "Rompimento", "hunt": "Caçadores de moedas novas", "meme": "Memes",
              "super": "Supertrend", "bbrsi": "Bollinger + RSI", "macd": "MACD", "stoch": "Estocástico",
              "leitura": "Leitura de mercado", "vwap": "VWAP", "donch": "Donchian", "pull": "Pullback nas médias"}

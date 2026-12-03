@@ -106,6 +106,9 @@ def resumo(emp):
                 k = m["motivo"].split(":")[0]
                 tipos[k] = tipos.get(k, 0) + 1
             linhas.append("Rejeições por: " + ", ".join(f"{k} {v}" for k, v in sorted(tipos.items(), key=lambda kv: -kv[1])[:3]))
+    pq = ((emp.s.get("mestre") or {}).get("pesquisa") or {}).get("conclusoes") or []
+    for c in pq[:4]:
+        linhas.append("🔎 " + c)
     au = emp.s.get("auditoria") or {}
     if au.get("valor"):
         linhas.append(f"Comitê está valendo? {au['valor']['texto']}")

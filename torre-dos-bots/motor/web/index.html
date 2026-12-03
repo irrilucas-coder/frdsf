@@ -70,6 +70,11 @@ a{color:var(--neon)}
 .feed li{display:flex;gap:8px;padding:4px 0;border-bottom:1px solid var(--line)}
 .feed time{color:var(--muted);font-family:var(--f-mono);font-size:11.5px}
 .note{color:var(--muted);font-size:12.5px}
+.tab{width:100%;border-collapse:collapse;font-size:12.5px;min-width:760px}
+.tab th{color:var(--muted);font-weight:600;text-align:right;padding:4px 6px;border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.tab td{text-align:right;padding:5px 6px;border-bottom:1px solid var(--line);font-family:var(--f-mono)}
+.tab th:first-child,.tab td:first-child{text-align:left}
+.vies{font:700 11px var(--f-body);padding:2px 8px;border-radius:999px;border:1px solid}
 @media (max-width:980px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:720px){.floors{position:static;flex-direction:row;overflow-x:auto;max-height:none;padding:8px;background:#05070f}
   .stage3d{height:auto;min-height:0;display:flex;flex-direction:column}.stage3d canvas{height:58vh}.fl{min-width:auto}
@@ -96,6 +101,11 @@ a{color:var(--neon)}
     <div class="floors" id="floors"></div>
   </div>
   <div class="side">
+    <section class="card">
+      <h2>Pesquisa do Master <small>· dados reais das nossas moedas, atualizados a cada 2 min</small></h2>
+      <div id="pesq" style="overflow-x:auto"><p class="note">A pesquisa sai alguns minutos depois que o motor liga.</p></div>
+      <ul class="feed" id="pesqNot" style="margin-top:8px"></ul>
+    </section>
     <section class="card">
       <h2>Agentes escalados <small id="escSub"></small></h2>
       <div class="agents" id="agents"></div>
@@ -184,7 +194,24 @@ function render(){
     document.querySelectorAll('#agents .ag, #reserva button').forEach(el=>el.onclick=()=>escolhe(+el.dataset.id));
   // últimas operações
   poe($('ultimas'),(S.trades||[]).slice(-12).reverse().map(t=>`<li><time>${hhmm(t.ts)}</time><span><b>${esc(t.bot)}</b> ${t.lado==='short'?'▼ venda':'▲ compra'} ${esc(base(t.s))} · ${esc(t.why)} · <b class="${cls(t.pnl)}">${money(t.pnl)}</b></span></li>`).join('')||'<li><span class="note">Nenhuma ainda.</span></li>');
+  renderPesq();
   renderDet();
+}
+
+function renderPesq(){
+  const m=S.mestre||{}, p=m.pesquisa; if(!p||!p.moedas) return;
+  const tc={alta:'up',queda:'down'}, pct=v=>v==null?'–':(v>=0?'+':'')+v.toFixed(2)+'%';
+  const vc={compra:'var(--up)',venda:'var(--down)',neutro:'var(--muted)'};
+  const tr=p.moedas.map(x=>{const t=x.tendencia||{};return `<tr><td><b>${esc(x.moeda)}</b></td><td>${fmtP(x.preco)}</td>
+    <td class="${cls(x.var1h)}">${pct(x.var1h)}</td><td class="${cls(x.var24h)}">${pct(x.var24h)}</td>
+    <td><span class="${tc[t['15m']]||''}">${t['15m']||'–'}</span> · <span class="${tc[t['1h']]||''}">${t['1h']||'–'}</span> · <span class="${tc[t['4h']]||''}">${t['4h']||'–'}</span></td>
+    <td><span class="vies" style="color:${vc[x.vies]};border-color:${vc[x.vies]}">${x.vies}</span></td>
+    <td>${x.volatilidade_x!=null?x.volatilidade_x+'x':'–'}</td><td>${x.volume_x!=null?x.volume_x+'x':'–'}</td>
+    <td>${x.dist_sup!=null?'-'+x.dist_sup+'%':'–'} / ${x.dist_res!=null?'+'+x.dist_res+'%':'–'}</td>
+    <td>${x.funding_anual!=null?x.funding_anual.toFixed(0)+'%/ano':'–'}</td><td>${x.correl_btc!=null?x.correl_btc:'–'}</td>
+    <td class="${cls((x.nossos_6h||{}).pnl)}">${(x.nossos_6h||{}).n?x.nossos_6h.n+' · '+money(x.nossos_6h.pnl):'–'}</td></tr>`;}).join('');
+  poe($('pesq'),`<table class="tab"><thead><tr><th>Moeda</th><th>Preço</th><th>1 h</th><th>24 h</th><th>Tendência 15m · 1h · 4h</th><th>Viés</th><th>Volatil.</th><th>Volume</th><th>Suporte / resist.</th><th>Funding</th><th>Correl. BTC</th><th>Nós 6 h</th></tr></thead><tbody>${tr}</tbody></table>`);
+  poe($('pesqNot'),(m.noticias||[]).slice(0,4).map(n=>`<li><time>${hhmm(n.ts)}</time><span>${esc(n.titulo)} <small style="color:var(--muted)">· ${esc(n.fonte)}</small></span></li>`).join(''));
 }
 
 function renderDet(){

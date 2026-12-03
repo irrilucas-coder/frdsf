@@ -210,7 +210,7 @@ NOTA_MIN = 56                   # nota mínima da análise (0 a 100) para entrar
 # ---------------- 4 moedas: BTC + 3 memecoins (todos os bots operam e estudam só estas)
 MOEDAS = ["BTCUSDT", "DOGEUSDT", "WIFUSDT", "TRUMPUSDT"]  # PEPE saiu: no Spot o preço baixo dá spread de 0,28% (1 degrau de preço)
 ALAV_MEME = 10                  # memes mexem muito mais: 10x (liquida só se andar ~10% contra); BTC continua 20x
-MAX_POR_MOEDA_LADO = 6          # no máximo 6 operações no mesmo lado da mesma moeda (não concentra)
+MAX_POR_MOEDA_LADO = 2          # no máximo 2 operações abertas no mesmo lado da mesma moeda (ninguém entra igual)
 NOTA_ANALISE_PURA = 65          # sem sinal da estratégia, só entra se a análise completa der 70 ou mais
 
 # ---------------- Arbitragem de funding (demo): compra à vista + venda nos futuros, recebe o funding
@@ -249,3 +249,4 @@ ESCALA_MAX = 20
 # ---------------- Demo livre: cada agente escolhe a alavancagem e aprende com o resultado (a banca pode estourar)
 ALAVANCAGENS = [10, 20, 50]
 DEMO_LIVRE = True               # sem limite de 2% por operação, sem limite de exposição e sem freio de drawdown
+SEM_REPETIR_SEG = 600           # depois de uma entrada numa moeda/lado, ninguém repete a mesma por 10 min

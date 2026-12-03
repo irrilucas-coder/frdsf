@@ -895,9 +895,14 @@ class Empresa:
         fi = self.funding.info() if hasattr(self, "funding") else {}
         taxas_f = {x["moeda"]: x["rate"] for x in (fi.get("lista") or [])}
         rec = {k: t for k, t in (self.s.get("rejeitadas_rec") or {}).items() if now() - t < 180}
+        recentes = {k: t for k, t in (self.s.get("entradas_recentes") or {}).items() if now() - t < config.SEM_REPETIR_SEG}
         for nt, b, s, ld, porque, pts in cands:
             if rec.get(f"{b['id']}|{s}|{ld}"):
                 continue  # rejeitada há menos de 3 min: não reavalia a mesma coisa
+            if f"{s}|{ld}" in recentes:
+                continue  # alguém já entrou nessa moeda e lado há pouco: ninguém entra igual
+            if sum(1 for p in abertas if p["s"] == s and p.get("lado") == ld) >= config.MAX_POR_MOEDA_LADO:
+                continue
             try:
                 c1, c5, c15 = self.candles(s, "1m"), self.candles(s, "5m"), self.candles(s, "15m")
                 c60 = self.candles(s, "1h")
@@ -946,12 +951,14 @@ class Empresa:
             self.log(f"Master Chef APROVOU {b['name']}: {'compra' if ld == 'long' else 'venda'} {s[:-4]} {alav}x · qualidade {rel['qualidade']:.0f} · "
                      f"R/R {rel['rr']:.2f} · stop {rel['stop_pct']:.2f}%", "promo")
             aprovadas += 1
+            recentes[f"{s}|{ld}"] = now()
             abertas = self.todas_posicoes()
             cart = self.carteira()
             if aprovadas >= getattr(config, "APROVA_POR_CICLO", 1):
                 break
         self.s["aguardando"] = aguard
         self.s["rejeitadas_rec"] = rec
+        self.s["entradas_recentes"] = recentes
 
     def calibracao(self, qualidade):
         """Acerto REAL observado nas operações do comitê com qualidade parecida (sem isso, não há confiança estatística)."""

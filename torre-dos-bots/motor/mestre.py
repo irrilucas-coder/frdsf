@@ -14,6 +14,7 @@ Cada bot recebe no máximo uma lição a cada 30 minutos, para dar tempo de ver 
 import time
 
 import noticias
+import pesquisa
 from dna import stats
 
 LICAO_A_CADA = 30 * 60
@@ -197,9 +198,17 @@ def avalia(emp):
     m["ts"], m["resumo"], m["notas"] = agora, resumo, notas
     m["avaliados"] = len(bots)
     m["licoes"] = (m.get("licoes", []) + licoes)[-40:]
-    # notícias: o Mestre busca o tempo todo e repassa as novas para a equipe
+    # pesquisa de mercado (dados reais das nossas moedas)
+    try:
+        m["pesquisa"] = pesquisa.estudo(emp)
+        if m["pesquisa"]["conclusoes"]:
+            m["resumo"] = " | ".join(m["pesquisa"]["conclusoes"])
+    except Exception as e:
+        m["pesquisa_erro"] = str(e)[:120]
+    # notícias: só as que importam para as nossas moedas ou para o mercado inteiro
     noticias.iniciar()
-    ult = noticias.ultimas(8)
+    bases = [x.replace("1000", "")[:-4] for x in emp.moedas()]
+    ult = [n for n in noticias.ultimas(30) if pesquisa.relevante(n["titulo"], bases)][:8]
     novas = [n for n in ult if n["ts"] > m.get("noticias_ts", 0)]
     if ult:
         m["noticias"] = ult
