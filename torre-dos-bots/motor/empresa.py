@@ -337,7 +337,7 @@ class Empresa:
                  f"maior saldo ${reg['pico']:.2f}). Reiniciada com ${cart['inicial']:.2f}: começa a rodada {cart['rodada']}", "fire")
         self.news(f"Banca demo zerou e foi reiniciada: começa a rodada {cart['rodada']}")
         if hasattr(self, "relatorio"):
-            self.relatorio.aviso("Walker Jhol: banca demo zerou", f"A banca demo zerou e foi reiniciada com ${cart['inicial']:.2f}. Começa a rodada {cart['rodada']}.")
+            self.relatorio.aviso("Base 1: banca demo zerou", f"A banca demo zerou e foi reiniciada com ${cart['inicial']:.2f}. Começa a rodada {cart['rodada']}.")
 
     def posicoes(self, b):
         """Todas as operações abertas do bot (a principal + as extras)."""
@@ -717,6 +717,59 @@ class Empresa:
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
 
+    def _pnl_24h(self, por):
+        return {l[por]: l for l in db.consulta(f"SELECT {por}, COUNT(*) n, SUM(pnl) pnl FROM trades WHERE ts_fecha >= ? GROUP BY {por}",
+                                               (now() - 86400,))}
+
+    def muda_estrategia(self, bot_id, acao):
+        """Ações do dono no agente selecionado (botões do painel)."""
+        b = next((x for x in self.bots() if x["id"] == bot_id), None)
+        if not b:
+            return False
+        res = self._pnl_24h("bot_id")
+        nome = b["name"]
+        if acao == "reestudar":
+            if b["training"]:
+                b["next_study"] = now()
+            else:
+                b["review_at"] = now()
+            self.log(f"Dono mandou {nome} reestudar agora", "auth")
+        elif acao == "copiar_melhor":
+            colegas = [x for x in self.bots() if x["dept"] == b["dept"] and x is not b and res.get(x["id"], {}).get("pnl", 0) > 0]
+            if not colegas:
+                return False
+            mb = max(colegas, key=lambda x: res[x["id"]]["pnl"])
+            b["dna"] = mutate(dict(mb["dna"]))
+            b["andar_desde"] = now()
+            self.log(f"Dono mandou {nome} copiar a estratégia de {mb['name']} ({money(res[mb['id']]['pnl'])} em 24 h)", "auth")
+        elif acao == "trocar_setor":
+            por_dept = self._pnl_24h("dept")
+            opcoes = sorted((d for d in por_dept if d != b["dept"] and d in DEPT_NAME and por_dept[d]["pnl"] > 0),
+                            key=lambda d: -por_dept[d]["pnl"])
+            if not opcoes:
+                return False
+            novo = opcoes[0]
+            colegas = [x for x in self.bots() if x["dept"] == novo]
+            melhor = max(colegas, key=lambda x: res.get(x["id"], {}).get("pnl", 0)) if colegas else None
+            antigo = b["dept"]
+            b["dept"] = novo
+            b["dna"] = mutate(dict(melhor["dna"])) if melhor else make_dna(novo)
+            b["review_at"] = now()
+            b["andar_desde"] = now()
+            self.log(f"Dono trocou a estratégia de {nome}: {DEPT_NAME[antigo]} → {DEPT_NAME[novo]} "
+                     f"(o setor que mais lucra em 24 h: {money(por_dept[novo]['pnl'])})", "auth")
+        elif acao == "reserva":
+            self.s["escalados"] = [i for i in (self.s.get("escalados") or []) if i != bot_id]
+            self.log(f"Dono mandou {nome} para a reserva", "auth")
+        elif acao == "escalar":
+            esc = self.s.get("escalados") or []
+            if bot_id not in esc:
+                self.s["escalados"] = esc + [bot_id]
+            self.log(f"Dono escalou {nome} para operar", "auth")
+        else:
+            return False
+        return True
+
     def escala(self):
         """Escolhe quem opera: os melhores das últimas 24 h (fechadas + em aberto). Entre ESCALA_MIN e ESCALA_MAX."""
         linhas = db.consulta("SELECT bot_id, COUNT(*) n, SUM(pnl) pnl FROM trades WHERE ts_fecha >= ? GROUP BY bot_id", (now() - 86400,))
@@ -772,6 +825,42 @@ class Empresa:
         if sai:
             self.news(f"Walker Jhol enxuga a equipe: {len(sai)} bots com pior resultado saem; ficam {len(self.bots())}")
 
+    def reseta_se_pedido(self):
+        """Comando do dono: criar o arquivo data/resetar começa tudo do zero (banca de volta ao valor inicial,
+        resultados, base de dados, comitê e escalação). Os robôs continuam, com a estratégia que já estudaram."""
+        flag = os.path.join(self.data_dir, "resetar")
+        if not os.path.exists(flag):
+            return
+        os.remove(flag)
+        for b in self.bots():
+            b["pos"], b["extras"] = None, []
+            for k, v in (("hist", []), ("estagio", []), ("pnl", 0.0), ("total", 0), ("floor_trades", 0), ("peak", 0.0),
+                         ("max_dd", 0.0), ("placar", None), ("alav_stats", {}), ("aulas", []), ("aovivo", {}), ("evita", []),
+                         ("mestre", None), ("lado_mestre", None), ("floor", 0), ("streak", 0), ("trades_today", 0)):
+                b[k] = v
+            b["andar_desde"] = now()
+            b["day"] = {"pnl": 0.0, "done": None}
+        self.s["carteira"] = {"inicial": config.DEMO_SALDO, "saldo": config.DEMO_SALDO, "rodada": 1, "inicio_rodada": now(),
+                              "ops_rodada": 0, "pico_rodada": config.DEMO_SALDO, "reinicios": []}
+        self.s["c"] = {k: (0.0 if isinstance(v, float) else 0) for k, v in self.s["c"].items()}
+        for k, v in (("trades", []), ("equity", []), ("comite", {"aprovadas": 0, "rejeitadas": 0, "aguardar": 0, "ultimas": []}),
+                     ("auditoria", None), ("diag", None), ("bloqueios", {}), ("regras_log", []), ("pesos_analise", {}),
+                     ("aguardando", {}), ("rejeitadas_rec", {}), ("escalados", None), ("vagas_fechadas", {})):
+            self.s[k] = v
+        self.s.pop("funding", None)
+        self.s["escala_at"] = now() - config.ESCALA_A_CADA + 300  # nova escalação em 5 min
+        self.s["corte_at"] = now()
+        if hasattr(self, "funding"):
+            del self.funding
+        for t in ("trades", "avaliacoes", "equity"):
+            db.consulta(f"DELETE FROM {t}")
+        if db._conn is not None:
+            with db._lock:
+                db._conn.commit()
+        self.contrata_novos()
+        self.log(f"RESET: tudo começa do zero. Banca de volta a ${config.DEMO_SALDO:.2f}, resultados e base de dados apagados", "auth")
+        self.news("Base 1 recomeça do zero: banca nova e histórico limpo")
+
     def fecha_antigas_se_pedido(self):
         """Comando do dono: criar o arquivo data/fechar_antigas encerra, a preço de mercado, todas as
         operações antigas (abertas no modo "só fecha no lucro")."""
@@ -815,17 +904,22 @@ class Empresa:
             except binance.BinanceError:
                 continue
             bid, ask = self.book.get(s, (0, 0))
-            alav = config.DEMO_ALAVANCAGEM if s == "BTCUSDT" else getattr(config, "ALAV_MEME", config.DEMO_ALAVANCAGEM)
             chave = f"{b['id']}|{s}|{ld}"
             base = s.replace("1000", "")[:-4]
-            rel = comite.avaliar({
+            escolha = self.escolhe_alav(b, nt)
+            for alav in [x for x in sorted(config.ALAVANCAGENS, reverse=True) if x <= escolha]:
+              rel = comite.avaliar({
                 "lado": ld, "preco": (ask if ld == "long" else bid) or c1[-1]["c"], "c1": c1, "c5": c5, "c15": c15, "c60": c60,
                 "nota": nt, "pontos": pts, "tese": f"{b['name']} ({DEPT_NAME[b['dept']]}): {porque}", "bid": bid, "ask": ask,
                 "moeda": s, "btc_tend5": self.tendencia_curta("BTCUSDT")[0], "funding": taxas_f.get(base),
                 "notional": config.DEMO_MARGEM * alav, "margem": config.DEMO_MARGEM, "banca": cart["saldo"], "pico": pico,
                 "exposicao": cart["em_uso"], "mesmo_lado": sum(1 for p in abertas if p.get("lado") == ld),
                 "aguardando": chave in aguard, "aprendizado": getattr(config, "MODO_APRENDIZADO", False),
-                "vetos": {k: v["veto"] for k, v in ((self.s.get("auditoria") or {}).get("vetos") or {}).items()}})
+                "vetos": {k: v["veto"] for k, v in ((self.s.get("auditoria") or {}).get("vetos") or {}).items()},
+                "livre": getattr(config, "DEMO_LIVRE", False)})
+              if not any(x.startswith("stop perto") for x in rel.get("problemas_risco", [])):
+                  break  # com essa alavancagem o stop vem antes da liquidação
+            rel["escolha_alav"] = escolha
             rel["confianca"] = self.calibracao(rel["qualidade"])
             rel["agentes_favor"] = [f"{b['name']} (tese)"] + [n for n, v in (("Contra", rel["votos"]["contra"]), ("Dados", rel["votos"]["dados"]), ("Risco", rel["votos"]["risco"])) if v == "APROVA"]
             rel["agentes_contra"] = [n for n, v in (("Contra", rel["votos"]["contra"]), ("Dados", rel["votos"]["dados"]), ("Risco", rel["votos"]["risco"])) if v != "APROVA"]
@@ -846,9 +940,10 @@ class Empresa:
             cm["aprovadas"] += 1
             aguard.pop(chave, None)
             self.s["ultima_entrada"] = now()
-            self.enter(b, s, ld, f"Master Chef aprovou (qualidade {rel['qualidade']:.0f}, R/R {rel['rr']:.2f}) · " + porque, pts,
-                       plano={"entrada": rel["preco"], "stop": rel["stop"], "alvo": rel["alvo"], "aval_id": aid, "qualidade": rel["qualidade"]})
-            self.log(f"Master Chef APROVOU {b['name']}: {'compra' if ld == 'long' else 'venda'} {s[:-4]} · qualidade {rel['qualidade']:.0f} · "
+            self.enter(b, s, ld, f"Master Chef aprovou ({alav}x, qualidade {rel['qualidade']:.0f}, R/R {rel['rr']:.2f}) · " + porque, pts,
+                       plano={"entrada": rel["preco"], "stop": rel["stop"], "alvo": rel["alvo"], "aval_id": aid, "qualidade": rel["qualidade"],
+                              "alav": alav})
+            self.log(f"Master Chef APROVOU {b['name']}: {'compra' if ld == 'long' else 'venda'} {s[:-4]} {alav}x · qualidade {rel['qualidade']:.0f} · "
                      f"R/R {rel['rr']:.2f} · stop {rel['stop_pct']:.2f}%", "promo")
             aprovadas += 1
             abertas = self.todas_posicoes()
@@ -904,6 +999,19 @@ class Empresa:
         self._pts_cache[chave] = pts
         return pts, analise.nota(pts, self.s.setdefault("pesos_analise", {}))
 
+    def escolhe_alav(self, b, nota):
+        """O agente escolhe a alavancagem: testa cada uma algumas vezes, depois fica com a que deu mais
+        resultado médio para ele (às vezes arrisca outra, para continuar aprendendo)."""
+        opc = config.ALAVANCAGENS
+        st = b.setdefault("alav_stats", {})
+        pouco = [a for a in opc if st.get(str(a), {}).get("n", 0) < 3]
+        if pouco:
+            return random.choice(pouco)
+        if random.random() < 0.15:
+            return random.choice(opc)
+        melhor = max(opc, key=lambda a: st[str(a)]["pnl"] / st[str(a)]["n"])
+        return melhor
+
     def enter(self, b, s, lado=None, porque="", fatores=None, plano=None):
         bid, ask = self.book.get(s, (0, 0))
         if not ask or not bid:
@@ -930,6 +1038,8 @@ class Empresa:
             # futuros com alavancagem: US$ 2 de margem x 15 = US$ 30 de posição
             margem = config.DEMO_MARGEM
             alav = config.DEMO_ALAVANCAGEM if s == "BTCUSDT" else getattr(config, "ALAV_MEME", config.DEMO_ALAVANCAGEM)
+            if plano and plano.get("alav"):
+                alav = plano["alav"]  # alavancagem escolhida pelo agente
             amount = round(margem * alav, 2)
             if margem > self.carteira()["livre"]:
                 return  # sem saldo livre: espera alguma operação fechar
@@ -1057,6 +1167,9 @@ class Empresa:
         net = resultado(lado, p["entry"], px, p["amount"], (now() - p["ts"]) / 3600)
         if p.get("aval_id"):
             db.atualiza_avaliacao(p["aval_id"], "lucro" if net > 0 else "prejuízo", round(net, 4))
+        if p.get("comite") and p.get("alav"):
+            st = b.setdefault("alav_stats", {}).setdefault(str(p["alav"]), {"n": 0, "pnl": 0.0, "w": 0})
+            st["n"] += 1; st["pnl"] = round(st["pnl"] + net, 4); st["w"] += net > 0
         if p.get("fatores"):  # a empresa aprende quais pontos da análise acertam
             analise.aprende(self.s.setdefault("pesos_analise", {}), p["fatores"], net > 0)
         try:
@@ -1243,7 +1356,7 @@ class Empresa:
             self.log(f"{b['name']} chegou à Diretoria e aguarda sua autorização para operar com dinheiro real", "auth")
             self.news(f"{b['name']} chega à Diretoria e aguarda autorização do dono")
             if hasattr(self, "relatorio"):
-                self.relatorio.aviso("Walker Jhol: bot na Diretoria", f"{b['name']} chegou à Diretoria e aguarda sua autorização para operar com dinheiro real.", 5)
+                self.relatorio.aviso("Base 1: bot na Diretoria", f"{b['name']} chegou à Diretoria e aguarda sua autorização para operar com dinheiro real.", 5)
         elif old == config.TOP:
             b["auth"] = None
 
@@ -1299,6 +1412,7 @@ class Empresa:
             self.check_panic()
         except binance.BinanceError as e:
             self.err(e); return
+        self.reseta_se_pedido()
         self.fecha_antigas_se_pedido()
         if now() - self.s.get("escala_at", 0) >= config.ESCALA_A_CADA:
             self.s["escala_at"] = now()
@@ -1489,7 +1603,7 @@ class Empresa:
                            "estagio_n": len(b.get("estagio", []))}
                         | {"hist": b["hist"][-8:], "stats": st, "pos": pos, "ops": ops, "block": self.block_reason(b), "training": b["training"], "review": b["review"],
                            "rest_until": b["rest_until"], "trades_today": b["trades_today"], "analise": b.get("analise"),
-                           "mestre": b.get("mestre"), "lado_mestre": b.get("lado_mestre"),
+                           "mestre": b.get("mestre"), "lado_mestre": b.get("lado_mestre"), "alav_stats": b.get("alav_stats"),
                            "aovivo": dict(sorted(b.get("aovivo", {}).items(), key=lambda kv: -kv[1]["pnl"])[:12]),
                            "evita": b.get("evita", []), "learned": b.get("learned", [])[-3:],
                            "formado": b.get("formado", False), "sessoes": b.get("sessoes", 0), "curva": b.get("curva", []),
@@ -1513,7 +1627,7 @@ class Empresa:
                 "comite": self.s.get("comite"), "auditoria": self.s.get("auditoria"),
                 "relatorio_diario": getattr(getattr(self, "rel_diario", None), "status", None),
                 "diag": self.s.get("diag"), "bloqueios": self.s.get("bloqueios", {}), "regras_log": self.s.get("regras_log", [])[-10:],
-                "mercado": binance.MERCADO, "fonte": binance.FONTE_ATUAL,
+                "mercado": binance.MERCADO, "fonte": binance.FONTE_ATUAL, "escalados": self.s.get("escalados"),
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
                 "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],
                 "vagas": [{"dept": v["dept"], "lado": v.get("lado", "long"), "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],

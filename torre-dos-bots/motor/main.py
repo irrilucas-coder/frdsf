@@ -62,7 +62,10 @@ def main():
         if not estudo_ligado and emp.s["majors"]:
             emp.iniciar_estudo()  # liga o centro de treinamento em paralelo depois do primeiro radar
             estudo_ligado = True
-        emp.publish()
+        try:
+            emp.publish()
+        except Exception as e:  # um erro no painel nunca derruba o motor
+            emp.err(f"painel: {e}")
         # espera o próximo ciclo atendendo as ações do painel nesse meio tempo
         while time.time() - t0 < config.CYCLE_SECONDS:
             try:
@@ -73,6 +76,8 @@ def main():
               with emp.lock:
                 if acao == "autorizar":
                     ok = emp.authorize(int(body["id"]), float(body["amt"]), float(body["goal"]), float(body["loss"]))
+                elif acao == "estrategia":
+                    ok = emp.muda_estrategia(int(body["id"]), str(body["acao"]))
                 else:
                     ok = emp.suspend(int(body["id"]))
             except (KeyError, ValueError, TypeError):

@@ -92,6 +92,8 @@ def anual(rate, ciclo=8.0):
 class Funding:
     def __init__(self, emp):
         self.emp = emp
+        if not emp.s.get("funding"):
+            emp.s.pop("funding", None)
         self.s = emp.s.setdefault("funding", {"capital": CAPITAL, "saldo": CAPITAL, "pos": None, "recebido": 0.0,
                                               "taxas_pagas": 0.0, "pagamentos": [], "trocas": [], "inicio": time.time()})
         self.lido_at = 0.0

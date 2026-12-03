@@ -46,7 +46,8 @@ def resumo(emp):
     import db
     from simulador import resultado
     agora = time.time()
-    h1 = agora - 3600
+    h1 = agora - A_CADA                      # período do relatório (30 min)
+    per = f"{int(A_CADA // 60)} min"
     cart = emp.carteira()
     # posição atual (operações abertas)
     abertas = []
@@ -66,19 +67,19 @@ def resumo(emp):
     wins = sum(1 for t in fech if t["pnl"] > 0)
     realizado = sum(t["pnl"] for t in fech)
     liq = [t for t in fech if t["motivo"] == "liquidação"]
-    abriram = sum(1 for x in abertas if x[3] < 3600) + len(db.consulta("SELECT id FROM trades WHERE ts_abre >= ?", (h1,)))
+    abriram = sum(1 for x in abertas if x[3] < A_CADA) + len(db.consulta("SELECT id FROM trades WHERE ts_abre >= ?", (h1,)))
     n_long = sum(1 for x in abertas if x[1] == "long")
     n_short = len(abertas) - n_long
     presas = sorted([x for x in abertas if x[2] < 0], key=lambda x: x[2])
     hora = time.strftime("%H:%M", time.localtime(agora))
 
     linhas = [f"PATRIMÔNIO (saldo + abertas): ${vivo:.2f}  |  desde o início: {money(vivo - cart['inicial'])}"]
-    linhas.append(f"Resultado REAL da última hora: {money(delta)}" if delta is not None
-                  else "Resultado da última hora: ainda sem 1 hora de histórico gravado")
-    linhas.append(f"Fechadas na hora: {n} ({wins} lucro / {n - wins} prejuízo) = {money(realizado)} realizado")
+    linhas.append(f"Resultado REAL dos últimos {per}: {money(delta)}" if delta is not None
+                  else f"Resultado dos últimos {per}: ainda sem histórico gravado suficiente")
+    linhas.append(f"Fechadas nos últimos {per}: {n} ({wins} lucro / {n - wins} prejuízo) = {money(realizado)} realizado")
     if liq:
-        linhas.append(f"⚠ Liquidações na hora: {len(liq)} ({money(sum(t['pnl'] for t in liq))})")
-    linhas.append(f"Entradas na hora: {abriram}")
+        linhas.append(f"⚠ Liquidações nos últimos {per}: {len(liq)} ({money(sum(t['pnl'] for t in liq))})")
+    linhas.append(f"Entradas nos últimos {per}: {abriram}")
     linhas.append(f"Abertas agora: {len(abertas)} ({n_long} compra / {n_short} venda) = {money(aberto)} em aberto")
     if presas:
         p = presas[0]
@@ -90,13 +91,13 @@ def resumo(emp):
         linhas.append("• " + c)
     regras = [r for r in emp.s.get("regras_log", []) if r["ts"] >= h1]
     if regras:
-        linhas.append(f"Regras novas aprendidas na hora: {len(regras)}")
+        linhas.append(f"Regras novas aprendidas nos últimos {per}: {len(regras)}")
     if cart.get("rodada", 1) > 1:
         linhas.append(f"Banca já reiniciou: rodada {cart['rodada']}")
     av = db.consulta("SELECT decisao, COUNT(*) n FROM avaliacoes WHERE ts >= ? GROUP BY decisao", (h1,))
     if av:
         cont = {x["decisao"]: x["n"] for x in av}
-        linhas.append(f"Comitê Master Chef na hora: {cont.get('APROVADA', 0)} aprovadas, {cont.get('REJEITADA', 0)} rejeitadas, "
+        linhas.append(f"Comitê Master Chef nos últimos {per}: {cont.get('APROVADA', 0)} aprovadas, {cont.get('REJEITADA', 0)} rejeitadas, "
                       f"{cont.get('AGUARDAR', 0)} em 2ª rodada")
         mot = db.consulta("SELECT motivo FROM avaliacoes WHERE ts >= ? AND decisao = 'REJEITADA'", (h1,))
         if mot:
@@ -117,8 +118,8 @@ def resumo(emp):
         pos = fi.get("pos")
         linhas.append(f"Funding (demo ${fi['capital']:.0f}): {money(fi['resultado'])} · recebido {money(fi['recebido'])} · taxas -${fi['taxas_pagas']:.2f}"
                       + (f" · em {pos['moeda']}" if pos else " · fora (nenhum funding compensa)"))
-    titulo = (f"Walker Jhol {hora} · {money(delta)} na hora · patrimônio ${vivo:.2f}" if delta is not None
-              else f"Walker Jhol {hora} · patrimônio ${vivo:.2f}")
+    titulo = (f"Base 1 {hora} · {money(delta)} em {per} · patrimônio ${vivo:.2f}" if delta is not None
+              else f"Base 1 {hora} · patrimônio ${vivo:.2f}")
     return titulo, "\n".join(linhas), (delta if delta is not None else realizado)
 
 

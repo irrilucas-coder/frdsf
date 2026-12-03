@@ -58,7 +58,7 @@ def make_handler(estado):
                 body = json.loads(self.rfile.read(n) or b"{}")
             except ValueError:
                 return self.send(400, b'{"erro":"json invalido"}')
-            if path in ("/api/autorizar", "/api/suspender"):
+            if path in ("/api/autorizar", "/api/suspender", "/api/estrategia"):
                 resp = queue.Queue()
                 estado.acoes.put((path.rsplit("/", 1)[1], body, resp))
                 try:

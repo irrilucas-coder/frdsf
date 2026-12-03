@@ -24,7 +24,7 @@ const DESC={terreo:'Recepção e entrada',dados:'Telões de mercado: quem espera
 const DESK_X=[-12.6,-10.2,-7.8,-5.4,-3.0,-0.6,1.8,4.2,6.6,9.0];
 const DESK_Z=[-2.3,1.2];   // fileira de trás e da frente
 const AISLE_Z=3.4;          // corredor por onde andam até o elevador
-const MARCA='WALKER JHOL';
+const MARCA='BASE 1';
 const MAINS=['BTCUSDT','ETHUSDT','SOLUSDT','BNBUSDT','XRPUSDT','DOGEUSDT'];
 
 let T, scene, camera, renderer, controls, el, overlay, listEl, opts, H;
@@ -38,6 +38,7 @@ const edges=[];           // por andar: materiais das bordas douradas
 const slabs=[];
 const blink=[];           // luzes que piscam
 const confetes=[];        // partículas de comemoração
+const carros=[];          // trânsito na avenida
 let fly=null, newsIdx=0, newsT=0, panelRot=0, panelT=0, tvT=0, monT=0;
 
 // ------------------------------------------------------------------ util
@@ -88,11 +89,29 @@ function buildCity(){
     const tex=wt[i%3].clone(); tex.needsUpdate=true; tex.repeat.set(Math.round(w/6),Math.round(h/10));
     box(w,h,d,new T.MeshBasicMaterial({map:tex,color:'#9aa3c8'}),x,h/2,z);
   }
-  // carros parados na frente
-  [['#c0392b',-6],['#2f6fd6',-1],['#22262e',4]].forEach(([c,x])=>{ const g=new T.Group();
-    box(3.6,0.7,1.7,lambert(c),0,0.55,0,g); box(2,0.6,1.5,lambert(c),-0.2,1.15,0,g); box(1.9,0.45,1.52,basic('#203050'),-0.2,1.15,0,g);
-    g.position.set(x,0,17.5); scene.add(g); });
+  // trânsito: carros andando nas duas mãos, com faróis e lanternas
+  const cores=['#e53950','#2f80ff','#f5f7fb','#1c2030','#ffb020','#19c39a','#8f5cff','#9aa3b5'];
+  const farol=basic('#fff6d8'), lanterna=basic('#ff2b3c'), vidro=basic('#16223a');
+  for(let k=0;k<14;k++){
+    const g=new T.Group(), mao=k%2?1:-1, c=cores[k%cores.length], len=rnd(3.4,4.4);
+    box(len,0.7,1.8,glossyCarro(c),0,0.55,0,g); box(len*0.55,0.6,1.6,glossyCarro(c),-0.15*mao,1.15,0,g);
+    box(len*0.5,0.45,1.62,vidro,-0.15*mao,1.15,0,g);
+    for(const z of [-0.6,0.6]){ box(0.06,0.18,0.3,farol,mao*len/2,0.6,z,g); box(0.06,0.16,0.3,lanterna,-mao*len/2,0.6,z,g); }
+    const luz=new T.Mesh(new T.CircleGeometry(1.6,16),new T.MeshBasicMaterial({color:'#fff2c0',transparent:true,opacity:0.12,depthWrite:false}));
+    luz.rotation.x=-Math.PI/2; luz.position.set(mao*(len/2+1.6),0.08,0); g.add(luz);
+    g.rotation.y=0; g.position.set(rnd(-150,150),0,mao>0?19.6:24.4); scene.add(g);
+    carros.push({g,v:mao*rnd(9,17)});
+  }
+  // postes de luz na calçada
+  for(let x=-60;x<=60;x+=12){
+    box(0.18,5.2,0.18,lambert('#2b3040'),x,2.6,14.6); box(1.4,0.12,0.25,lambert('#2b3040'),x+0.6,5.2,14.6);
+    box(0.5,0.12,0.4,basic('#fff1c4'),x+1.1,5.12,14.6);
+    const halo=new T.Mesh(new T.CircleGeometry(2.6,20),new T.MeshBasicMaterial({color:'#ffe9a8',transparent:true,opacity:0.10,depthWrite:false}));
+    halo.rotation.x=-Math.PI/2; halo.position.set(x+1.1,0.1,15.6); scene.add(halo);
+  }
 }
+function glossyCarro(c){ return new T.MeshPhongMaterial({color:c,shininess:110,specular:0x888888}); }
+function stepCarros(dt){ for(const c of carros){ c.g.position.x+=c.v*dt; if(c.g.position.x>160) c.g.position.x=-160; if(c.g.position.x<-160) c.g.position.x=160; } }
 function textPlane(lines,w,h,opt={}){
   const t=canvasTex(opt.cw||512,opt.ch||Math.round(512*h/w));
   const c=t.ctx; c.fillStyle=opt.bg||'#10132a'; c.fillRect(0,0,t.canvas.width,t.canvas.height);
@@ -163,7 +182,7 @@ function bebedouro(x,y,z){
 }
 function deskPlate(dk,b){
   const c=dk.plate.ctx; c.fillStyle=dk.gold?'#3b2615':'#5c3a22'; c.fillRect(0,0,512,96);
-  c.strokeStyle='#e8bd62'; c.lineWidth=4; c.strokeRect(4,4,504,88);
+  c.strokeStyle='#3fd8ff'; c.lineWidth=4; c.strokeRect(4,4,504,88);
   if(b){ c.fillStyle='#f3e2b8'; c.font=`700 46px ${F}`; c.textAlign='center'; c.textBaseline='middle';
     c.fillText(`${b.name} · ${H.DEPTS[b.dept]?H.DEPTS[b.dept].name.split(' ')[0]:''}`,256,50); }
   dk.plate.tex.needsUpdate=true;
@@ -195,13 +214,13 @@ function buildFloor(i){
     // terraço: guarda-corpo de vidro
     const gm=new T.MeshBasicMaterial({color:'#9fd8ff',transparent:true,opacity:0.12,depthWrite:false});
     plane(W-1,1.1,gm,0,y+0.7,D/2-0.1); plane(D-0.4,1.1,gm,X0+0.3,y+0.7,0,Math.PI/2);
-    box(W-1,0.06,0.06,basic('#d8c08a'),0,y+1.25,D/2-0.1);
+    box(W-1,0.06,0.06,basic('#8fe9ff'),0,y+1.25,D/2-0.1);
   }
   // borda dourada da laje (vira azul ao destacar o andar)
-  const em=basic('#e8bd62'); edges[i]=em;
+  const em=basic('#3fd8ff'); edges[i]=em;
   box(W,0.08,0.08,em,0,y+0.17,D/2); box(W,0.08,0.08,em,0,y+FH-0.05,D/2);
   // número do andar na coluna
-  const tag=plane(1.3,0.75,textPlane([{t:a.n,f:`700 300px ${F}`,c:'#e8bd62',y:.55}],1.3,0.75,{cw:512,ch:300,bg:'#14172a'}),X0-0.55,y+FH/2,D/2+0.02);
+  const tag=plane(1.3,0.75,textPlane([{t:a.n,f:`700 300px ${F}`,c:'#3fd8ff',y:.55}],1.3,0.75,{cw:512,ch:300,bg:'#14172a'}),X0-0.55,y+FH/2,D/2+0.02);
   tag.userData.andar=i; slabs.push(tag);
   // placa com o nome do andar
   if(!terr) plane(4.2,0.5,textPlane([{t:a.nome.toUpperCase(),f:`700 150px ${F}`,c:dir?'#e9c77a':a.tipo==='dados'?'#9fd8ff':'#3a3550',y:.55}],4.2,0.5,{cw:1024,ch:122,bg:parede}),X0+3,y+FH-0.55,-D/2+0.17);
@@ -210,7 +229,7 @@ function buildFloor(i){
     chartScreen(i,-4.5,y+2.95,4.6,1.45,0); chartScreen(i,1.6,y+2.95,4.0,1.45,1); chartScreen(i,7.4,y+2.95,4.0,1.45,2);
     mesas(i,y,dir);
     plant(X0+1.2,y+0.15,3.8); bebedouro(10.9,y,4.1);
-    if(dir){ box(W-1.2,0.06,0.06,basic('#d4a94a'),0,y+FH-0.6,-D/2+0.2); for(let k=0;k<4;k++) box(1.2,2.6,0.6,lambert('#3b2615'),-12+k*1.4,y+1.45,-D/2+0.5); }
+    if(dir){ box(W-1.2,0.06,0.06,basic('#3fd8ff'),0,y+FH-0.6,-D/2+0.2); for(let k=0;k<4;k++) box(1.2,2.6,0.6,lambert('#3b2615'),-12+k*1.4,y+1.45,-D/2+0.5); }
   }
   if(a.tipo==='lab'){
     mesas(i,y,false);
@@ -229,7 +248,7 @@ function buildFloor(i){
       for(let l=0;l<6;l++){ const led=basic(Math.random()<.5?'#3ddc97':'#5aa9ff'); box(0.08,0.08,0.02,led,rx-0.3+Math.random()*0.6,y+0.6+l*0.4,-2.99); blink.push(led); } }
   }
   if(a.tipo==='terreo'){
-    plane(6,1.6,textPlane([{t:MARCA,f:`800 132px ${F}`,c:'#e8bd62',y:.45},{t:'trading com robôs · preços reais da Binance',f:`400 46px ${F}`,c:'#9aa1c8',y:.8}],6,1.6,{cw:1024,ch:273,bg:'#14172a',border:'#e8bd62'}),-2,y+2.4,-D/2+0.17);
+    plane(6,1.6,textPlane([{t:MARCA,f:`800 132px ${F}`,c:'#3fd8ff',y:.45},{t:'trading com robôs · preços reais da MEXC',f:`400 46px ${F}`,c:'#9aa1c8',y:.8}],6,1.6,{cw:1024,ch:273,bg:'#14172a',border:'#3fd8ff'}),-2,y+2.4,-D/2+0.17);
     box(5,1.0,1.2,lambert('#3e3360'),-2,y+0.65,-1.6); box(5.2,0.08,1.4,lambert('#d9c08a'),-2,y+1.18,-1.6);
     box(3,0.5,1.2,lambert('#7a3a55'),-10,y+0.4,1.5); box(3,0.7,0.3,lambert('#7a3a55'),-10,y+0.8,0.95);
     plant(X0+1.2,y+0.15,-3.8); plant(6.5,y+0.15,-3.8);
@@ -266,21 +285,21 @@ function buildShell(){
   const top=yOf(ANDARES.length-1);
   box(1.4,top+0.5,D+0.6,lambert('#2a2620'),X0-0.75,(top+0.5)/2,0);
   const col=canvasTex(256,1630); col.ctx.fillStyle='#14120e'; col.ctx.fillRect(0,0,256,1630);
-  col.ctx.save(); col.ctx.translate(128,815); col.ctx.rotate(-Math.PI/2); col.ctx.fillStyle='#e8bd62';
+  col.ctx.save(); col.ctx.translate(128,815); col.ctx.rotate(-Math.PI/2); col.ctx.fillStyle='#3fd8ff';
   col.ctx.font=`800 150px ${F}`; col.ctx.textAlign='center'; col.ctx.textBaseline='middle'; col.ctx.fillText(MARCA,0,8); col.ctx.restore(); col.tex.needsUpdate=true;
   plane(1.1,9,new T.MeshBasicMaterial({map:col.tex}),X0-0.75,top-4.5,D/2+0.32);
   // letreiro iluminado no topo do prédio
   const lt=canvasTex(1024,200); const lc=lt.ctx; lc.fillStyle='#0d0c0a'; lc.fillRect(0,0,1024,200);
-  lc.strokeStyle='#e8bd62'; lc.lineWidth=8; lc.strokeRect(8,8,1008,184);
-  lc.shadowColor='#ffcf70'; lc.shadowBlur=28; lc.fillStyle='#ffd27a'; lc.font=`800 120px ${F}`; lc.textAlign='center'; lc.textBaseline='middle'; lc.fillText(MARCA,512,108); lt.tex.needsUpdate=true;
+  lc.strokeStyle='#3fd8ff'; lc.lineWidth=8; lc.strokeRect(8,8,1008,184);
+  lc.shadowColor='#3fd8ff'; lc.shadowBlur=28; lc.fillStyle='#7ff3ff'; lc.font=`800 120px ${F}`; lc.textAlign='center'; lc.textBaseline='middle'; lc.fillText(MARCA,512,108); lt.tex.needsUpdate=true;
   const ty=top+4.6;
   for(const x of [-7,7]) box(0.25,3.2,0.25,lambert('#2a2620'),x,ty-1.9,-3);
   box(15.4,3.1,0.3,lambert('#14120e'),0,ty,-3);
   plane(15,2.9,new T.MeshBasicMaterial({map:lt.tex}),0,ty,-2.83);
   // outdoor na rua, ao lado do prédio
   const od=canvasTex(1024,512); const oc=od.ctx; const og=oc.createLinearGradient(0,0,1024,512); og.addColorStop(0,'#1a1408'); og.addColorStop(1,'#3a2a0c');
-  oc.fillStyle=og; oc.fillRect(0,0,1024,512); oc.strokeStyle='#e8bd62'; oc.lineWidth=14; oc.strokeRect(10,10,1004,492);
-  oc.fillStyle='#ffd27a'; oc.font=`800 150px ${F}`; oc.textAlign='center'; oc.textBaseline='middle'; oc.fillText(MARCA,512,190);
+  oc.fillStyle=og; oc.fillRect(0,0,1024,512); oc.strokeStyle='#3fd8ff'; oc.lineWidth=14; oc.strokeRect(10,10,1004,492);
+  oc.fillStyle='#7ff3ff'; oc.font=`800 150px ${F}`; oc.textAlign='center'; oc.textBaseline='middle'; oc.fillText(MARCA,512,190);
   oc.fillStyle='#f3e2b8'; oc.font=`600 54px ${F}`; oc.fillText('Robôs que estudam o mercado',512,320);
   oc.fillStyle='#9fd8ff'; oc.font=`500 40px ${F}`; oc.fillText('treino com histórico real · gestão de risco',512,400); od.tex.needsUpdate=true;
   const ob=new T.Group(); ob.position.set(-22.5,0,17); ob.rotation.y=0.42; ob.scale.setScalar(0.85); scene.add(ob);
@@ -291,7 +310,7 @@ function buildShell(){
   // poço do elevador
   const gm=new T.MeshBasicMaterial({color:'#9fd8ff',transparent:true,opacity:0.1,depthWrite:false});
   box(2.6,top,3,gm,LIFT_X,top/2,0).renderOrder=3;
-  for(const dx of [-1.3,1.3]) box(0.06,top,0.06,basic('#e8bd62'),LIFT_X+dx,top/2,1.5);
+  for(const dx of [-1.3,1.3]) box(0.06,top,0.06,basic('#3fd8ff'),LIFT_X+dx,top/2,1.5);
 }
 function build(){
   buildSky(); buildCity();
@@ -630,7 +649,7 @@ function updateList(){
     const nome=a.tipo==='cargo'&&S&&S.cfg?S.cfg.floors[a.cargo][1]+(a.cargo===6?' · Testnet':a.cargo===7?' · Real':''):a.nome;
     b.children[1].textContent=nome; b.children[2].textContent=cnt[i]||''; b.classList.toggle('on',hoverFloor===i); });
 }
-function highlight(i){ if(hoverFloor===i) return; hoverFloor=i; edges.forEach((m,k)=>m.color.set(k===i?'#5ee1ff':'#e8bd62'));
+function highlight(i){ if(hoverFloor===i) return; hoverFloor=i; edges.forEach((m,k)=>m.color.set(k===i?'#ff4fd8':'#3fd8ff'));
   if(listEl&&listEl._btns) listEl._btns.forEach((b,k)=>b.classList.toggle('on',k===i)); }
 
 // ------------------------------------------------------------------ câmera
@@ -731,6 +750,7 @@ function animate(now){
   controls.update();
   for(const o of robots.values()) step(o,dt);
   stepMestre(t,dt);
+  stepCarros(dt);
   stepComite(t);
   if(poolCtx){ const c=poolCtx; const g=c.createLinearGradient(0,0,256,128); g.addColorStop(0,'#1fb5e8'); g.addColorStop(1,'#0b6fb0'); c.fillStyle=g; c.fillRect(0,0,256,128);
     c.strokeStyle='rgba(255,255,255,.35)'; c.lineWidth=2; for(let k=0;k<9;k++){ c.beginPath(); for(let x=0;x<=256;x+=8){ const y=k*15+Math.sin(x/18+t*1.6+k)*3; x?c.lineTo(x,y):c.moveTo(x,y);} c.stroke(); }

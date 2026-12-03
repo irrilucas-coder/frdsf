@@ -193,7 +193,7 @@ DESCE_PERDA = 3.0               # perda (fechadas + em aberto) que faz descer um
 
 # ---------------- Relatório no celular (app gratuito ntfy): resumo de hora em hora e avisos importantes
 RELATORIO_LIGADO = True
-RELATORIO_A_CADA = 3600         # segundos entre um relatório e outro
+RELATORIO_A_CADA = 1800         # segundos entre um relatório e outro (30 min)
 
 # ---------------- Proteções da estratégia (demo)
 FILTRO_CURTO = True             # só compra se o gráfico de 5 min não estiver em queda; só vende se não estiver em alta
@@ -245,3 +245,7 @@ FONTE = "mexc"
 ESCALA_A_CADA = 30 * 60         # refaz a escalação a cada 30 min
 ESCALA_MIN = 10
 ESCALA_MAX = 20
+
+# ---------------- Demo livre: cada agente escolhe a alavancagem e aprende com o resultado (a banca pode estourar)
+ALAVANCAGENS = [10, 20, 50]
+DEMO_LIVRE = True               # sem limite de 2% por operação, sem limite de exposição e sem freio de drawdown

@@ -183,14 +183,15 @@ def avaliar(ctx):
     if rr < RR_MIN:
         prob_risco.append(f"risco/retorno {rr:.2f} abaixo de {RR_MIN}")
     banca = ctx["banca"]
-    if risco_op > banca * 0.02:
+    livre = ctx.get("livre")  # demo livre: o agente pode arriscar (e estourar a banca) para aprender
+    if not livre and risco_op > banca * 0.02:
         prob_risco.append(f"risco da operação US$ {risco_op:.2f} acima de 2% da banca")
-    if ctx["exposicao"] + margem > banca * 0.7:
+    if not livre and ctx["exposicao"] + margem > banca * 0.7:
         prob_risco.append("exposição total acima de 70% da banca")
     if vol_ratio > VOL_ANORMAL:
         prob_risco.append(f"volatilidade anormal ({vol_ratio:.1f}x o normal)")
     dd = (ctx["pico"] - banca) / ctx["pico"] * 100 if ctx["pico"] else 0
-    if dd > 15 and ctx["nota"] < 75:
+    if not livre and dd > 15 and ctx["nota"] < 75:
         prob_risco.append(f"drawdown de {dd:.0f}%: só entra com nota 75+")
     if ctx["mesmo_lado"] >= 20:
         prob_risco.append(f"{ctx['mesmo_lado']} operações já abertas no mesmo lado (criptos andam juntas)")
@@ -272,7 +273,7 @@ def avaliar(ctx):
                   "risco": "APROVA" if risco_ok else "REPROVA"},
         "problemas_dados": prob_dados, "problemas_risco": prob_risco,
         "auditoria": "aprovada" if dados_ok and risco_ok else "reprovada",
-        "decisao": decisao, "motivo": motivo, "aprendizado": aprendizado,
+        "decisao": decisao, "motivo": motivo, "aprendizado": aprendizado, "alav": round(notional / margem) if margem else None,
         "limites": "Sem dado confiável de macroeconomia e de manipulação: avaliados só por aproximação (pavios, rompimentos falsos, funding).",
     })
     return rel
