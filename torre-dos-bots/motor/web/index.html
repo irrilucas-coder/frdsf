@@ -413,7 +413,7 @@ const DEPTS={
   donch:{name:'Donchian',color:'#a1887f', dark:'#6d4c41'},
   pull:{name:'Pullback nas médias',color:'#81c784', dark:'#3f8a43'},
 };
-const BLOCK_TXT={saldo:'Sem saldo livre na carteira demo: espera alguma operação fechar',clima:'Esperando o clima certo: o mercado agora não é o da especialidade dele',treino:'No centro de treinamento: estudando o histórico dos gráficos',
+const BLOCK_TXT={reserva:'Na reserva: fora da escalação dos melhores, estudando para voltar',saldo:'Sem saldo livre na carteira demo: espera alguma operação fechar',clima:'Esperando o clima certo: o mercado agora não é o da especialidade dele',treino:'No centro de treinamento: estudando o histórico dos gráficos',
   descanso:'Descansando depois da última operação',cota:'Já fez as entradas permitidas hoje',fila:'Na fila: o limite de operações abertas ao mesmo tempo foi atingido',
   auth:'Aguardando sua autorização',meta:'Meta batida: expediente encerrado até amanhã',limite:'Perda máxima do dia atingida: parado até amanhã',
   pausa:'Pausa automática depois de perdas seguidas',panico:'Mercado em pânico: esperando acalmar',empresa:'Limite de perda do capital atingido'};
@@ -945,7 +945,7 @@ function renderAll(){
   if(!rulesDone&&REQ.length){ renderRules(); rulesDone=true; }
 }
 function renderMercado(){ const el=$('mercado'); if(!S||!el) return;
-  el.textContent=S.mercado==='futuros'?'Dados: Futuros (perpétuos)':'Dados: Spot · operações simuladas como Futuros'; }
+  el.textContent=`Dados: ${S.fonte||'Binance'} ${S.mercado==='futuros'?'Futuros':'Spot'} · operações simuladas como Futuros`; }
 function renderLive(){ renderMercado();
   const el=$('live');
   if(!S){ el.textContent='Conectando ao motor…'; el.className='live warn'; return; }

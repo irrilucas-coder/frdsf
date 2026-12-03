@@ -13,7 +13,7 @@ import time
 
 from indicadores import atr, ema, rsi
 
-RR_MIN = 1.3            # risco/retorno mínimo (já com as taxas)
+RR_MIN = 1.2            # risco/retorno mínimo (já com as taxas)
 RR_MIN_APRENDIZADO = 1.2  # no modo aprendizado (demo), aceita a partir de 1,2
 STOP_MIN_PCT = 0.4      # stop nunca mais perto que 0,4% (ruído + taxas)
 STOP_MAX_PCT = 2.5      # nem mais longe que 2,5%
@@ -168,7 +168,7 @@ def avaliar(ctx):
     dist = abs(preco - stop) / preco * 100
     dist = max(STOP_MIN_PCT, min(STOP_MAX_PCT, dist))
     stop = preco * (1 - v * dist / 100)
-    alvo_rr = preco * (1 + v * dist / 100 * 2.0)              # alvo padrão: 2x o risco (fecha mais rápido)
+    alvo_rr = preco * (1 + v * dist / 100 * 1.6)              # alvo padrão: 1,6x o risco (fecha dentro de 30 min)
     alvo = alvo_rr
     if long and res and res < alvo_rr:
         alvo = res - 0.1 * a5                                   # realiza antes da resistência
@@ -207,7 +207,15 @@ def avaliar(ctx):
     # ---------------- 5. MASTER CHEF
     # travas de segurança nunca perdem o veto; o resto só veta se a auditoria provar que acerta ao reprovar
     vetos = ctx.get("vetos") or {}
-    duras = [x for x in prob_risco if x.startswith(("exposição", "stop perto"))] + \
+    c60x = ctx.get("c60") or []
+    cl60 = [k["c"] for k in c60x]
+    t60 = ("alta" if ema(cl60, 20)[-1] > ema(cl60, 50)[-1] else "queda") if len(cl60) > 55 else "indefinida"
+    if t60 == ("queda" if long else "alta"):
+        prob_risco.append(f"contra a tendência de 1 h ({t60})")
+    if a5 / preco * 100 < 0.12:
+        prob_risco.append(f"mercado parado (ATR 5 min {a5 / preco * 100:.2f}%): alvo não sai em 30 min")
+    risco_ok = not prob_risco
+    duras = [x for x in prob_risco if x.startswith(("exposição", "stop perto", "contra a tendência de 1 h", "mercado parado"))] + \
             [f"risco/retorno {rr:.2f} abaixo de 1,0" for _ in [0] if rr < 1.0]
     leves = [x for x in prob_risco if x not in duras]
     veto_risco = vetos.get("risco", True)

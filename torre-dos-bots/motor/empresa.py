@@ -433,6 +433,9 @@ class Empresa:
             return "auth"
         if b["training"] and not config.ESTAGIO:
             return "treino"
+        esc = self.s.get("escalados")
+        if esc is not None and b["id"] not in esc and b["floor"] < config.TESTNET_FLOOR:
+            return "reserva"  # fora da escalação: estuda e espera a próxima chance
         if b["floor"] >= config.TESTNET_FLOOR:
             if b["day"]["done"]:
                 return b["day"]["done"]
@@ -713,6 +716,32 @@ class Empresa:
         b["analise"] = {"ts": now(), "tf": tf, "moedas": moedas[:6], "n": len(moedas), "sinal": sinal}
         c = self.s["c"]
         c["analises"] = c.get("analises", 0) + len(moedas)
+
+    def escala(self):
+        """Escolhe quem opera: os melhores das últimas 24 h (fechadas + em aberto). Entre ESCALA_MIN e ESCALA_MAX."""
+        linhas = db.consulta("SELECT bot_id, COUNT(*) n, SUM(pnl) pnl FROM trades WHERE ts_fecha >= ? GROUP BY bot_id", (now() - 86400,))
+        res = {l["bot_id"]: l for l in linhas}
+        rank = []
+        for b in self.bots():
+            r = res.get(b["id"], {"n": 0, "pnl": 0.0})
+            aberto = 0.0
+            for p in self.posicoes(b):
+                lado = p.get("lado", "long")
+                bid, ask = self.book.get(p["s"], (0, 0))
+                aberto += resultado(lado, p["entry"], (bid if lado == "long" else ask) or p["entry"], p["amount"], (now() - p["ts"]) / 3600)
+            nota_estudo = ((b.get("estudo") or {}).get("nota") or 0) * 0.1  # desempate: quem foi melhor no estudo
+            rank.append((r["pnl"] + aberto + nota_estudo, r["n"], b))
+        rank.sort(key=lambda x: -x[0])
+        positivos = sum(1 for x in rank if x[0] > 0)
+        n = max(config.ESCALA_MIN, min(config.ESCALA_MAX, positivos))
+        antes = set(self.s.get("escalados") or [])
+        esc = [b["id"] for _, _, b in rank[:n]]
+        self.s["escalados"] = esc
+        self._top_ids = {b["id"] for tot, _, b in rank[:config.TOP_DUAS_OPS] if tot > 0}
+        entram = [b["name"] for _, _, b in rank[:n] if b["id"] not in antes]
+        saem = [b["name"] for b in self.bots() if b["id"] in antes and b["id"] not in esc]
+        self.log(f"Escalação: {n} bots operando ({positivos} no lucro em 24 h)" + (f" · entram {', '.join(entram[:6])}" if entram and antes else "")
+                 + (f" · vão para a reserva {', '.join(saem[:6])}" if saem else ""), "hire")
 
     def corta_piores(self):
         """Tira da empresa quem está no prejuízo nas últimas 24 h (os piores primeiro) e não repõe a vaga.
@@ -1271,6 +1300,12 @@ class Empresa:
         except binance.BinanceError as e:
             self.err(e); return
         self.fecha_antigas_se_pedido()
+        if now() - self.s.get("escala_at", 0) >= config.ESCALA_A_CADA:
+            self.s["escala_at"] = now()
+            try:
+                self.escala()
+            except Exception as e:
+                self.err(f"escalação: {e}")
         if now() - self.s.setdefault("corte_at", now() - config.CORTE_A_CADA + 600) >= config.CORTE_A_CADA:
             self.s["corte_at"] = now()
             try:
@@ -1395,6 +1430,12 @@ class Empresa:
                 elif p.get("comite") and tem_preco:
                     # stop técnico e alvo do comitê, conferidos a cada segundo
                     v = 1 if lado == "long" else -1
+                    risco_px = abs(p["entry"] - p.get("sl0", p["sl"]))
+                    p.setdefault("sl0", p["sl"])
+                    if not p.get("be_ok") and (agora - p["entry"]) * v >= risco_px:
+                        be = preco_breakeven(p["entry"], lado)
+                        p["sl"] = max(p["sl"], be) if lado == "long" else min(p["sl"], be)  # só aproxima, nunca afasta
+                        p["be_ok"] = True
                     if (agora - p["sl"]) * v <= 0:
                         fechar.append((b, p, agora * (1 - v * config.SLIPPAGE), "stop loss"))
                     elif (agora - p["tp"]) * v >= 0:
@@ -1472,7 +1513,7 @@ class Empresa:
                 "comite": self.s.get("comite"), "auditoria": self.s.get("auditoria"),
                 "relatorio_diario": getattr(getattr(self, "rel_diario", None), "status", None),
                 "diag": self.s.get("diag"), "bloqueios": self.s.get("bloqueios", {}), "regras_log": self.s.get("regras_log", [])[-10:],
-                "mercado": binance.MERCADO,
+                "mercado": binance.MERCADO, "fonte": binance.FONTE_ATUAL,
                 "carteira": {**self.carteira(), "usdtbrl": self.book.get("USDTBRL", (0, 0))[0]},
                 "trades": self.s.get("trades", [])[-120:], "equity": self.s.get("equity", [])[-300:],
                 "vagas": [{"dept": v["dept"], "lado": v.get("lado", "long"), "next": v["next"], "tentativas": v["tentativas"]} for v in self.s["vagas"]],
