@@ -783,15 +783,15 @@ class Empresa:
                 bid, ask = self.book.get(p["s"], (0, 0))
                 aberto += resultado(lado, p["entry"], (bid if lado == "long" else ask) or p["entry"], p["amount"], (now() - p["ts"]) / 3600)
             nota_estudo = ((b.get("estudo") or {}).get("nota") or 0) * 0.1  # desempate: quem foi melhor no estudo
-            rank.append((r["pnl"] + aberto + nota_estudo, r["n"], b))
+            rank.append((r["pnl"] + aberto + nota_estudo, r["n"], b, r["pnl"] + aberto))
         rank.sort(key=lambda x: -x[0])
-        positivos = sum(1 for x in rank if x[0] > 0)
+        positivos = sum(1 for x in rank if x[3] > 0)  # no lucro de verdade (sem contar a nota de estudo)
         n = max(config.ESCALA_MIN, min(config.ESCALA_MAX, positivos))
         antes = set(self.s.get("escalados") or [])
-        esc = [b["id"] for _, _, b in rank[:n]]
+        esc = [b["id"] for _, _, b, _ in rank[:n]]
         self.s["escalados"] = esc
-        self._top_ids = {b["id"] for tot, _, b in rank[:config.TOP_DUAS_OPS] if tot > 0}
-        entram = [b["name"] for _, _, b in rank[:n] if b["id"] not in antes]
+        self._top_ids = {b["id"] for _, _, b, real in rank[:config.TOP_DUAS_OPS] if real > 0}
+        entram = [b["name"] for _, _, b, _ in rank[:n] if b["id"] not in antes]
         saem = [b["name"] for b in self.bots() if b["id"] in antes and b["id"] not in esc]
         self.log(f"Escalação: {n} bots operando ({positivos} no lucro em 24 h)" + (f" · entram {', '.join(entram[:6])}" if entram and antes else "")
                  + (f" · vão para a reserva {', '.join(saem[:6])}" if saem else ""), "hire")
@@ -824,6 +824,44 @@ class Empresa:
             self.log(f"{b['name']} saiu da empresa por desempenho: {money(tot)} em {n} operações nas últimas 24 h", "fire")
         if sai:
             self.news(f"Walker Jhol enxuga a equipe: {len(sai)} bots com pior resultado saem; ficam {len(self.bots())}")
+
+    def enxuga_se_pedido(self):
+        """Comando do dono: criar o arquivo data/enxugar mantém só os bots no verde (resultado positivo nas
+        últimas 24 h, contando as operações abertas). Os outros saem e a vaga não é reposta."""
+        flag = os.path.join(self.data_dir, "enxugar")
+        if not os.path.exists(flag):
+            return
+        os.remove(flag)
+        res = self._pnl_24h("bot_id")
+        rank = []
+        for b in self.bots():
+            aberto = 0.0
+            for p in self.posicoes(b):
+                lado = p.get("lado", "long")
+                bid, ask = self.book.get(p["s"], (0, 0))
+                aberto += resultado(lado, p["entry"], (bid if lado == "long" else ask) or p["entry"], p["amount"], (now() - p["ts"]) / 3600)
+            rank.append((res.get(b["id"], {}).get("pnl", 0.0) + aberto, b))
+        verdes = [b for tot, b in rank if tot > 0]
+        if not verdes:
+            self.log("Comando enxugar: ninguém está no verde agora; a equipe ficou como estava", "auth")
+            return
+        fechadas = self.s.setdefault("vagas_fechadas", {})
+        sairam = []
+        for tot, b in rank:
+            if tot > 0:
+                continue
+            for p in self.posicoes(b):
+                lado = p.get("lado", "long")
+                bid, ask = self.book.get(p["s"], (0, 0))
+                self.close(b, (bid if lado == "long" else ask) or p["entry"], "bot removido (fora do verde)", p)
+            self.s["bots"].remove(b)
+            fechadas[b["dept"]] = fechadas.get(b["dept"], 0) + 1
+            sairam.append(b["name"])
+        self.s["escalados"] = [b["id"] for b in verdes]
+        self.s["escala_at"] = now()
+        self.log(f"Comando enxugar: ficam só os {len(verdes)} no verde ({', '.join(b['name'] for b in verdes)}); "
+                 f"saíram {len(sairam)}", "auth")
+        self.news(f"Base 1 enxuga a equipe: ficam só os {len(verdes)} agentes no verde")
 
     def reseta_se_pedido(self):
         """Comando do dono: criar o arquivo data/resetar começa tudo do zero (banca de volta ao valor inicial,
@@ -1420,6 +1458,7 @@ class Empresa:
         except binance.BinanceError as e:
             self.err(e); return
         self.reseta_se_pedido()
+        self.enxuga_se_pedido()
         self.fecha_antigas_se_pedido()
         if now() - self.s.get("escala_at", 0) >= config.ESCALA_A_CADA:
             self.s["escala_at"] = now()

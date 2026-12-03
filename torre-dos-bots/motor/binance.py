@@ -234,8 +234,15 @@ def _book_tickers_binance(symbols=None):
         todos = {d["symbol"]: (float(d["bidPrice"]), float(d["askPrice"])) for d in get("/fapi/v1/ticker/bookTicker", timeout=30)}
         return {s: todos[s] for s in symbols if s in todos} if symbols else todos
     params = {"symbols": json.dumps(sorted(symbols), separators=(",", ":"))} if symbols else None
-    return {d["symbol"]: (float(d["bidPrice"]), float(d["askPrice"]))
-            for d in get("/api/v3/ticker/bookTicker", params, timeout=30)}
+    try:
+        return {d["symbol"]: (float(d["bidPrice"]), float(d["askPrice"]))
+                for d in get("/api/v3/ticker/bookTicker", params, timeout=30)}
+    except BinanceError:
+        if not symbols:
+            raise
+        # alguma moeda da lista não existe mais: busca todas e filtra (não trava o motor)
+        todos = {d["symbol"]: (float(d["bidPrice"]), float(d["askPrice"])) for d in get("/api/v3/ticker/bookTicker", timeout=30)}
+        return {x: todos[x] for x in symbols if x in todos}
 
 
 def first_candle_time(symbol):
