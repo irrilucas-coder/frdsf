@@ -250,3 +250,6 @@ ESCALA_MAX = 20
 ALAVANCAGENS = [10, 20, 50]
 DEMO_LIVRE = True               # sem limite de 2% por operação, sem limite de exposição e sem freio de drawdown
 SEM_REPETIR_SEG = 600           # depois de uma entrada numa moeda/lado, ninguém repete a mesma por 10 min
+
+# ---------------- Estratégia invertida: onde a estratégia manda comprar, vende (e vice-versa). False desliga.
+INVERTER = True

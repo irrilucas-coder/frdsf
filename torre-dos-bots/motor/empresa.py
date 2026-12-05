@@ -938,6 +938,10 @@ class Empresa:
         rec = {k: t for k, t in (self.s.get("rejeitadas_rec") or {}).items() if now() - t < 180}
         recentes = {k: t for k, t in (self.s.get("entradas_recentes") or {}).items() if now() - t < config.SEM_REPETIR_SEG}
         for nt, b, s, ld, porque, pts in cands:
+            if getattr(config, "INVERTER", False):
+                # estratégia invertida: onde a estratégia do agente manda comprar, ele vende (e vice-versa)
+                porque = f"INVERTIDA (a estratégia dizia {'compra' if ld == 'long' else 'venda'}) · " + porque
+                ld = "short" if ld == "long" else "long"
             if rec.get(f"{b['id']}|{s}|{ld}"):
                 continue  # rejeitada há menos de 3 min: não reavalia a mesma coisa
             if f"{s}|{ld}" in recentes:
