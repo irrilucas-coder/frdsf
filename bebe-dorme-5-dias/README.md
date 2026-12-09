@@ -21,9 +21,13 @@ bebe-dorme-5-dias/
 ├── pagina-de-vendas/
 │   └── index.html                    ← página de vendas mobile-first
 ├── anuncios/
-│   └── roteiros-meta-ads.md          ← 3 roteiros UGC 9:16 + regras de produção
+│   ├── imagens/                      ← 6 PNGs: 3 criativos × (feed 4:5 + stories 9:16)
+│   ├── criativos-imagem.md           ← textos dos anúncios em imagem (USAR NO TESTE)
+│   ├── fonte/criativos.html          ← fonte editável das imagens
+│   └── roteiros-meta-ads.md          ← 3 roteiros de vídeo UGC (opcional, para depois)
 └── scripts/
-    └── gerar-pdf.js                  ← regera o PDF a partir do HTML
+    ├── gerar-pdf.js                  ← regera o PDF a partir do HTML
+    └── gerar-criativos.js            ← regera as imagens dos anúncios
 ```
 
 **Editar o PDF:** altere `pdf/fonte/guia.html` e rode `node scripts/gerar-pdf.js` (usa Playwright/Chromium). O script avisa se algum texto estourou a página.
@@ -88,9 +92,9 @@ Com R$180 de teste, o empate é com **6 vendas** (6 × R$35 = R$210). Abaixo de 
 
 | Conjunto | Criativo | Orçamento |
 |---|---|---|
-| CJ1 · Dor | Criativo 1 ("Acorda 5 vezes por noite?") | R$20/dia |
-| CJ2 · Prova | Criativo 2 ("Blocos de 3 horas", ou versão B) | R$20/dia |
-| CJ3 · Curiosidade | Criativo 3 ("Só dorme no colo?") | R$20/dia |
+| CJ1 · Dor | Imagem 1 ("Seu bebê acorda 5 vezes por noite?") | R$20/dia |
+| CJ2 · Prova | Imagem 2 (tabela "Quanto tempo seu bebê aguenta acordado?") | R$20/dia |
+| CJ3 · Curiosidade | Imagem 3 ("Ele só dorme no colo?") | R$20/dia |
 
 **Total:** 3 × R$20 × 3 dias = **R$180**.
 
