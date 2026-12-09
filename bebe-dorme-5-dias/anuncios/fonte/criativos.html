@@ -3,118 +3,108 @@
 <head>
 <meta charset="utf-8">
 <style>
-  :root{--lilas:#8E7CC3;--lilas-esc:#4E3F7E;--lilas-claro:#EEE9F8;--pessego:#F6C9B5;--pessego-claro:#FDF0EA;--menta:#E6F4EE;--menta-esc:#2F6B55;--creme:#FFFBF6;--texto:#3A3348;--suave:#6E6680;--cta:#E07A5F}
+  :root{--lilas:#8E7CC3;--lilas-esc:#4E3F7E;--lilas-claro:#EEE9F8;--pessego:#F6C9B5;--pessego-claro:#FDF0EA;--noite:#231D3F;--creme:#FFFBF6;--texto:#3A3348;--suave:#6E6680;--cta:#E07A5F}
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:"Inter",sans-serif;background:#ccc;color:var(--texto)}
   .ad{width:1080px;position:relative;overflow:hidden;margin:20px;display:flex;flex-direction:column;justify-content:center;padding:90px 84px}
   .feed{height:1350px}
   .story{height:1920px;padding-top:270px;padding-bottom:360px}
-  .bg1{background:linear-gradient(170deg,#E9E2F7 0%,#FDF0EA 80%)}
-  .bg2{background:linear-gradient(170deg,#FFFBF6 0%,#EEE9F8 100%)}
-  .bg3{background:linear-gradient(170deg,#FDF0EA 0%,#EEE9F8 90%)}
-  .lua{position:absolute;right:70px;top:70px;width:170px;height:170px;border-radius:50%;background:#fff;box-shadow:inset -40px -14px 0 0 var(--pessego);opacity:.95}
-  .story .lua{top:260px}
-  .estrela{position:absolute;width:16px;height:16px;border-radius:50%;background:#fff;opacity:.9}
-  .tag{display:inline-block;align-self:flex-start;background:#fff;color:var(--lilas-esc);font-weight:800;font-size:30px;letter-spacing:.06em;text-transform:uppercase;padding:14px 26px;border-radius:60px;margin-bottom:36px}
-  h1{font-family:"Inter Display","Inter",sans-serif;font-weight:900;color:var(--lilas-esc);font-size:104px;line-height:1.02;letter-spacing:-.02em;margin-bottom:34px}
+  .noite{background:radial-gradient(circle at 80% 10%,#4E3F7E 0%,#2E2652 45%,#1C1733 100%);color:#fff}
+  .claro1{background:linear-gradient(170deg,#FFFBF6 0%,#EEE9F8 100%)}
+  .claro2{background:linear-gradient(170deg,#FDF0EA 0%,#EEE9F8 90%)}
+  .estrela{position:absolute;border-radius:50%;background:#fff}
+  .tag{display:inline-block;align-self:flex-start;background:#fff;color:var(--lilas-esc);font-weight:800;font-size:30px;letter-spacing:.06em;text-transform:uppercase;padding:14px 26px;border-radius:60px;margin-bottom:34px}
+  .noite .tag{background:rgba(255,255,255,.12);color:#fff}
+  h1{font-family:"Inter Display","Inter",sans-serif;font-weight:900;color:var(--lilas-esc);font-size:100px;line-height:1.02;letter-spacing:-.02em;margin-bottom:34px}
+  .noite h1{color:#fff}
   h1 em{font-style:normal;color:var(--cta)}
-  .sub{font-size:46px;line-height:1.3;color:var(--texto);font-weight:500;margin-bottom:48px}
+  .noite h1 em{color:var(--pessego)}
+  .sub{font-size:44px;line-height:1.3;font-weight:500;margin-bottom:40px}
+  .noite .sub{color:#E4DEF5}
   .sub b{font-weight:800}
-  .rodape{display:flex;align-items:center;gap:34px;margin-top:auto}
-  .story .rodape{margin-top:60px}
-  .feed .rodape{margin-top:40px}
-  .mock{flex:0 0 230px;height:300px;border-radius:22px;background:linear-gradient(165deg,#EEE9F8,#FDF0EA);box-shadow:0 18px 40px rgba(78,63,126,.25);border:8px solid #fff;display:flex;flex-direction:column;justify-content:center;padding:22px;transform:rotate(-4deg)}
-  .mock b{color:var(--lilas-esc);font-size:38px;line-height:1.02;font-weight:900}
-  .mock small{color:var(--suave);font-size:18px;margin-top:10px;font-weight:600}
-  .info{flex:1}
-  .info .lista{font-size:32px;line-height:1.5;color:var(--texto);font-weight:600;margin-bottom:26px}
-  .btn{display:inline-block;background:var(--cta);color:#fff;font-weight:900;font-size:40px;padding:24px 44px;border-radius:24px;box-shadow:0 10px 24px rgba(224,122,95,.35)}
-  .preco{font-size:30px;color:var(--suave);margin-top:16px;font-weight:600}
-  .preco s{opacity:.7}
-  .preco b{color:var(--lilas-esc);font-size:38px}
+  .relogio{font-family:"Inter Display","Inter",sans-serif;font-size:190px;font-weight:200;letter-spacing:-.03em;color:var(--pessego);line-height:1;margin-bottom:10px}
+  .virada{font-size:46px;font-weight:800;line-height:1.25;margin-bottom:44px}
+  .noite .virada{color:#fff}
+  .virada span{color:var(--cta)}
+  .noite .virada span{color:var(--pessego)}
+  .cta{display:flex;align-items:center;gap:22px}
+  .btn{display:inline-flex;align-items:center;gap:18px;background:var(--cta);color:#fff;font-weight:900;font-size:42px;padding:26px 46px;border-radius:26px;box-shadow:0 12px 28px rgba(224,122,95,.4)}
+  .btn i{font-style:normal;font-size:46px}
+  .toque{font-size:28px;font-weight:700;color:var(--suave)}
+  .noite .toque{color:#CFC6EA}
   .aviso{position:absolute;left:84px;right:84px;bottom:34px;font-size:20px;color:var(--suave);text-align:center}
+  .noite .aviso{color:#A99FCB}
   .story .aviso{bottom:300px}
-  /* tabela (criativo 2) */
-  .tab{background:#fff;border-radius:30px;padding:16px 34px;box-shadow:0 10px 30px rgba(78,63,126,.12);margin-bottom:10px}
-  .tab .l{display:flex;justify-content:space-between;align-items:center;padding:20px 0;border-bottom:2px solid #F0EBF8;font-size:38px}
-  .tab .l:last-child{border-bottom:none}
-  .tab .l span{font-weight:700;color:var(--texto)}
-  .tab .l b{color:var(--lilas-esc);font-weight:900;background:var(--lilas-claro);padding:8px 20px;border-radius:16px}
+  .feed .h1-menor{font-size:86px!important}
+  /* tabela com bloqueio (criativo 2) */
+  .tab{background:#fff;border-radius:30px;padding:16px 34px;box-shadow:0 10px 30px rgba(78,63,126,.12);margin-bottom:40px;position:relative;overflow:hidden}
   .tab .t{font-size:26px;text-transform:uppercase;letter-spacing:.06em;color:var(--suave);font-weight:800;padding:14px 0 4px}
-  /* colo -> berço (criativo 3) */
+  .tab .l{display:flex;justify-content:space-between;align-items:center;padding:18px 0;border-bottom:2px solid #F0EBF8;font-size:38px}
+  .tab .l:last-child{border-bottom:none}
+  .tab .l span{font-weight:700}
+  .tab .l b{color:var(--lilas-esc);font-weight:900;background:var(--lilas-claro);padding:8px 20px;border-radius:16px}
+  .tab .borrado{filter:blur(11px);opacity:.8}
+  .tab .cadeado{position:absolute;left:0;right:0;bottom:0;height:52%;display:flex;align-items:center;justify-content:center;background:linear-gradient(180deg,rgba(255,255,255,0) 0%,rgba(255,255,255,.85) 45%)}
+  .tab .cadeado div{background:var(--lilas-esc);color:#fff;font-weight:800;font-size:32px;padding:18px 32px;border-radius:60px}
   .feed .tab .l{padding:14px 0;font-size:36px}
-  .feed .h1-menor{font-size:84px!important;margin-bottom:26px}
-  .feed .tag{margin-bottom:26px}
-  .fluxo{display:flex;align-items:center;gap:22px;margin-bottom:46px}
-  .fluxo .c{flex:1;background:#fff;border-radius:30px;padding:28px 20px;text-align:center;box-shadow:0 10px 30px rgba(78,63,126,.12);font-size:32px;font-weight:700;color:var(--texto)}
-  .fluxo .c small{display:block;font-size:24px;color:var(--suave);font-weight:600;margin-top:6px}
-  .fluxo .c .ic{width:76px;height:76px;border-radius:50%;margin:0 auto 16px;display:flex;align-items:center;justify-content:center;font-size:44px}
+  /* fluxo (criativo 3) */
+  .fluxo{display:flex;align-items:center;gap:22px;margin-bottom:40px}
+  .fluxo .c{flex:1;background:#fff;border-radius:30px;padding:28px 20px;text-align:center;box-shadow:0 10px 30px rgba(78,63,126,.12);font-size:32px;font-weight:700}
+  .fluxo .c small{display:block;font-size:25px;color:var(--suave);font-weight:600;margin-top:6px}
+  .fluxo .c .ic{width:80px;height:80px;border-radius:50%;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-size:46px}
   .fluxo .seta{font-size:60px;color:var(--cta);font-weight:900}
 </style>
 </head>
 <body>
 
-<!-- ============ CRIATIVO 1 · DOR ============ -->
+<!-- ============ CRIATIVO 1 · DOR (madrugada) ============ -->
 <template id="c1">
-  <div class="lua"></div>
-  <span class="tag">Bebês de 0 a 12 meses</span>
-  <h1>Seu bebê acorda <em>5 vezes</em> por noite?</h1>
-  <p class="sub">Muitas vezes <b>não é fome.</b><br>É a rotina fora do horário.</p>
-  <div class="rodape">
-    <div class="mock"><b>Bebê Dorme em 5 Dias</b><small>Rotina 0 a 12 meses</small></div>
-    <div class="info">
-      <div class="lista">✓ 1 passo por dia<br>✓ Sem deixar chorar<br>✓ Tabela de janelas por idade</div>
-      <span class="btn">Quero a rotina</span>
-    </div>
-  </div>
+  <div class="estrela" style="width:10px;height:10px;top:120px;left:640px;opacity:.6"></div>
+  <div class="estrela" style="width:6px;height:6px;top:220px;left:900px;opacity:.5"></div>
+  <div class="estrela" style="width:8px;height:8px;top:80px;left:300px;opacity:.4"></div>
+  <div class="relogio">03:12</div>
+  <h1>Ele acordou <em>de novo.</em></h1>
+  <p class="sub">Você nina, ele dorme… e acorda no segundo em que encosta no berço. <b>Pela quarta vez essa noite.</b></p>
+  <p class="virada">Isso tem explicação.<br><span>E tem saída, sem deixar chorar.</span></p>
+  <div class="cta"><span class="btn">Ver a rotina <i>→</i></span><span class="toque">Toque em<br>Saiba mais</span></div>
   <div class="aviso">Material educativo. Não substitui o pediatra.</div>
 </template>
 
-<!-- ============ CRIATIVO 2 · PROVA (pelo conteúdo) ============ -->
+<!-- ============ CRIATIVO 2 · JANELA (prova pelo conteúdo + bloqueio) ============ -->
 <template id="c2">
-  <span class="tag">O ajuste que mais muda o sono</span>
-  <h1 class="h1-menor" style="font-size:92px">Quanto tempo seu bebê <em>aguenta acordado?</em></h1>
+  <span class="tag">O erro mais comum</span>
+  <h1 class="h1-menor" style="font-size:94px">Seu bebê pode estar indo dormir <em>cansado demais.</em></h1>
+  <p class="sub" style="margin-bottom:30px">Por isso ele briga com o sono, chora mais e acorda a noite toda.</p>
   <div class="tab">
-    <div class="t">Janela de sono por idade</div>
+    <div class="t">Quanto tempo ele aguenta acordado</div>
     <div class="l"><span>0 a 3 meses</span><b>45 min a 1h30</b></div>
     <div class="l"><span>4 a 6 meses</span><b>1h30 a 2h30</b></div>
-    <div class="l"><span>6 a 9 meses</span><b>2h a 3h</b></div>
-    <div class="l"><span>9 a 12 meses</span><b>3h a 4h</b></div>
+    <div class="l borrado"><span>6 a 9 meses</span><b>2h a 3h</b></div>
+    <div class="l borrado"><span>9 a 12 meses</span><b>3h a 4h</b></div>
+    <div class="cadeado"><div>🔒 Tabela completa na página</div></div>
   </div>
-  <div class="rodape">
-    <div class="info">
-      <div class="lista" style="margin-bottom:20px">Passou do ponto = dorme pior e acorda mais.<br>O passo a passo completo está no guia.</div>
-      <span class="btn">Quero a rotina</span>
-      <div class="preco">De <s>R$67</s> por <b>R$37</b></div>
-    </div>
-  </div>
+  <div class="cta"><span class="btn">Ver a tabela <i>→</i></span><span class="toque">Toque em<br>Saiba mais</span></div>
   <div class="aviso">Valores médios de referência. Material educativo. Não substitui o pediatra.</div>
 </template>
 
-<!-- ============ CRIATIVO 3 · CURIOSIDADE ============ -->
+<!-- ============ CRIATIVO 3 · CURIOSIDADE (colo) ============ -->
 <template id="c3">
-  <div class="lua"></div>
   <span class="tag">Não é manha</span>
-  <h1>Ele só dorme <em>no colo?</em></h1>
-  <p class="sub" style="margin-bottom:40px">Tem um motivo. E dá para mudar <b>sem deixar chorar.</b></p>
+  <h1>Só dorme no colo e <em>acorda no berço?</em></h1>
+  <p class="sub">Você já não sente os braços. E ele acorda toda vez que você tenta soltar.</p>
   <div class="fluxo">
     <div class="c"><div class="ic" style="background:var(--lilas-claro)">🤱</div>Dorme no colo</div>
     <div class="seta">→</div>
     <div class="c"><div class="ic" style="background:var(--pessego-claro)">😳</div>Acorda no berço<small>e estranha</small></div>
   </div>
-  <div class="rodape">
-    <div class="mock"><b>Bebê Dorme em 5 Dias</b><small>Dia 3: a quebra gentil</small></div>
-    <div class="info">
-      <div class="lista">Aprenda a trocar o colo por outro jeito de adormecer, aos poucos e com você do lado.</div>
-      <span class="btn">Quero a rotina</span>
-    </div>
-  </div>
+  <p class="virada">Existe um jeito gentil de mudar isso. <span>Passo a passo, com você do lado.</span></p>
+  <div class="cta"><span class="btn">Quero saber como <i>→</i></span></div>
   <div class="aviso">Material educativo. Não substitui o pediatra.</div>
 </template>
 
 <div id="area"></div>
 <script>
-  const ads=[['c1','bg1','dor'],['c2','bg2','prova'],['c3','bg3','curiosidade']];
+  const ads=[['c1','noite','dor'],['c2','claro1','janela'],['c3','claro2','colo']];
   const area=document.getElementById('area');
   ads.forEach(([id,bg,nome],i)=>{
     ['feed','story'].forEach(fmt=>{

@@ -92,11 +92,13 @@ Com R$180 de teste, o empate é com **6 vendas** (6 × R$35 = R$210). Abaixo de 
 
 | Conjunto | Criativo | Orçamento |
 |---|---|---|
-| CJ1 · Dor | Imagem 1 ("Seu bebê acorda 5 vezes por noite?") | R$20/dia |
-| CJ2 · Prova | Imagem 2 (tabela "Quanto tempo seu bebê aguenta acordado?") | R$20/dia |
-| CJ3 · Curiosidade | Imagem 3 ("Ele só dorme no colo?") | R$20/dia |
+| CJ1 · Dor | Imagem 1 ("03:12 · Ele acordou de novo.") | R$20/dia |
+| CJ2 · Janela | Imagem 2 ("Pode estar indo dormir cansado demais" + tabela bloqueada) | R$20/dia |
+| CJ3 · Colo | Imagem 3 ("Só dorme no colo e acorda no berço?") | R$20/dia |
 
 **Total:** 3 × R$20 × 3 dias = **R$180**.
+
+Os anúncios **não mostram preço**: vendem só o clique e mandam sempre para a página de vendas.
 
 > Se a sua conta não permitir 3 conjuntos com orçamento próprio no Advantage+, use uma campanha de **Vendas manual** com orçamento por conjunto (ABO) e a mesma divisão.
 
