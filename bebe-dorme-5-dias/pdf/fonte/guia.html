@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Bebê Dorme em 5 Dias - Rotina 0 a 12 Meses</title>
+<style>
+  @page { size: 148mm 210mm; margin: 0; }
+  :root{
+    --lilas:#8E7CC3; --lilas-esc:#5B4B8A; --lilas-claro:#EEE9F8;
+    --pessego:#F6C9B5; --pessego-claro:#FDF0EA;
+    --menta:#CFE8DD; --menta-esc:#2F6B55;
+    --creme:#FFFBF6; --texto:#3A3348; --suave:#6E6680;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:#ddd}
+  body{font-family:"Inter",sans-serif;color:var(--texto);font-size:9.1pt;line-height:1.38;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .page{width:148mm;height:210mm;background:var(--creme);position:relative;overflow:hidden;padding:11mm 11mm 13mm;page-break-after:always;break-after:page;margin:0 auto}
+  .page:last-child{page-break-after:auto;break-after:auto}
+  @media screen{.page{margin:10px auto;box-shadow:0 2px 10px rgba(0,0,0,.15)}}
+  .rodape{position:absolute;bottom:6mm;left:12mm;right:12mm;display:flex;justify-content:space-between;font-size:7pt;color:var(--suave);border-top:1px solid #E7E0F0;padding-top:2mm}
+  .tag{display:inline-block;background:var(--lilas-claro);color:var(--lilas-esc);font-weight:700;font-size:7.5pt;letter-spacing:.08em;text-transform:uppercase;padding:1.2mm 3mm;border-radius:20px;margin-bottom:3mm}
+  .tag.pes{background:var(--pessego-claro);color:#A0553A}
+  .tag.men{background:var(--menta);color:var(--menta-esc)}
+  h1{font-family:"Inter Display","Inter",sans-serif;font-size:17.5pt;line-height:1.12;color:var(--lilas-esc);font-weight:800;margin-bottom:2.5mm}
+  h2{font-size:11pt;color:var(--lilas-esc);margin:3.5mm 0 1.5mm;font-weight:700}
+  p{margin-bottom:2mm}
+  .lead{font-size:9.6pt;color:var(--suave);margin-bottom:2.2mm}
+  ul,ol{padding-left:5mm;margin-bottom:2mm}
+  li{margin-bottom:.8mm}
+  .box{background:#fff;border:1px solid #ECE5F5;border-radius:4mm;padding:2.5mm 3.5mm;margin:2mm 0}
+  .box.lil{background:var(--lilas-claro);border:none}
+  .box.pes{background:var(--pessego-claro);border:none}
+  .box.men{background:#E9F5EF;border:none}
+  .box h3{font-size:9.8pt;margin-bottom:1.2mm;color:var(--lilas-esc)}
+  .box.men h3{color:var(--menta-esc)}
+  .box.pes h3{color:#A0553A}
+  table{width:100%;border-collapse:collapse;margin:2mm 0;font-size:8.6pt;background:#fff;border-radius:3mm;overflow:hidden}
+  th{background:var(--lilas);color:#fff;text-align:left;padding:1.8mm 2mm;font-weight:700}
+  td{padding:1.7mm 2mm;border-bottom:1px solid #EFE9F6;vertical-align:top}
+  tr:nth-child(even) td{background:#FAF8FD}
+  .passos{counter-reset:p;list-style:none;padding:0}
+  .passos li{counter-increment:p;position:relative;padding-left:8.5mm;margin-bottom:1.6mm}
+  .passos li::before{content:counter(p);position:absolute;left:0;top:-.3mm;width:6.2mm;height:6.2mm;border-radius:50%;background:var(--lilas);color:#fff;font-weight:800;font-size:8.5pt;display:flex;align-items:center;justify-content:center}
+  .check{list-style:none;padding:0}
+  .check li{position:relative;padding-left:6.5mm}
+  .check li::before{content:"";position:absolute;left:0;top:.6mm;width:3.4mm;height:3.4mm;border:1.4px solid var(--lilas);border-radius:1mm;background:#fff}
+  .x li::marker{color:#C0583A}
+  .duas{display:grid;grid-template-columns:1fr 1fr;gap:3mm}
+  .mini{font-size:8pt;color:var(--suave)}
+  b,strong{color:#2E2840}
+  /* capa */
+  .capa{background:linear-gradient(165deg,#EEE9F8 0%,#FDF0EA 70%,#FFFBF6 100%);display:flex;flex-direction:column;justify-content:space-between;padding:16mm 13mm}
+  .capa .lua{width:30mm;height:30mm;border-radius:50%;background:#fff;box-shadow:inset -7mm -3mm 0 0 var(--pessego);margin-bottom:8mm}
+  .capa h1{font-size:30pt;line-height:1.02;margin-bottom:4mm}
+  .capa .sub{font-size:13pt;color:var(--lilas-esc);font-weight:600;margin-bottom:6mm}
+  .capa .itens{font-size:10pt;color:var(--texto)}
+  .capa .itens div{padding:1.6mm 0;border-bottom:1px dashed #D9CEEA}
+  .capa .aviso{font-size:7.6pt;color:var(--suave);background:rgba(255,255,255,.7);padding:3mm;border-radius:3mm}
+  /* diario */
+  .diario td,.diario th{font-size:7.6pt;padding:1.4mm 1.2mm;text-align:center}
+  .diario td:first-child,.diario th:first-child{text-align:left;font-weight:700}
+  .diario td{height:9.4mm}
+</style>
+</head>
+<body>
+
+<!-- 1. CAPA -->
+<section class="page capa">
+  <div>
+    <div class="lua"></div>
+    <span class="tag">Guia prático · 0 a 12 meses</span>
+    <h1>Bebê Dorme<br>em 5 Dias</h1>
+    <div class="sub">A rotina gentil para noites mais tranquilas, sem deixar chorar</div>
+    <div class="itens">
+      <div><b>Dia 1</b> · Sinais de sono e janelas por idade</div>
+      <div><b>Dia 2</b> · Ritual noturno em 5 passos</div>
+      <div><b>Dia 3</b> · Desligando o "só dorme mamando", com carinho</div>
+      <div><b>Dia 4</b> · Sonecas e despertares noturnos</div>
+      <div><b>Dia 5</b> · Regressões, dentes e como manter</div>
+      <div><b>+ 3 bônus</b> · Checklist do quarto, diário de 7 dias e tabela de janelas</div>
+    </div>
+  </div>
+  <div class="aviso"><b>Importante:</b> este é um material educativo. Ele não substitui a consulta com o pediatra. Se o seu bebê tiver febre, dificuldade para respirar, ganho de peso baixo, ronco forte ou qualquer coisa que te preocupe, fale com o pediatra antes de mudar a rotina.</div>
+</section>
+
+<!-- 2. COMO O SONO FUNCIONA -->
+<section class="page">
+  <span class="tag">Antes de começar</span>
+  <h1>Como o sono do bebê funciona</h1>
+  <p class="lead">Respira. Acordar à noite é normal. Não é culpa sua e seu bebê não está "mal-acostumado".</p>
+
+  <h2>3 coisas que mudam tudo</h2>
+  <ul>
+    <li><b>Ciclos curtos.</b> O sono do bebê vem em ciclos de mais ou menos 40 a 50 minutos. No fim de cada ciclo ele quase acorda. Se ele não sabe voltar a dormir sozinho, chama por você.</li>
+    <li><b>Cansaço demais atrapalha.</b> Bebê que passou do ponto fica agitado, chora mais e dorme pior. Por isso o <b>horário certo</b> de colocar para dormir pesa muito.</li>
+    <li><b>O jeito que ele dorme é o jeito que ele quer acordar.</b> Se adormece no colo e acorda no berço, estranha. É como você dormir na cama e acordar na cozinha.</li>
+  </ul>
+
+  <div class="box lil">
+    <h3>O que esperar de verdade (sem promessa de milagre)</h3>
+    <ul>
+      <li><b>0 a 3 meses:</b> acordar para mamar é necessário. O objetivo é ritmo, não noite inteira.</li>
+      <li><b>4 a 6 meses:</b> blocos de sono começam a ficar maiores. 1 a 3 mamadas noturnas ainda são comuns.</li>
+      <li><b>6 a 12 meses:</b> com rotina, muitos bebês fazem blocos longos. Despertares ainda acontecem.</li>
+    </ul>
+  </div>
+
+  <h2>Como usar este guia</h2>
+  <p>Faça <b>um dia de cada vez</b>. Cada capítulo traz uma mudança pequena que se soma à anterior. Em 5 dias você monta a rotina inteira. Os resultados aparecem aos poucos, geralmente ao longo de 1 a 3 semanas de constância.</p>
+  <div class="box pes">
+    <h3>Nossa regra de ouro</h3>
+    <p style="margin:0">Aqui ninguém deixa o bebê chorando sozinho. Você vai estar sempre por perto, acolhendo. O que muda é a <b>ordem</b> e o <b>horário</b> das coisas.</p>
+  </div>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>2</span></div>
+</section>
+
+<!-- 3. DIA 1 -->
+<section class="page">
+  <span class="tag">Dia 1</span>
+  <h1>Sinais de sono e janelas por idade</h1>
+  <p class="lead">Hoje você só vai observar e acertar o horário. Isso sozinho já reduz muito o choro na hora de dormir.</p>
+
+  <div class="duas">
+    <div class="box men">
+      <h3>Sinais de sono (aja já)</h3>
+      <ul>
+        <li>Olhar parado, "longe"</li>
+        <li>Esfregar olhos ou orelhas</li>
+        <li>Bocejar</li>
+        <li>Movimentos mais lentos</li>
+        <li>Perder interesse no brinquedo</li>
+      </ul>
+    </div>
+    <div class="box pes">
+      <h3>Passou do ponto</h3>
+      <ul>
+        <li>Choro irritado do nada</li>
+        <li>Arquear as costas</li>
+        <li>Agitação, "elétrico"</li>
+        <li>Brigar com o peito</li>
+        <li>Bocejos sem parar</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Janela de sono: quanto tempo ele aguenta acordado</h2>
+  <table>
+    <tr><th>Idade</th><th>Janela acordado</th><th>Sonecas/dia</th><th>Sono total (24h)</th></tr>
+    <tr><td><b>0 a 3 meses</b></td><td>45 min a 1h30</td><td>4 a 6</td><td>14 a 17h</td></tr>
+    <tr><td><b>4 a 6 meses</b></td><td>1h30 a 2h30</td><td>3 a 4</td><td>12 a 16h</td></tr>
+    <tr><td><b>6 a 9 meses</b></td><td>2h a 3h</td><td>2 a 3</td><td>12 a 15h</td></tr>
+    <tr><td><b>9 a 12 meses</b></td><td>3h a 4h</td><td>2</td><td>12 a 15h</td></tr>
+  </table>
+  <p class="mini">Valores médios de referência. Cada bebê tem seu ritmo: use como ponto de partida e ajuste.</p>
+
+  <div class="box">
+    <h3>Tarefa de hoje</h3>
+    <ol>
+      <li>Anote a hora em que o bebê <b>acordou</b>.</li>
+      <li>Some a janela da idade dele (comece pelo menor valor).</li>
+      <li>Uns 10 minutos antes desse horário, comece a acalmar: luz baixa, voz calma.</li>
+      <li>Viu sinal de sono antes? Vá para o berço na hora, não espere o relógio.</li>
+    </ol>
+    <p class="mini" style="margin:0">Dica: a primeira janela do dia costuma ser a menor e a última, antes da noite, a maior.</p>
+  </div>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>3</span></div>
+</section>
+
+<!-- 4. DIA 2 -->
+<section class="page">
+  <span class="tag">Dia 2</span>
+  <h1>Ritual noturno em 5 passos</h1>
+  <p class="lead">O ritual avisa o cérebro do bebê: "agora vem o sono longo". Faça sempre na mesma ordem, de 20 a 40 minutos.</p>
+
+  <ol class="passos">
+    <li><b>Banho morno ou "paninho" (5 a 10 min).</b> Não precisa ser banho todo dia. Pode ser só lavar rostinho e mãos com água morna. O que importa é ser o começo do ritual.</li>
+    <li><b>Pijama e fralda noturna no quarto escuro.</b> Luz bem fraca e amarelada. Faça uma massagem rápida nas pernas e barriga com hidratante, se ele gostar.</li>
+    <li><b>Mamada com luz acesa e fraca.</b> Ofereça o peito ou a mamadeira <b>no começo</b> do ritual, não no fim. Tente manter o bebê acordado até o fim da mamada (vamos falar disso amanhã).</li>
+    <li><b>Momento calmo (5 min).</b> Livrinho de pano, música baixinha ou a mesma frase todos os dias: "Hora de nanar, a mamãe está aqui". Ruído branco ligado.</li>
+    <li><b>Berço com sono, mas acordado.</b> Coloque de barriga para cima, com olhinhos pesados mas ainda abertos. Fique ao lado, com mão no peito, se precisar.</li>
+  </ol>
+
+  <div class="box lil">
+    <h3>Horário do ritual</h3>
+    <ul>
+      <li><b>Até 3 meses:</b> o horário ainda é mais tarde (20h a 22h) e muda bastante. Tudo bem.</li>
+      <li><b>A partir de 4 meses:</b> mire em dormir entre <b>18h30 e 20h</b>, respeitando a última janela.</li>
+    </ul>
+  </div>
+
+  <div class="box pes">
+    <h3>Dia claro, noite escura</h3>
+    <p style="margin:0">De dia: cortinas abertas, barulho normal da casa, conversa. À noite: escuro, silêncio, interações curtas. Isso ajuda o relógio biológico a se organizar, principalmente nos primeiros meses.</p>
+  </div>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>4</span></div>
+</section>
+
+<!-- 5. DIA 3 -->
+<section class="page">
+  <span class="tag">Dia 3</span>
+  <h1>Ele só dorme mamando ou no colo?</h1>
+  <p class="lead">Não é manha. Ele aprendeu que mamar ou colo = dormir. Vamos ensinar outro caminho, devagar e com você do lado.</p>
+
+  <h2>Passo a passo da quebra gentil</h2>
+  <ol class="passos">
+    <li><b>Mude a mamada de lugar.</b> Como você viu no ritual, a mamada vem antes do livrinho. Assim mamar deixa de ser a última coisa antes de dormir.</li>
+    <li><b>Tire do peito antes de apagar.</b> Quando a sucção ficar lenta e "preguiçosa", deslize o dedinho no canto da boca e tire com calma.</li>
+    <li><b>Reclamou? Volte e tente de novo.</b> Ofereça mais um pouco e tire de novo. Pode levar várias vezes nos primeiros dias. Isso é normal.</li>
+    <li><b>Do colo para o berço.</b> Coloque ainda acordado. Mão firme no peito, "shhh" ritmado, cantiga baixa.</li>
+    <li><b>Chorou de verdade? Pegue.</b> Acalme no colo até ficar tranquilo (não dormindo) e devolva. Repita quantas vezes for preciso.</li>
+  </ol>
+
+  <div class="box men">
+    <h3>Diminuindo a ajuda aos poucos</h3>
+    <p style="margin-bottom:1mm">A cada 2 ou 3 noites, ajude um pouco menos:</p>
+    <p style="margin:0"><b>Colo até dormir</b> → <b>colo até sonolento</b> → <b>berço com mão no peito</b> → <b>berço só com voz</b> → <b>você sentada ao lado</b>.</p>
+  </div>
+
+  <div class="box pes">
+    <h3>Pelo seu bebê</h3>
+    <ul>
+      <li><b>Menos de 4 meses:</b> não precisa fazer isso. Pode ninar e amamentar até dormir. Treine só 1 vez por dia, na soneca mais fácil (geralmente a da manhã).</li>
+      <li><b>4 meses ou mais:</b> comece pela hora de dormir à noite, que costuma ser a mais fácil. Depois leve para as sonecas.</li>
+    </ul>
+  </div>
+  <p class="mini">Se ficar muito difícil, volte um passo. Não é retrocesso, é respeitar o ritmo dele.</p>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>5</span></div>
+</section>
+
+<!-- 6. DIA 4 -->
+<section class="page">
+  <span class="tag">Dia 4</span>
+  <h1>Sonecas e despertares noturnos</h1>
+  <p class="lead">Boa soneca de dia ajuda a noite. E um protocolo simples evita que cada despertar vire uma hora acordada.</p>
+
+  <div class="box">
+    <h3>Protocolo do despertar noturno</h3>
+    <ol class="passos" style="margin:0">
+      <li><b>Pare e escute por 1 a 2 minutos.</b> Resmungos e choramingos muitas vezes são o bebê trocando de ciclo. Se o choro aumentar, vá na hora.</li>
+      <li><b>Chegue sem acender a luz.</b> Voz baixa, poucas palavras, sem brincar.</li>
+      <li><b>Comece pela ajuda menor.</b> Mão no peito + "shhh". Se não acalmar, pegue no colo até ficar tranquilo e devolva.</li>
+      <li><b>É fome?</b> Passou mais de 3 horas da última mamada, ou bebê pequeno? Ofereça. Mamada noturna é necessária, principalmente antes dos 6 meses.</li>
+      <li><b>Troca de fralda só se precisar.</b> Cocô ou fralda vazando. Faça com luz fraquinha.</li>
+      <li><b>Devolva ao berço com sono, mas acordado</b>, sempre que conseguir.</li>
+    </ol>
+  </div>
+
+  <h2>Sonecas que funcionam</h2>
+  <ul>
+        <li><b>Soneca curta (30 a 40 min)?</b> Entre uns 5 min antes do horário em que ela costuma acordar e acalme na transição. Acordou mesmo assim? Encerre, sem drama.</li>
+    <li><b>Mini ritual de 5 min</b> antes de cada soneca: fralda, escuro, ruído branco, a mesma frase.</li>
+    <li><b>Uma soneca por dia pode ser no colo, sling ou carrinho.</b> Sem culpa.</li>
+    <li><b>Última soneca</b> deve terminar com tempo para a janela antes da noite (veja a tabela do Dia 1).</li>
+  </ul>
+  <div class="box pes">
+    <h3>Acordou cedo demais (antes das 5h30)?</h3>
+    <p style="margin:0">Trate como despertar noturno: escuro e calma. Confira se a hora de dormir não está tarde demais ou a última janela longa demais.</p>
+  </div>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>6</span></div>
+</section>
+
+<!-- 7. DIA 5 -->
+<section class="page">
+  <span class="tag">Dia 5</span>
+  <h1>Regressões, dentes e como manter</h1>
+  <p class="lead">Vão aparecer noites ruins. Isso não apaga o que você construiu. O segredo é saber o que fazer.</p>
+
+  <table>
+    <tr><th>Fase</th><th>O que acontece</th><th>O que fazer</th></tr>
+    <tr><td><b>Por volta de 4 meses</b></td><td>O sono fica parecido com o de adulto, com mais despertares entre ciclos.</td><td>Ótima hora para começar o Dia 3 com calma.</td></tr>
+    <tr><td><b>8 a 10 meses</b></td><td>Engatinhar, ficar em pé, medo de separação.</td><td>Treine as novidades de dia. Mais presença na hora de dormir.</td></tr>
+    <tr><td><b>Perto de 12 meses</b></td><td>Pode recusar a 2ª soneca por alguns dias.</td><td>Mantenha as 2 sonecas, só encurte a primeira.</td></tr>
+    <tr><td><b>Saltos e picos de crescimento</b></td><td>Mais fome e mais colo por alguns dias.</td><td>Ofereça mais, mantenha o ritual igual.</td></tr>
+  </table>
+
+  <div class="box men">
+    <h3>Dentição</h3>
+    <ul>
+      <li>Sinais: baba demais, morder tudo, gengiva vermelha.</li>
+      <li>Conforto: mordedor gelado (de geladeira, não de freezer) e massagem na gengiva com dedo limpo.</li>
+      <li>Remédio para dor, só com orientação do pediatra.</li>
+      <li>Febre não é "só dente": procure o pediatra.</li>
+    </ul>
+  </div>
+
+  <div class="box lil">
+    <h3>Como manter a rotina (regra 80/20)</h3>
+    <ul>
+      <li>Faça o ritual igual em 8 de cada 10 noites. Festinha, viagem e visita acontecem.</li>
+      <li>Doente? Dê todo o colo do mundo. Quando melhorar, volte ao Dia 1 por 2 ou 3 dias.</li>
+      <li>Revise as janelas a cada mês: elas aumentam conforme o bebê cresce.</li>
+          </ul>
+  </div>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>7</span></div>
+</section>
+
+<!-- 8. ERROS COMUNS -->
+<section class="page">
+  <span class="tag pes">Atenção</span>
+  <h1>Erros comuns que atrapalham o sono</h1>
+  <p class="lead">Quase toda mãe cansada cai em algum. Achou o seu? Ótimo: agora é só ajustar.</p>
+
+  <ol class="passos">
+    <li><b>Esperar o bebê "cair de sono".</b> Quando ele desmaia de cansaço, já passou do ponto. Siga a janela.</li>
+    <li><b>Cortar sonecas para ele dormir mais à noite.</b> Costuma piorar: bebê exausto acorda mais.</li>
+    <li><b>Ritual diferente toda noite.</b> A repetição é o que dá segurança.</li>
+    <li><b>Luz forte e celular na madrugada.</b> A tela acesa desperta você e o bebê. Use luz fraca e amarelada.</li>
+    <li><b>Pegar no primeiro barulhinho.</b> Às vezes ele só está trocando de ciclo. Espere 1 a 2 minutos antes de agir.</li>
+    <li><b>Mudar tudo ao mesmo tempo.</b> Por isso o guia vai um dia por vez.</li>
+    <li><b>Desistir na 3ª noite.</b> Muitas vezes piora um pouquinho antes de melhorar. Dê pelo menos 1 a 2 semanas.</li>
+    <li><b>Ruído branco com anúncio ou alto demais.</b> Propaganda no meio da noite acorda. Use volume baixo e longe do berço.</li>
+    <li><b>Comparar com o bebê da vizinha.</b> Cada bebê tem seu tempo. Compare seu bebê com ele mesmo, semana passada.</li>
+    <li><b>Esquecer de você.</b> Revezar a madrugada com alguém e dormir quando der também faz parte do plano.</li>
+  </ol>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>8</span></div>
+</section>
+
+<!-- 9. ROTINAS PRONTAS -->
+<section class="page">
+  <span class="tag">Rotinas prontas</span>
+  <h1>Rotinas prontas por idade</h1>
+  <p class="lead">Exemplos para quem acorda às 7h. Acorda em outro horário? É só mover tudo junto. Os horários são flexíveis: siga os sinais.</p>
+
+  <div class="box lil" style="padding:2.5mm 4mm">
+    <h3>0 a 3 meses · sem horário fixo</h3>
+    <p style="margin:0">Ciclo <b>mamar → acordado um pouquinho → dormir</b>, a cada 1h30 a 3h. Janela de 45 min a 1h30. Hora de dormir mais tarde (20h a 22h). Foque em dia claro e noite escura.</p>
+  </div>
+
+  <table>
+    <tr><th>4 a 6 meses</th><th>6 a 8 meses</th><th>9 a 12 meses</th></tr>
+    <tr><td>7h00 acorda</td><td>7h00 acorda</td><td>7h00 acorda</td></tr>
+    <tr><td>8h45 soneca 1<br><span class="mini">até ~10h15</span></td><td>9h15 soneca 1<br><span class="mini">até ~10h30</span></td><td>10h00 soneca 1<br><span class="mini">até ~11h15</span></td></tr>
+    <tr><td>12h15 soneca 2<br><span class="mini">até ~13h45</span></td><td>13h00 soneca 2<br><span class="mini">até ~14h15</span></td><td>14h45 soneca 2<br><span class="mini">até ~16h00</span></td></tr>
+    <tr><td>16h00 soneca 3 curta<br><span class="mini">até ~16h40</span></td><td>16h45 soneca 3 curta<br><span class="mini">até ~17h15</span></td><td>—</td></tr>
+    <tr><td>18h30 ritual</td><td>19h00 ritual</td><td>19h00 ritual</td></tr>
+    <tr><td><b>19h00 dorme</b></td><td><b>19h30 dorme</b></td><td><b>19h30 dorme</b></td></tr>
+    <tr><td class="mini">Mamadas noturnas ainda comuns</td><td class="mini">Perto de 8 meses, a 3ª soneca costuma sair</td><td class="mini">Duas sonecas firmes</td></tr>
+  </table>
+
+  <div class="box men">
+    <h3>Ajustes rápidos</h3>
+    <ul style="margin:0">
+      <li><b>Briga muito na hora de dormir</b> e demora mais de 20 min? A janela pode estar curta: aumente 15 min.</li>
+      <li><b>Chora muito e acorda logo</b> depois de dormir? A janela pode estar longa: diminua 15 min.</li>
+      <li>Mude <b>uma coisa por vez</b> e espere 2 ou 3 dias para avaliar.</li>
+    </ul>
+  </div>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>9</span></div>
+</section>
+
+<!-- 10. BONUS 1 -->
+<section class="page">
+  <span class="tag men">Bônus 1</span>
+  <h1>Checklist do quarto perfeito</h1>
+  <p class="lead">Marque o que já está ok, começando pela segurança.</p>
+
+  <div class="box men">
+    <h3>Sono seguro (primeiro de tudo)</h3>
+    <ul class="check" style="margin:0">
+      <li>Bebê dorme <b>sempre de barriga para cima</b>, em todas as sonecas.</li>
+      <li>Colchão firme, bem encaixado no berço, com lençol de elástico.</li>
+      <li>Berço vazio: <b>sem travesseiro, protetor, almofada, bichinhos ou cobertor solto</b>.</li>
+      <li>Berço no quarto dos pais, de preferência nos primeiros 6 meses.</li>
+      <li>Nunca dormir com o bebê no sofá ou poltrona.</li>
+      <li>Ambiente sem fumaça de cigarro.</li>
+      <li>Charutinho só até o bebê dar sinais de que vai rolar. Depois, saco de dormir com braços livres.</li>
+    </ul>
+  </div>
+
+  <div class="duas">
+    <div class="box">
+      <h3>Luz</h3>
+      <ul class="check" style="margin:0">
+        <li>Quarto bem escuro nas sonecas e à noite</li>
+        <li>Cortina blecaute ou papel escuro</li>
+        <li>Abajur fraco, luz amarela ou avermelhada</li>
+        <li>Celular longe ou com brilho mínimo</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h3>Ruído</h3>
+      <ul class="check" style="margin:0">
+        <li>Ruído branco contínuo, sem pausas</li>
+        <li>Volume baixo, como chuveiro ligado longe</li>
+        <li>Aparelho a uns 2 metros do berço</li>
+        <li>Sem anúncios no meio do áudio</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="box pes">
+    <h3>Temperatura e roupa</h3>
+    <ul class="check" style="margin:0">
+      <li>Quarto fresco, mais ou menos entre 20 °C e 22 °C.</li>
+      <li>Uma camada a mais do que você está usando. Sem touca para dormir.</li>
+      <li>Teste: toque na nuca. Suada = calor demais. Fria = falta uma camada. Mãos e pés frios são normais.</li>
+          </ul>
+  </div>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>10</span></div>
+</section>
+
+<!-- 11. BONUS 2 -->
+<section class="page">
+  <span class="tag men">Bônus 2</span>
+  <h1>Diário do sono de 7 dias</h1>
+  <p class="lead" style="margin-bottom:2mm">Anote do jeito que der, até rabiscado. Em 3 dias você já enxerga o padrão do seu bebê.</p>
+  <table class="diario">
+    <tr><th>Dia</th><th>Acordou</th><th>Sonecas<br>(início–fim)</th><th>Ritual<br>começou</th><th>Dormiu</th><th>Desper-<br>tares</th><th>Como foi?<br>☺ ● ☹</th></tr>
+    <tr><td>Dia 1</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Dia 2</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Dia 3</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Dia 4</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Dia 5</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Dia 6</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+    <tr><td>Dia 7</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>
+  </table>
+  <div class="box lil">
+    <h3>Como ler o seu diário</h3>
+    <ul style="margin:0">
+      <li>Os despertares caem sempre no mesmo horário? Confira a hora de dormir e a última janela.</li>
+      <li>Sonecas curtas todo dia? Teste a janela 15 min maior ou menor.</li>
+      <li>Noite melhor nos dias em que o ritual começou cedo? Esse é o horário do seu bebê.</li>
+    </ul>
+  </div>
+  <p class="mini">Dica: imprima esta página ou tire um print e anote no celular mesmo.</p>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>11</span></div>
+</section>
+
+<!-- 12. BONUS 3 + AVISO -->
+<section class="page">
+  <span class="tag men">Bônus 3</span>
+  <h1>Tabela de janelas de sono mês a mês</h1>
+  <p class="lead" style="margin-bottom:2mm">Tire um print e deixe na tela do celular para consultar na hora.</p>
+  <table>
+    <tr><th>Idade</th><th>Janela</th><th>Sonecas</th><th>Hora de dormir</th></tr>
+    <tr><td>0 a 1 mês</td><td>45 min a 1h</td><td>4 a 6</td><td>Livre</td></tr>
+    <tr><td>2 meses</td><td>1h a 1h15</td><td>4 a 5</td><td>20h a 22h</td></tr>
+    <tr><td>3 meses</td><td>1h15 a 1h30</td><td>4</td><td>19h30 a 21h</td></tr>
+    <tr><td>4 meses</td><td>1h30 a 2h</td><td>3 a 4</td><td>19h a 20h</td></tr>
+    <tr><td>5 a 6 meses</td><td>2h a 2h30</td><td>3</td><td>18h30 a 20h</td></tr>
+    <tr><td>7 a 8 meses</td><td>2h30 a 3h</td><td>2 a 3</td><td>18h30 a 20h</td></tr>
+    <tr><td>9 a 10 meses</td><td>3h a 3h30</td><td>2</td><td>18h30 a 20h</td></tr>
+    <tr><td>11 a 12 meses</td><td>3h30 a 4h</td><td>2</td><td>18h30 a 20h</td></tr>
+  </table>
+  <p class="mini">Referência média. Prematuros: use a idade corrigida.</p>
+
+  <div class="box pes">
+    <h3>Aviso importante</h3>
+    <p style="margin-bottom:1.2mm">Este guia é um <b>material educativo</b> e <b>não substitui a avaliação do pediatra</b>. Ele não trata nem diagnostica doenças.</p>
+    <p style="margin:0">Procure o pediatra se o bebê tiver: febre, ronco forte ou pausas na respiração, refluxo com muito desconforto, ganho de peso baixo, choro inconsolável por horas ou se você sentir que algo não vai bem. Confie no seu instinto.</p>
+  </div>
+
+  <div class="box lil">
+    <h3>E você, mãe?</h3>
+    <p style="margin:0">Cansaço extremo, tristeza que não passa ou vontade de chorar o tempo todo merecem cuidado também. Fale com seu médico ou alguém de confiança. Cuidar de você é cuidar do seu bebê.</p>
+  </div>
+  <p style="text-align:center;color:var(--lilas-esc);font-weight:700;margin-top:3mm">Um dia de cada vez. Você está fazendo um ótimo trabalho.</p>
+  <div class="rodape"><span>Bebê Dorme em 5 Dias</span><span>12</span></div>
+</section>
+
+</body>
+</html>

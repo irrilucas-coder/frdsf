@@ -1,0 +1,147 @@
+# Bebê Dorme em 5 Dias · Rotina 0 a 12 Meses
+
+Pacote completo de produto low ticket (PDF) para mães de bebês de 0 a 12 meses.
+
+| Item | Valor |
+|---|---|
+| Produto | Guia em PDF, 12 páginas + 3 bônus |
+| Preço | **R$37** (âncora R$67 riscado) |
+| Order bump | **R$9,90**: áudios de ruído branco offline, sem anúncio no meio da noite |
+| Garantia | 7 dias |
+| Checkout | Kiwify (link a configurar) |
+
+## Estrutura da pasta
+
+```
+bebe-dorme-5-dias/
+├── README.md                         ← este arquivo (plano de teste)
+├── pdf/
+│   ├── Bebe-Dorme-em-5-Dias.pdf      ← PDF final para entregar na Kiwify
+│   └── fonte/guia.html               ← fonte editável do PDF
+├── pagina-de-vendas/
+│   └── index.html                    ← página de vendas mobile-first
+├── anuncios/
+│   └── roteiros-meta-ads.md          ← 3 roteiros UGC 9:16 + regras de produção
+└── scripts/
+    └── gerar-pdf.js                  ← regera o PDF a partir do HTML
+```
+
+**Editar o PDF:** altere `pdf/fonte/guia.html` e rode `node scripts/gerar-pdf.js` (usa Playwright/Chromium). O script avisa se algum texto estourou a página.
+
+**Antes de publicar a página:**
+1. Trocar `#LINK-CHECKOUT-KIWIFY` em `pagina-de-vendas/index.html` pelo link do produto.
+2. Na Kiwify: cadastrar o produto (R$37), subir o PDF, criar o order bump de R$9,90 com os áudios e ativar a garantia de 7 dias.
+3. Instalar o Pixel da Meta na página e na Kiwify (evento `Purchase` vindo da Kiwify, de preferência com API de Conversões).
+4. Substituir os placeholders de depoimento **apenas** por depoimentos reais e autorizados.
+5. Preencher as páginas de Termos e Privacidade (links do rodapé).
+
+---
+
+## 1. Validação orgânica (antes de gastar R$1)
+
+Objetivo: confirmar que a dor e o gancho chamam atenção, de graça, em 3 a 5 dias.
+
+1. **Poste os 3 roteiros como Reels/TikTok** (perfil do produto ou da criadora), 1 por dia.
+2. **Stories com enquete:** "Seu bebê acorda quantas vezes por noite? 1-2 / 3-4 / 5+". Quem responde 3-4 ou 5+ recebe o link por DM.
+3. **Caixinha de perguntas:** "Qual sua maior dificuldade com o sono do bebê?" Use as respostas reais para ajustar headline e ganchos.
+4. **Grupos de mães** (onde for permitido divulgar): compartilhe uma dica útil (a tabela de janelas, por exemplo) e ofereça o guia completo.
+
+**Sinais verdes para ir para o pago:**
+- Algum vídeo com retenção acima da média do perfil e muitos salvamentos/compartilhamentos.
+- Comentários do tipo "o meu é assim", "preciso disso", pedidos de link.
+- Pelo menos 1 a 3 vendas orgânicas, ou cliques no link com boa taxa.
+
+Use o vídeo orgânico que mais performou como criativo principal no teste pago.
+
+---
+
+## 2. Conta de lucro
+
+| | Valor |
+|---|---|
+| Preço | R$37,00 |
+| Líquido por venda (após taxas Kiwify) | **≈ R$33** |
+| Bump médio por venda (R$9,90 × ~25-30% de conversão, líquido) | **≈ R$2** |
+| **Receita líquida média por cliente** | **≈ R$35** |
+| **Teto de CPA (empate)** | **R$35** |
+| **CPA alvo** | **abaixo de R$20** (lucro ≥ R$15 por venda) |
+
+> Confira a taxa exata do seu plano na Kiwify. Se o líquido real ficar em torno de R$31, o teto de CPA cai para ~R$33. Ajuste a regra de "mata" se necessário.
+
+Com R$180 de teste, o empate é com **6 vendas** (6 × R$35 = R$210). Abaixo de R$20 de CPA significa 9 ou mais vendas.
+
+---
+
+## 3. Plano de teste pago (3 dias · R$180)
+
+**Campanha:** 1 campanha de **Vendas Advantage+**, otimizando para **Compra**.
+**Conjuntos:** 3 conjuntos, **R$20/dia cada**, orçamento no conjunto. Um criativo por conjunto, para ler cada ângulo separado:
+
+| Conjunto | Criativo | Orçamento |
+|---|---|---|
+| CJ1 · Dor | Criativo 1 ("Acorda 5 vezes por noite?") | R$20/dia |
+| CJ2 · Prova | Criativo 2 ("Blocos de 3 horas", ou versão B) | R$20/dia |
+| CJ3 · Curiosidade | Criativo 3 ("Só dorme no colo?") | R$20/dia |
+
+**Total:** 3 × R$20 × 3 dias = **R$180**.
+
+> Se a sua conta não permitir 3 conjuntos com orçamento próprio no Advantage+, use uma campanha de **Vendas manual** com orçamento por conjunto (ABO) e a mesma divisão.
+
+**Público (os 3 conjuntos):**
+- Mulheres, 22 a 38 anos
+- Brasil
+- Amplo: sem interesses, deixe o algoritmo achar as mães pelo criativo
+- Posicionamentos Advantage+ (automáticos)
+
+**Configuração:**
+- Destino: página de vendas → checkout Kiwify
+- Evento de conversão: Compra (Purchase)
+- Não mexa nos anúncios nas primeiras 24 h (fase de aprendizado)
+
+---
+
+## 4. Regras de decisão
+
+Avalie **1 vez por dia**, sempre no mesmo horário, olhando os dados de cada conjunto.
+
+| Métrica | Quando avaliar | Regra |
+|---|---|---|
+| CTR (link) | após ~1.000 impressões | **abaixo de 0,8% → mata** |
+| CPC (link) | após ~R$10 gastos | **acima de R$2,50 → mata** |
+| CPA | após gastar ~R$37 no conjunto | **acima de R$37 → mata** (gastou R$37 sem venda também mata) |
+| CPA | a partir de 2 vendas | **abaixo de R$20 → escala** |
+| CPA | entre R$20 e R$37 | mantém e observa mais 1 dia; troque o gancho se não melhorar |
+
+Diagnóstico rápido:
+- **CTR baixo** → o gancho não para o dedo. Regrave os 3 primeiros segundos.
+- **CTR bom, mas CPC alto** → público caro ou criativo fraco no meio. Teste outra versão.
+- **Clique bom, mas sem venda** → problema na página ou no checkout. Confira velocidade, link e preço visível.
+
+---
+
+## 5. Como escalar o vencedor
+
+Escale só o conjunto com **CPA abaixo de R$20** e pelo menos 2 vendas.
+
+**Opção A · Escala vertical (+20% ao dia)**
+- Aumente o orçamento em 20% por dia: R$20 → R$24 → R$29 → R$35 → R$42…
+- Aumentos pequenos não reiniciam a fase de aprendizado.
+- Se o CPA passar de R$35 por 2 dias seguidos, volte ao orçamento anterior.
+
+**Opção B · Duplicar o vencedor**
+- Duplique o conjunto vencedor com orçamento maior (ex.: R$40 a R$60/dia) e mantenha o original rodando.
+- Se a cópia segurar o CPA, mantenha. Se não, desligue a cópia e fique com o original.
+
+**Próximos passos depois de validar:**
+- Gravar 2 a 3 variações do gancho vencedor (mesma ideia, primeira frase diferente).
+- Testar a página com a headline do criativo vencedor.
+- Acompanhar a taxa do order bump. Se ficar abaixo de 20%, melhore a descrição no checkout.
+
+---
+
+## Cuidados de conformidade
+
+- Sem promessa de "dormir a noite toda em 1 noite" em anúncio, página ou PDF.
+- Sem bebê chorando nos vídeos. Sem imagem de sono inseguro.
+- Depoimentos apenas reais, com autorização por escrito.
+- Aviso "material educativo, não substitui o pediatra" no PDF, na página e no fim dos vídeos.
