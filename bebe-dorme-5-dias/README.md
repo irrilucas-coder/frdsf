@@ -8,7 +8,7 @@ Pacote completo de produto low ticket (PDF) para mães de bebês de 0 a 12 meses
 | Preço | **R$37** (âncora R$67 riscado) |
 | Order bump | **R$9,90**: áudios de ruído branco offline, sem anúncio no meio da noite |
 | Garantia | 7 dias |
-| Checkout | Kiwify (link a configurar) |
+| Checkout | Cakto (link a configurar) |
 
 ## Estrutura da pasta
 
@@ -16,7 +16,7 @@ Pacote completo de produto low ticket (PDF) para mães de bebês de 0 a 12 meses
 bebe-dorme-5-dias/
 ├── README.md                         ← este arquivo (plano de teste)
 ├── pdf/
-│   ├── Bebe-Dorme-em-5-Dias.pdf      ← PDF final para entregar na Kiwify
+│   ├── Bebe-Dorme-em-5-Dias.pdf      ← PDF final para entregar na Cakto
 │   └── fonte/guia.html               ← fonte editável do PDF
 ├── pagina-de-vendas/
 │   └── index.html                    ← página de vendas mobile-first
@@ -29,11 +29,20 @@ bebe-dorme-5-dias/
 **Editar o PDF:** altere `pdf/fonte/guia.html` e rode `node scripts/gerar-pdf.js` (usa Playwright/Chromium). O script avisa se algum texto estourou a página.
 
 **Antes de publicar a página:**
-1. Trocar `#LINK-CHECKOUT-KIWIFY` em `pagina-de-vendas/index.html` pelo link do produto.
-2. Na Kiwify: cadastrar o produto (R$37), subir o PDF, criar o order bump de R$9,90 com os áudios e ativar a garantia de 7 dias.
-3. Instalar o Pixel da Meta na página e na Kiwify (evento `Purchase` vindo da Kiwify, de preferência com API de Conversões).
+1. Trocar `#LINK-CHECKOUT-CAKTO` em `pagina-de-vendas/index.html` pelo link do produto.
+2. Na Cakto: cadastrar o produto (R$37), subir o PDF, criar o order bump de R$9,90 com os áudios e ativar a garantia de 7 dias.
+3. Instalar o Pixel da Meta na página e na Cakto (evento `Purchase` vindo da Cakto, de preferência com API de Conversões).
 4. Substituir os placeholders de depoimento **apenas** por depoimentos reais e autorizados.
 5. Preencher as páginas de Termos e Privacidade (links do rodapé).
+
+### Como colocar a página no ar (grátis, ~5 minutos)
+
+1. Na Cakto, copie o link do checkout do produto e troque `#LINK-CHECKOUT-CAKTO` no `index.html` por ele (pode editar no Bloco de Notas).
+2. Acesse **app.netlify.com/drop** e crie uma conta grátis.
+3. Arraste a pasta `pagina-de-vendas` inteira para a área indicada.
+4. Em segundos sai um link do tipo `nome-aleatorio.netlify.app`. Em *Site configuration → Change site name* dá para trocar por algo como `bebedormeem5dias.netlify.app`.
+5. (Opcional) Domínio próprio: compre em registro.br (~R$40/ano) e conecte em *Domain management* no Netlify.
+6. Para atualizar a página depois, arraste a pasta de novo em *Deploys*.
 
 ---
 
@@ -60,13 +69,13 @@ Use o vídeo orgânico que mais performou como criativo principal no teste pago.
 | | Valor |
 |---|---|
 | Preço | R$37,00 |
-| Líquido por venda (após taxas Kiwify) | **≈ R$33** |
+| Líquido por venda (após taxas Cakto) | **≈ R$33** |
 | Bump médio por venda (R$9,90 × ~25-30% de conversão, líquido) | **≈ R$2** |
 | **Receita líquida média por cliente** | **≈ R$35** |
 | **Teto de CPA (empate)** | **R$35** |
 | **CPA alvo** | **abaixo de R$20** (lucro ≥ R$15 por venda) |
 
-> Confira a taxa exata do seu plano na Kiwify. Se o líquido real ficar em torno de R$31, o teto de CPA cai para ~R$33. Ajuste a regra de "mata" se necessário.
+> Confira a taxa exata do seu plano na Cakto. Se o líquido real ficar em torno de R$31, o teto de CPA cai para ~R$33. Ajuste a regra de "mata" se necessário.
 
 Com R$180 de teste, o empate é com **6 vendas** (6 × R$35 = R$210). Abaixo de R$20 de CPA significa 9 ou mais vendas.
 
@@ -94,7 +103,7 @@ Com R$180 de teste, o empate é com **6 vendas** (6 × R$35 = R$210). Abaixo de 
 - Posicionamentos Advantage+ (automáticos)
 
 **Configuração:**
-- Destino: página de vendas → checkout Kiwify
+- Destino: página de vendas → checkout Cakto
 - Evento de conversão: Compra (Purchase)
 - Não mexa nos anúncios nas primeiras 24 h (fase de aprendizado)
 

@@ -1,7 +1,7 @@
 # Roteiros Meta Ads · Bebê Dorme em 5 Dias
 
 Formato: vídeo vertical 9:16 (1080x1920), 20 a 30 s, estilo UGC (mãe falando direto para a câmera, gravado no celular).
-Destino: página de vendas → checkout Kiwify (R$37).
+Destino: página de vendas → checkout Cakto (R$37).
 
 ---
 
