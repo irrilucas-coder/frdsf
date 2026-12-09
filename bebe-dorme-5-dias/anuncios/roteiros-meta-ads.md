@@ -1,7 +1,7 @@
 # Roteiros Meta Ads · Bebê Dorme em 5 Dias
 
 Formato: vídeo vertical 9:16 (1080x1920), 20 a 30 s, estilo UGC (mãe falando direto para a câmera, gravado no celular).
-Destino: página de vendas → checkout Cakto (R$37).
+Destino: página de vendas → checkout Cakto (R$29,90).
 
 ---
 
@@ -39,12 +39,12 @@ Destino: página de vendas → checkout Cakto (R$37).
 | 6–11 s | "Quando o bebê passa do ponto de sono, ele fica cansado demais, dorme agitado e acorda mais." | Passou do ponto = acorda mais | Corte para plano médio. Gesto de "passou" com a mão. |
 | 11–17 s | "Cada idade aguenta um tempo acordado. É a janela de sono. Ajustando isso e o ritual da noite, tudo muda de figura." | Janela de sono certa + ritual | B-roll: mão diminuindo luz do abajur, berço vazio arrumado, livrinho de pano. |
 | 17–23 s | "Eu juntei tudo num guia de 5 dias, um passo por dia, sem deixar chorar." | 5 dias · 1 passo por dia · sem deixar chorar | Celular na mão mostrando as páginas do PDF rolando. |
-| 23–27 s | "Toca em 'Saiba mais' e começa hoje à noite." | 👇 Quero a rotina · R$37 | Volta ao rosto, sorriso leve, aponta para baixo. |
+| 23–27 s | "Toca em 'Saiba mais' e começa hoje à noite." | 👇 Quero a rotina · R$29,90 | Volta ao rosto, sorriso leve, aponta para baixo. |
 
 **Legenda do anúncio (até 3 linhas):**
 > Acorda de hora em hora? Pode ser a janela de sono, não a fome. 🌙
 > Rotina gentil em 5 dias, sem deixar chorar. Para bebês de 0 a 12 meses.
-> 👉 Guia em PDF por R$37.
+> 👉 Guia em PDF por R$29,90.
 
 **Título:** Bebê Dorme em 5 Dias · Sem Deixar Chorar
 **CTA (botão):** Saiba mais
@@ -66,7 +66,7 @@ Destino: página de vendas → checkout Cakto (R$37).
 | 7–13 s | "Eu colocava ela para dormir quando ela já estava esfregando o olho e brava. Já tinha passado do ponto." | Eu esperava ela "cair" de sono 😬 | B-roll: mão anotando horário num caderno ou no app de notas. |
 | 13–19 s | "Comecei a seguir o tempo que ela aguenta acordada na idade dela e fiz o mesmo ritual toda noite." | Janela por idade + ritual igual todo dia | B-roll: luz baixa, pijama, ruído branco no celular, berço vazio. |
 | 19–25 s | "Tá tudo nesse guia, dia por dia, com a tabela de janelas pronta." | Guia de 5 dias + tabela de janelas | Mostra o PDF no celular, rolando até a tabela. |
-| 25–29 s | "O link tá aqui embaixo." | 👇 Quero a rotina · R$37 · *resultados variam* | Aponta para baixo, sorriso. |
+| 25–29 s | "O link tá aqui embaixo." | 👇 Quero a rotina · R$29,90 · *resultados variam* | Aponta para baixo, sorriso. |
 
 **Versão B (sem experiência própria), troque só os 0–7 s:**
 - Fala: "Sabia que o bebê pode acordar mais justamente porque foi dormir tarde demais? Na maioria das vezes, o primeiro ajuste é a janela de sono."
@@ -76,7 +76,7 @@ Destino: página de vendas → checkout Cakto (R$37).
 **Legenda do anúncio (até 3 linhas):**
 > O ajuste que mais muda o sono: a janela de sono certa para a idade. ⏰
 > Guia de 5 dias, sem deixar chorar, com tabela pronta de 0 a 12 meses.
-> 👉 R$37 · garantia de 7 dias.
+> 👉 R$29,90 · garantia de 7 dias.
 
 **Título:** A Janela de Sono Certa Muda Tudo
 **CTA (botão):** Saiba mais
@@ -95,12 +95,12 @@ Destino: página de vendas → checkout Cakto (R$37).
 | 8–13 s | "É como você dormir na cama e acordar na cozinha. Você também ia chamar alguém." | Imagina dormir na cama e acordar na cozinha 😅 | Expressão divertida. Jump cut. |
 | 13–20 s | "A saída não é deixar chorar. É ensinar outro jeito de adormecer, aos poucos, com você do lado." | Sem deixar chorar. Aos poucos. Com você ali. | B-roll: mão no peito do bebê no berço (bebê calmo), luz baixa. |
 | 20–25 s | "No guia Bebê Dorme em 5 Dias tem o passo a passo disso, no Dia 3." | Dia 3: quebra gentil do colo/mamar para dormir | PDF no celular aberto no Dia 3. |
-| 25–28 s | "Toca em 'Saiba mais'." | 👇 Quero a rotina · R$37 | Rosto, sorriso, aponta para baixo. |
+| 25–28 s | "Toca em 'Saiba mais'." | 👇 Quero a rotina · R$29,90 | Rosto, sorriso, aponta para baixo. |
 
 **Legenda do anúncio (até 3 linhas):**
 > Só dorme no colo ou mamando? Não é manha, é associação de sono. 💜
 > Aprenda a desfazer isso com carinho, sem deixar chorar.
-> 👉 Guia de 5 dias por R$37.
+> 👉 Guia de 5 dias por R$29,90.
 
 **Título:** Por Que Ele Só Dorme no Colo?
 **CTA (botão):** Saiba mais

@@ -5,7 +5,7 @@ Pacote completo de produto low ticket (PDF) para mães de bebês de 0 a 12 meses
 | Item | Valor |
 |---|---|
 | Produto | Guia em PDF, 12 páginas + 3 bônus |
-| Preço | **R$37** (âncora R$67 riscado) |
+| Preço | **R$29,90** (âncora R$67 riscado) |
 | Order bump | **R$9,90**: áudios de ruído branco offline, sem anúncio no meio da noite |
 | Garantia | 7 dias |
 | Checkout | Cakto (link a configurar) |
@@ -34,7 +34,7 @@ bebe-dorme-5-dias/
 
 **Antes de publicar a página:**
 1. Trocar `#LINK-CHECKOUT-CAKTO` em `pagina-de-vendas/index.html` pelo link do produto.
-2. Na Cakto: cadastrar o produto (R$37), subir o PDF, criar o order bump de R$9,90 com os áudios e ativar a garantia de 7 dias.
+2. Na Cakto: cadastrar o produto (R$29,90). Passo a passo completo em `cakto/cadastro-cakto.md`, subir o PDF, criar o order bump de R$9,90 com os áudios e ativar a garantia de 7 dias.
 3. Instalar o Pixel da Meta na página e na Cakto (evento `Purchase` vindo da Cakto, de preferência com API de Conversões).
 4. Substituir os placeholders de depoimento **apenas** por depoimentos reais e autorizados.
 5. Preencher as páginas de Termos e Privacidade (links do rodapé).
@@ -72,16 +72,16 @@ Use o vídeo orgânico que mais performou como criativo principal no teste pago.
 
 | | Valor |
 |---|---|
-| Preço | R$37,00 |
-| Líquido por venda (após taxas Cakto) | **≈ R$33** |
+| Preço | R$29,90 |
+| Líquido por venda (após taxas Cakto, estimativa) | **≈ R$25** |
 | Bump médio por venda (R$9,90 × ~25-30% de conversão, líquido) | **≈ R$2** |
-| **Receita líquida média por cliente** | **≈ R$35** |
-| **Teto de CPA (empate)** | **R$35** |
-| **CPA alvo** | **abaixo de R$20** (lucro ≥ R$15 por venda) |
+| **Receita líquida média por cliente** | **≈ R$27** |
+| **Teto de CPA (empate)** | **R$27** |
+| **CPA alvo** | **abaixo de R$15** (lucro ≥ R$12 por venda) |
 
-> Confira a taxa exata do seu plano na Cakto. Se o líquido real ficar em torno de R$31, o teto de CPA cai para ~R$33. Ajuste a regra de "mata" se necessário.
+> Confira a taxa exata da Cakto no seu painel e refaça a conta: líquido do produto + ~R$2 do bump = teto de CPA.
 
-Com R$180 de teste, o empate é com **6 vendas** (6 × R$35 = R$210). Abaixo de R$20 de CPA significa 9 ou mais vendas.
+Com R$180 de teste, o empate é com **7 vendas** (7 × R$27 = R$189). Abaixo de R$15 de CPA significa 12 ou mais vendas.
 
 ---
 
@@ -122,10 +122,10 @@ Avalie **1 vez por dia**, sempre no mesmo horário, olhando os dados de cada con
 | Métrica | Quando avaliar | Regra |
 |---|---|---|
 | CTR (link) | após ~1.000 impressões | **abaixo de 0,8% → mata** |
-| CPC (link) | após ~R$10 gastos | **acima de R$2,50 → mata** |
-| CPA | após gastar ~R$37 no conjunto | **acima de R$37 → mata** (gastou R$37 sem venda também mata) |
-| CPA | a partir de 2 vendas | **abaixo de R$20 → escala** |
-| CPA | entre R$20 e R$37 | mantém e observa mais 1 dia; troque o gancho se não melhorar |
+| CPC (link) | após ~R$10 gastos | **acima de R$2,00 → mata** |
+| CPA | após gastar ~R$30 no conjunto | **acima de R$30 → mata** (gastou R$30 sem venda também mata) |
+| CPA | a partir de 2 vendas | **abaixo de R$15 → escala** |
+| CPA | entre R$15 e R$30 | mantém e observa mais 1 dia; troque o gancho se não melhorar |
 
 Diagnóstico rápido:
 - **CTR baixo** → o gancho não para o dedo. Regrave os 3 primeiros segundos.
@@ -136,12 +136,12 @@ Diagnóstico rápido:
 
 ## 5. Como escalar o vencedor
 
-Escale só o conjunto com **CPA abaixo de R$20** e pelo menos 2 vendas.
+Escale só o conjunto com **CPA abaixo de R$15** e pelo menos 2 vendas.
 
 **Opção A · Escala vertical (+20% ao dia)**
 - Aumente o orçamento em 20% por dia: R$20 → R$24 → R$29 → R$35 → R$42…
 - Aumentos pequenos não reiniciam a fase de aprendizado.
-- Se o CPA passar de R$35 por 2 dias seguidos, volte ao orçamento anterior.
+- Se o CPA passar de R$27 por 2 dias seguidos, volte ao orçamento anterior.
 
 **Opção B · Duplicar o vencedor**
 - Duplique o conjunto vencedor com orçamento maior (ex.: R$40 a R$60/dia) e mantenha o original rodando.
