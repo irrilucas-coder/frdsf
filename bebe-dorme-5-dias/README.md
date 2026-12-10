@@ -33,7 +33,7 @@ bebe-dorme-5-dias/
 **Editar o PDF:** altere `pdf/fonte/guia.html` e rode `node scripts/gerar-pdf.js` (usa Playwright/Chromium). O script avisa se algum texto estourou a página.
 
 **Antes de publicar a página:**
-1. Trocar `#LINK-CHECKOUT-CAKTO` em `pagina-de-vendas/index.html` pelo link do produto.
+1. ✅ Link do checkout já está na página: https://pay.cakto.com.br/32m37sq_1440615
 2. Na Cakto: cadastrar o produto (R$29,90). Passo a passo completo em `cakto/cadastro-cakto.md`, subir o PDF, criar o order bump de R$9,90 com os áudios e ativar a garantia de 7 dias.
 3. Instalar o Pixel da Meta na página e na Cakto (evento `Purchase` vindo da Cakto, de preferência com API de Conversões).
 4. Substituir os placeholders de depoimento **apenas** por depoimentos reais e autorizados.
