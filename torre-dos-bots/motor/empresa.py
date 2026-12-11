@@ -923,6 +923,35 @@ class Empresa:
         self.log(f"Comando do dono: {n} operações antigas encerradas ({money(total)})", "auth")
         self.news(f"Dono encerra {n} operações antigas: o comitê do Master Chef assume com stop técnico")
 
+    def lado_da_tendencia(self, s):
+        """Lado permitido pela tendência da moeda (15 min, 1 h e 4 h). None = sem direção clara, não opera."""
+        cache = getattr(self, "_tend_cache", {})
+        hit = cache.get(s)
+        if hit and now() - hit[0] < 60:
+            return hit[1]
+        import pesquisa
+        try:
+            t15 = pesquisa._tend(self.candles(s, "15m"), 20, 50)
+            t1h = pesquisa._tend(self.candles(s, "1h"), 20, 50)
+            t4h = pesquisa._tend(self.candles(s, "4h"), 20, 50)
+        except binance.BinanceError:
+            return None
+        ts = [t15, t1h, t4h]
+        altas, quedas = ts.count("alta"), ts.count("queda")
+        if altas >= 2 and quedas == 0:
+            lado = "long"
+        elif quedas >= 2 and altas == 0:
+            lado = "short"
+        elif t15 == t1h == "alta" and t4h != "queda":
+            lado = "long"
+        elif t15 == t1h == "queda" and t4h != "alta":
+            lado = "short"
+        else:
+            lado = None
+        cache[s] = (now(), lado)
+        self._tend_cache = cache
+        return lado
+
     def comite_decide(self):
         """Protocolo Master Chef: as melhores oportunidades passam pelo comitê; só a aprovada entra."""
         bonus = lambda b: max(-10.0, min(10.0, 2 * (b.get("placar") or {}).get("total", 0)))  # quem lucra tem preferência
@@ -938,6 +967,10 @@ class Empresa:
         rec = {k: t for k, t in (self.s.get("rejeitadas_rec") or {}).items() if now() - t < 180}
         recentes = {k: t for k, t in (self.s.get("entradas_recentes") or {}).items() if now() - t < config.SEM_REPETIR_SEG}
         for nt, b, s, ld, porque, pts in cands:
+            if getattr(config, "SO_TENDENCIA", False):
+                ok_lado = self.lado_da_tendencia(s)
+                if ld != ok_lado:
+                    continue  # contra a tendência (ou moeda sem direção): não entra, em nenhum modo
             if getattr(config, "INVERTER", False):
                 # estratégia invertida: onde a estratégia do agente manda comprar, ele vende (e vice-versa)
                 porque = f"INVERTIDA (a estratégia dizia {'compra' if ld == 'long' else 'venda'}) · " + porque

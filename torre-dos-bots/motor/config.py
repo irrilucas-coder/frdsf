@@ -253,3 +253,6 @@ SEM_REPETIR_SEG = 600           # depois de uma entrada numa moeda/lado, ningué
 
 # ---------------- Estratégia invertida: onde a estratégia manda comprar, vende (e vice-versa). False desliga.
 INVERTER = False
+
+# ---------------- Sempre a favor da tendência (vale em qualquer modo, inclusive no aprendizado)
+SO_TENDENCIA = True             # compra só com tendência de alta (15m/1h/4h), vende só com tendência de queda; sem direção, não opera
