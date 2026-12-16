@@ -193,7 +193,7 @@ anel = st.box((0.018, 0.026, 0.0012), 0.003, material=st.M.metal('#cfd3d6', 0.25
               name='lata_anel')
 for p in (corpo, rotulo, anel):
     p.parent = lata
-lata.rotation_euler = (0, 0, math.radians(-38))       # rotulo levemente virado: o nome vertical encara a camera
+lata.rotation_euler = (0, 0, math.radians(-20))       # rotulo levemente virado: o nome vertical encara a camera
 lata_partes = [lata, corpo, rotulo, anel]
 
 
