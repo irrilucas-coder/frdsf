@@ -1,5 +1,6 @@
 # cena.py - PRESA, teaser de 7 s no estilo comercial de esporte a motor (noite, pista molhada, velocidade).
-# Tudo modelado aqui em codigo: pista, carro (silhueta + farois), lata 473 mL com o rotulo de assets/.
+# Pista e lata 473 mL modeladas em codigo; carro = modelo do usuario (assets/lambo).
+# Credito do carro (CC BY 4.0): 'Lambo' por tortillas14, https://sketchfab.com/tortillas14
 #
 # Roteiro (24 fps, 7 s = 168 quadros; musica a 120 bpm -> 1 batida = 0,5 s = 12 quadros)
 #  PLANO 1  0,0-2,5 s  q1-60    Camera no chao, 28 mm, olhando a reta molhada. Um carro vem do fundo e
@@ -25,6 +26,7 @@ import os
 import random
 
 import bpy
+from mathutils import Vector
 
 AQUI = os.path.dirname(os.path.abspath(globals().get('__file__', 'cena.py')))
 S = st.sec
@@ -150,37 +152,83 @@ st.world_gradient(top='#05070d', horizon='#1b1a22', bottom='#030303', strength=0
 
 
 # ============================================================================== carros (silhueta + farois)
+LAMBO = os.path.join(AQUI, 'assets', 'lambo', 'scene.gltf')
+COMPRIMENTO = 4.78          # Lamborghini Aventador: 4,78 m
+RAIO_RODA = 0.35
+
+
+def separar_rodas(modelo):
+    """O arquivo traz as 4 rodas numa malha so: separa por pecas soltas, junta por canto e poe o pivo no
+    centro de cada roda, para girar no proprio eixo."""
+    filhos = [o for o in modelo.children_recursive if o.type == 'MESH' and len(o.data.polygons) > 500]
+    rodas_m = min(filhos, key=lambda o: o.dimensions.z)          # a malha baixa (rodas), nao a carroceria
+    bpy.ops.object.select_all(action='DESELECT')
+    rodas_m.select_set(True)
+    bpy.context.view_layer.objects.active = rodas_m
+    bpy.ops.object.mode_set(mode='EDIT')
+    bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.mesh.separate(type='LOOSE')
+    bpy.ops.object.mode_set(mode='OBJECT')
+    pecas = list(bpy.context.selected_objects)
+    cantos = {}
+    for o in pecas:
+        c = sum((o.matrix_world @ v.co for v in o.data.vertices), Vector((0, 0, 0))) / max(1, len(o.data.vertices))
+        cantos.setdefault((c.x > 0, c.y > 0), []).append(o)
+    rodas = []
+    for grupo in cantos.values():
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in grupo:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = grupo[0]
+        if len(grupo) > 1:
+            bpy.ops.object.join()
+        r = bpy.context.view_layer.objects.active
+        bpy.ops.object.origin_set(type='ORIGIN_GEOMETRY', center='BOUNDS')
+        r.rotation_mode = 'XYZ'
+        rodas.append(r)
+    bpy.ops.object.select_all(action='DESELECT')
+    return rodas
+
+
 def carro(nome, frente):
-    """frente = direcao em que anda ('-y' ou '+x'). Corpo escuro chanfrado, farois brancos, lanternas vermelhas."""
+    """Lamborghini do usuario (assets/lambo) montado de frente para -Y; frente '+x' gira o conjunto 90 graus.
+    Farois de verdade (spots) iluminam o asfalto a frente; lanternas vermelhas atras."""
     raiz = st.empty(nome, (0, 0, 0))
-    corpo_m = st.M.car_paint('#3a0a22')
+    modelo = st.import_model(LAMBO, size=COMPRIMENTO, fit='max', on_floor=True, center=True)
+    modelo.name = nome + '_modelo'
+    rodas = separar_rodas(modelo)
     farol = st.M.emission('#f4f7ff', 60)
     lanterna = st.M.emission('#ff1430', 40)
-    if frente == '-y':
-        partes = [st.box((1.95, 4.6, 0.75), 0.18, material=corpo_m, location=(0, 0, 0.12), name=nome + '_corpo'),
-                  st.box((1.45, 2.2, 0.45), 0.2, material=corpo_m, location=(0, 0.35, 0.85), name=nome + '_cabine')]
-        luzes = [((s * 0.72, -2.28, 0.55), farol) for s in (-1, 1)] + [((s * 0.8, 2.28, 0.7), lanterna) for s in (-1, 1)]
-    else:
-        partes = [st.box((4.6, 1.95, 0.75), 0.18, material=corpo_m, location=(0, 0, 0.12), name=nome + '_corpo'),
-                  st.box((2.2, 1.45, 0.45), 0.2, material=corpo_m, location=(-0.35, 0, 0.85), name=nome + '_cabine')]
-        luzes = [((2.28, s * 0.72, 0.55), farol) for s in (-1, 1)] + [((-2.28, s * 0.8, 0.7), lanterna) for s in (-1, 1)]
+    luzes = [((s * 0.74, -2.2, 0.66), farol) for s in (-1, 1)] + [((s * 0.78, 2.3, 0.78), lanterna) for s in (-1, 1)]
+    partes = [modelo]
     for loc, mat in luzes:
-        partes.append(st.sphere(0.09, material=mat, location=loc, name=nome + '_luz'))
-    frente_v = (0, -1, 0) if frente == '-y' else (1, 0, 0)
+        partes.append(st.sphere(0.045, material=mat, location=loc, name=nome + '_luz'))
     for loc, mat in luzes[:2]:                              # feixe dos farois: ilumina o asfalto a frente
-        alvo = (loc[0] + frente_v[0] * 25, loc[1] + frente_v[1] * 25, 0)
-        feixe = st.spot(nome + '_feixe', loc, alvo, power=6000, angle=38, blend=0.5, radius=0.06, temperature=6200)
+        feixe = st.spot(nome + '_feixe', loc, (loc[0], loc[1] - 25, 0), power=6000, angle=38, blend=0.5,
+                        radius=0.06, temperature=6200)
         partes += [feixe, feixe.constraints[0].target]     # o alvo do feixe anda junto com o carro
     for p in partes:
         p.parent = raiz
-    return raiz
+    if frente == '+x':
+        raiz.rotation_euler = (0, 0, math.radians(90))
+    return raiz, rodas
 
 
-c1 = carro('carro1', '-y')            # plano 1: vem do fundo e passa a direita da camera (70 m/s ~ 250 km/h)
+def girar_rodas(rodas, distancia, q0, q1):
+    """Roda girando na velocidade certa: angulo = distancia percorrida / raio (sem patinar)."""
+    for r in rodas:
+        st.bake(r, 'rotation_euler', lambda q: distancia(q) / RAIO_RODA, q0, q1, index=0, by_frame=True)
+
+
+# plano 1: vem do fundo e passa a direita da camera (70 m/s ~ 250 km/h)
+c1, rodas1 = carro('carro1', '-y')
 st.bake(c1, 'location', lambda u: (1.8, 70 - 110 * u, 0), 10, 48)
 st.key(c1, 'location', 1, (1.8, 70, 0))
-c2 = carro('carro2', '+x')            # plano 3: cruza ao fundo, atras da lata
+girar_rodas(rodas1, lambda q: 110 * min(max((q - 10) / 38, 0), 1), 1, 60)
+# plano 3: cruza ao fundo, atras da lata
+c2, rodas2 = carro('carro2', '+x')
 st.bake(c2, 'location', lambda u: (-60 + 120 * u, 12, 0), 112, 150)
+girar_rodas(rodas2, lambda q: 120 * min(max((q - 112) / 38, 0), 1), 105, 168)
 
 
 # ============================================================================== lata 473 mL (66 x 168 mm)
