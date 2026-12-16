@@ -241,7 +241,7 @@ anel = st.box((0.018, 0.026, 0.0012), 0.003, material=st.M.metal('#cfd3d6', 0.25
               name='lata_anel')
 for p in (corpo, rotulo, anel):
     p.parent = lata
-lata.rotation_euler = (0, 0, math.radians(-20))       # rotulo levemente virado: o nome vertical encara a camera
+lata.rotation_euler = (0, 0, math.radians(18))       # rotulo levemente virado: o nome vertical encara a camera
 lata_partes = [lata, corpo, rotulo, anel]
 
 
@@ -258,7 +258,7 @@ for luz in luzes_lata:                                   # so acendem nos planos
 
 # ============================================================================== cameras e cortes
 cam1 = st.camera('chao', lens=28, location=(0, -2.5, 0.22), target=(0.7, 30, 0.75), fstop=4, focus=12.0)
-cam2 = st.camera('close', lens=85, location=(0.22, -0.78, 0.045), target=(0, 0, 0.085), fstop=2.0, focus=None,
+cam2 = st.camera('close', lens=35, location=(0.2, -0.4, 0.018), target=(-0.03, 0, 0.075), fstop=2.0, focus=None,
                  active=False)
 cam3 = st.camera('heroi', lens=50, location=(0.0, -0.62, 0.1), target=(0.075, 0, 0.088), fstop=2.8, focus=None,
                  active=False)
@@ -281,7 +281,7 @@ for p in lata_partes:
     p.keyframe_insert('hide_render', frame=S(2.5))
 st.key(lata, 'location', 1, (0, 0, 1.2))
 st.drop(lata, S(3.0) - 12, 1.2, 0.0, bounces=1, restitution=0.12, squash_amount=0.03)
-st.shot.push_in(cam2, S(2.5), S(4.5), 0.12, ease='out')
+st.shot.dolly(cam2, (-0.12, 0, 0.004), S(2.5), S(4.5), ease='out', by=True)   # travelling lateral rente ao chao
 
 IMPACTO = S(3.0)
 gota_m = st.M.glass('#ffffff', 0.0, 1.33)
