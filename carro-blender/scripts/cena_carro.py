@@ -3,16 +3,21 @@ Cena de teste: carro esportivo simples em estudio escuro.
 Uso:
   blender -b --python scripts/cena_carro.py -f 1      # 1 frame
   blender -b --python scripts/cena_carro.py -a        # animacao completa
+  blender -b --python scripts/cena_carro.py -a -- --preview
+      # previa 960x540, menos samples, saida em frames/preview/
 Saida: frames/frame_####.png
 """
 import math
 import os
+import sys
 
 import bpy
 from mathutils import Vector
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-FRAMES_DIR = os.path.join(ROOT, "frames")
+ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+PREVIEW = "--preview" in ARGS
+FRAMES_DIR = os.path.join(ROOT, "frames", "preview" if PREVIEW else "")
 
 FPS = 30
 DURACAO_S = 10
@@ -190,6 +195,9 @@ def configurar_render():
 
     e = s.eevee
     e.taa_render_samples = 64
+    if PREVIEW:
+        s.render.resolution_percentage = 50   # 960x540
+        e.taa_render_samples = 16
     e.use_ssr = True              # reflexo no chao
     e.use_ssr_refraction = False
     e.ssr_quality = 1.0
