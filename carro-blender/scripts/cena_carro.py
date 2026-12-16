@@ -113,13 +113,14 @@ def criar_chao():
     chao = bpy.context.active_object
     chao.name = "Chao"
     chao.data.materials.append(
-        mat_principled("ChaoPreto", (0.005, 0.005, 0.005), rough=0.12))
+        mat_principled("ChaoPreto", (0.005, 0.005, 0.005), rough=0.06))
 
 
 # ---------------------------------------------------------------- luzes
-def luz_area(nome, loc, alvo, energia, tamanho, cor=(1, 1, 1)):
+def luz_area(nome, loc, alvo, energia, tamanho, cor=(1, 1, 1), especular=1.0):
     d = bpy.data.lights.new(nome, "AREA")
     d.energy = energia
+    d.specular_factor = especular
     d.size = tamanho
     d.color = cor
     o = bpy.data.objects.new(nome, d)
@@ -131,10 +132,12 @@ def luz_area(nome, loc, alvo, energia, tamanho, cor=(1, 1, 1)):
 
 
 def criar_luzes():
-    # 1) key: grande softbox em cima/frente
-    luz_area("Key", (3, -3, 6), (0, 0, 0.5), 1500, 4)
+    # 1) key: softbox grande, mais baixa e de lado; brilho especular
+    #    reduzido para nao estourar o teto da cabine
+    luz_area("Key", (4, -5, 5), (0, 0, 0.5), 900, 6, especular=0.35)
     # 2) rim: contorno por tras, levemente azulada
-    luz_area("Rim", (-6, 4, 3), (0, 0, 0.6), 1200, 3, cor=(0.7, 0.8, 1.0))
+    #    especular baixo: era ela que estourava o teto da cabine
+    luz_area("Rim", (-6, 4, 3), (0, 0, 0.6), 1200, 3, cor=(0.7, 0.8, 1.0), especular=0.25)
     # 3) fill: suave do lado oposto
     luz_area("Fill", (-2, -6, 2), (0, 0, 0.5), 300, 5, cor=(1.0, 0.9, 0.8))
 
@@ -190,10 +193,19 @@ def configurar_render():
     e.use_ssr = True              # reflexo no chao
     e.use_ssr_refraction = False
     e.ssr_quality = 1.0
+    e.use_ssr_halfres = False     # reflexo em resolucao cheia (sem serrilhado)
+    e.ssr_thickness = 0.5
+    e.ssr_border_fade = 0.2
+    e.ssr_firefly_fac = 5.0
     e.use_gtao = True             # oclusao de ambiente
     e.use_bloom = True            # brilho dos farois
     e.bloom_intensity = 0.03
     e.use_soft_shadows = True
+    # sombras em alta resolucao: a padrao (512) deixava borda serrilhada
+    # no brilho do chao
+    e.shadow_cube_size = "4096"
+    e.shadow_cascade_size = "4096"
+    e.use_shadow_high_bitdepth = True
 
     # mundo quase preto
     w = bpy.data.worlds.new("Estudio")
