@@ -1,2 +1,9 @@
 __pycache__/
 *.pyc
+
+# arquivos gerados pela skill estudio-3d
+*.blend
+*.blend1
+*/render/
+*_cues.json
+*_info.json

@@ -114,8 +114,10 @@ def label(path, z0, z1, seam=0.0, rough=0.35, coat=0.0, name=None):
     tc = node(m, 'ShaderNodeTexCoord', (-1100, 300))
     mp = node(m, 'ShaderNodeMapping', (-900, 300))
     h = max(1e-6, z1 - z0)
-    mp.inputs['Scale'].default_value = (1.0, 1.0, 2.0 / h)
-    mp.inputs['Location'].default_value = (0.0, 0.0, -(z0 + z1) / h)
+    # TUBE projection expects 0..1 coordinates (it remaps them to -1..1 itself): centre XY on 0.5 so the angle
+    # around the axis drives U, and map z0..z1 to V = 0..1. (Feeding -1..1 here collapses U to one column.)
+    mp.inputs['Scale'].default_value = (1.0, 1.0, 1.0 / h)
+    mp.inputs['Location'].default_value = (0.5, 0.5, -z0 / h)
     mp.inputs['Rotation'].default_value = (0.0, 0.0, math.radians(seam))
     wire(m, tc, 'Object', mp, 'Vector')
     t = node(m, 'ShaderNodeTexImage', (-600, 300))
