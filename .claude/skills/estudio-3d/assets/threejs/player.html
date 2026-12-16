@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Estúdio 3D · player</title>
+<!--
+  Player do motor three.js da skill estudio-3d.
+  Uso:  player.html?style=<url do arquivo de estilo>[&samples=3][&render=1][&fonts=off][&t=2.5]
+    style    arquivo .js no formato dos estilos de referência ({ ... registerStyle({...}) })
+    samples  sub-renders por quadro no modo ao vivo (2 a 4); no modo render vale o render.samples do estilo
+    render   1 = sem barra de controle, expõe window.S, window.DURATION, window.__info, window.__frame/__still (o renderizador injeta window.__estudio)
+    fonts    off = não busca Google Fonts (sem internet, cai na fonte padrão)
+    t        tempo inicial (segundos)
+  O three.js vem de ./vendor (cópia local da 0.187.0). Para um HTML único e portátil use scripts/threejs/bundle_html.mjs.
+-->
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; background: #0b0c0f; color: #e8e6e3; font: 13px/1.3 system-ui, sans-serif; overflow: hidden; }
+  #wrap { position: absolute; inset: 0 0 46px 0; display: grid; place-items: center; }
+  body.render #wrap { inset: 0; }
+  canvas { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+  #bar { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; display: flex; gap: 10px; align-items: center; padding: 0 14px; background: #141519; border-top: 1px solid #23252b; }
+  body.render #bar { display: none; }
+  #bar button { background: #23252b; color: inherit; border: 1px solid #33363e; border-radius: 6px; padding: 6px 12px; cursor: pointer; font: inherit; }
+  #bar button.on { background: #2f6f4e; border-color: #3f8f66; }
+  #bar input[type=range] { flex: 1; }
+  #time { font-variant-numeric: tabular-nums; min-width: 92px; text-align: right; }
+  #msg { position: absolute; left: 16px; top: 12px; font-size: 12px; opacity: .8; white-space: pre-wrap; max-width: 80vw; }
+  #msg.err { color: #ff8a80; opacity: 1; }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="wrap"><canvas id="c" width="1920" height="1080"></canvas></div>
+<div id="msg">carregando…</div>
+<div id="bar">
+  <button id="play">▶ play</button>
+  <input id="seek" type="range" min="0" max="1000" value="0">
+  <span id="time">0.00 / 0.00</span>
+  <button id="snd" class="on">som</button>
+  <button id="loop" class="on">loop</button>
+</div>
+<script type="module">
+import * as THREE from 'three';
+window.THREE = THREE;
+
+const q = new URLSearchParams(location.search);
+const RENDER = q.get('render') === '1';
+if (RENDER) document.body.classList.add('render');
+const msg = document.getElementById('msg');
+const say = (s, err) => { msg.textContent = s; msg.className = err ? 'err' : ''; if (err) window.__error = s; };
+window.addEventListener('error', (e) => say('erro: ' + (e.message || e.error), true));
+window.addEventListener('unhandledrejection', (e) => say('erro: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason), true));
+
+const loadScript = (src) => new Promise((ok, bad) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => bad(new Error('não carregou ' + src)); document.head.appendChild(s); });
+const loadCss = (href) => new Promise((ok) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; l.onload = ok; l.onerror = ok; document.head.appendChild(l); setTimeout(ok, 8000); });
+
+// Google Fonts a partir das especificações do estilo: '700 150px "Oswald"' -> família Oswald, peso 700
+function googleFontsUrl(specs) {
+  const fam = {};
+  for (const s of specs || []) {
+    const m = /(\d{3})?\s*[\d.]+px\s+["']([^"']+)["']/.exec(s); if (!m) continue;
+    (fam[m[2]] = fam[m[2]] || new Set()).add(m[1] || '400');
+  }
+  const parts = Object.entries(fam).map(([f, w]) => 'family=' + encodeURIComponent(f).replace(/%20/g, '+') + ':wght@' + [...w].sort().join(';'));
+  return parts.length ? 'https://fonts.googleapis.com/css2?' + parts.join('&') + '&display=block' : null;
+}
+
+async function main() {
+  const styleUrl = q.get('style');
+  if (!styleUrl) throw new Error('falta ?style=caminho/do/estilo.js');
+  for (const lib of ['lib/stage.js', 'lib/sound.js', 'lib/text3d.js', 'lib/strokefont.js']) await loadScript(lib);
+  const before = window.STYLES.length;
+  await loadScript(styleUrl);
+  if (window.STYLES.length === before) throw new Error('o arquivo de estilo não chamou registerStyle()');
+  const style = window.STYLES[window.STYLES.length - 1];
+  window.__style = style;
+  const gf = q.get('fonts') === 'off' ? null : googleFontsUrl(style.fonts);
+  if (gf) { say('carregando fontes…'); await loadCss(gf); }
+  const canvas = document.getElementById('c');
+  const liveSamples = Math.max(1, +q.get('samples') || 3);
+  say('montando a cena…');
+  const S = await window.K.run(canvas, style, { samples: RENDER ? (+q.get('samples') || undefined) : liveSamples });
+  const D = S.duration;
+  window.S = S; window.DURATION = D;
+  window.seek = (t) => S.seek(t);
+
+  // ---- API do renderizador (modo render). Quadros grandes NÃO voltam como base64 pelo DevTools (isso trava o Chrome
+  // depois de alguns quadros): o renderizador injeta window.__estudio, que envia cada PNG em binário por PUT /__put/.
+  // __frame/__still devolvem dataURL e servem só para uma conferência pontual.
+  window.__frame = async (t, n, type = 'image/png', quality = 0.95) => { S.seek(t, n || undefined); return canvas.toDataURL(type, quality); };
+  window.__still = async (t, n) => { S.seek(t, n || 16); return canvas.toDataURL('image/png'); };
+  window.__info = () => ({ id: style.id, name: style.name, duration: D, fps: S.R.fps, samples: S.samples, width: S.W, height: S.H, fonts: style.fonts || [] });
+
+  const t0 = Math.min(D, Math.max(0, +q.get('t') || 0));
+  S.seek(t0, RENDER ? 1 : undefined);
+  say(RENDER ? '' : `${style.name} · ${D.toFixed(2)} s`);
+  window.__ready = true;
+  if (RENDER) return;
+
+  // ---- player ao vivo
+  const btn = document.getElementById('play'), bar = document.getElementById('seek'), time = document.getElementById('time'), snd = document.getElementById('snd'), loopB = document.getElementById('loop');
+  let playing = false, t = t0, last = 0, stopSound = null, soundOn = true, loop = true;
+  const show = () => { bar.value = Math.round(t / D * 1000); time.textContent = `${t.toFixed(2)} / ${D.toFixed(2)}`; };
+  const startSound = () => { if (stopSound) stopSound(); stopSound = soundOn && playing && style.sound ? window.SOUND.live((k) => style.sound(k), t, { voiceover: false }) : null; };
+  const stopS = () => { if (stopSound) { stopSound(); stopSound = null; } };
+  const frame = (now) => {
+    if (!playing) return;
+    t += (now - last) / 1000; last = now;
+    if (t >= D) { if (loop) { t = 0; startSound(); } else { t = D; playing = false; btn.textContent = '▶ play'; stopS(); } }
+    S.seek(t); show();
+    requestAnimationFrame(frame);
+  };
+  btn.onclick = () => { playing = !playing; btn.textContent = playing ? '❚❚ pause' : '▶ play'; if (playing) { if (t >= D) t = 0; last = performance.now(); startSound(); requestAnimationFrame(frame); } else stopS(); };
+  bar.oninput = () => { t = bar.value / 1000 * D; S.seek(t); show(); stopS(); if (playing) startSound(); };
+  snd.onclick = () => { soundOn = !soundOn; snd.classList.toggle('on', soundOn); if (soundOn) startSound(); else stopS(); };
+  loopB.onclick = () => { loop = !loop; loopB.classList.toggle('on', loop); };
+  window.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); btn.onclick(); } });
+  show();
+}
+main().catch((e) => say('erro: ' + (e.stack || e.message || e), true));
+</script>
+</body>
+</html>
