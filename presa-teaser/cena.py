@@ -287,10 +287,10 @@ IMPACTO = S(3.0)
 gota_m = st.M.glass('#ffffff', 0.0, 1.33)
 g = 9.81
 for i in range(26):
-    ang = rnd.uniform(0, 2 * math.pi)
+    ang = rnd.uniform(math.radians(10), math.radians(170))   # espirra para tras/lados, nunca na lente
     vr, vz = rnd.uniform(0.5, 1.7), rnd.uniform(0.7, 2.1)
     r0 = 0.034
-    gota = st.sphere(rnd.uniform(0.001, 0.0028), material=gota_m, location=(0, 0, -1), name='gota')
+    gota = st.sphere(rnd.uniform(0.0007, 0.0018), material=gota_m, location=(0, 0, -1), name='gota')
     gota.scale = (1, 1, rnd.uniform(1.0, 1.6))
 
     def pos(q, ang=ang, vr=vr, vz=vz):
