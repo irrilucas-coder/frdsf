@@ -1,3 +1,4 @@
 frames/
 *.blend
 *.blend1
+output/render_log.txt
