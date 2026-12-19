@@ -51,11 +51,12 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 sc.render.engine = 'BLENDER_EEVEE'
 sc.render.resolution_x, sc.render.resolution_y = 1080, 1920
+sc.render.resolution_percentage = 80   # render aqui sem GPU: 864x1536, ampliado para 1080x1920 na montagem
 sc.render.fps = FPS; sc.frame_start, sc.frame_end = 1, int(DUR * FPS)
 sc.render.filepath = os.path.join(AQUI, 'frames', 'frame_')
 sc.render.image_settings.file_format = 'PNG'
 sc.view_settings.view_transform = 'Standard'
-sc.eevee.taa_render_samples = 12
+sc.eevee.taa_render_samples = 6
 w = bpy.data.worlds.new('fundo'); sc.world = w; w.use_nodes = True
 w.node_tree.nodes['Background'].inputs['Color'].default_value = (*C['cor_fundo'], 1)
 FONTE = bpy.data.fonts.load(C['fonte']); FONTE_FINA = bpy.data.fonts.load(C['fonte_fina'])
